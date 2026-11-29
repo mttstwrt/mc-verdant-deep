@@ -7,7 +7,7 @@ import net.minecraft.world.level.levelgen.NoiseSettings;
 /**
  * The ground a level's terrain makes before any ravine is carved into it, read from the level's own final density: a block is
  * rock where that is above 0, as in the noise fill. The game blends the density between the corners of its noise cells and this
- * takes it at the column itself, so the two can differ by a few blocks (see SCOPE.md for the measured difference).
+ * takes it at the column itself, so the two can differ by a few blocks.
  *
  * <p>A column costs several samples of the whole density with none of the noise fill's caches, far more than a block of noise
  * fill does, so this is for the few columns that decide where a hole's top is and how high its domes may be.

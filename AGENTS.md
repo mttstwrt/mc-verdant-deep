@@ -3,7 +3,7 @@
 The kit's `AGENTS.md` (the `mc-dev-kit` root) takes precedence over this file: its rules on design priorities,
 performance, verification, tests, branches and approvals apply wherever this file differs. This file adds code
 standards for the owner's mods. A project may add its own rules; they must not contradict either file.
-Project specs (`0N-*.md`, `README.md`, the kit's `plan/projects/<project>/`) say *what* to build.
+The project backlog (the kit's `mc-kit-planning/projects/verdant-deep/backlog.md`) says *what* to build.
 
 ## 1. Guiding principles
 
@@ -20,7 +20,7 @@ Project specs (`0N-*.md`, `README.md`, the kit's `plan/projects/<project>/`) say
 ## 2. Code standards
 
 **Language and style**
-- Java 21 for 1.21.x (check the pinned version in `docs/PINS.md`; do not guess). Use modern features where they
+- Java 21 for 1.21.x (check the pinned versions in `gradle.properties`; do not guess). Use modern features where they
   simplify: `record`, `sealed` interfaces, pattern matching, `switch` expressions, text blocks, `var` for obvious
   types, `Optional` for return values (never fields or parameters).
 - Prefer immutability: `final` fields, records for data, unmodifiable collections. On hot paths the kit's
@@ -48,8 +48,8 @@ Project specs (`0N-*.md`, `README.md`, the kit's `plan/projects/<project>/`) say
 - **Determinism:** all randomness derives from the world seed and coordinates (plus the project's salt).
   Never `new Random()`, `Math.random()` or time.
 - Do not override vanilla terrain files (`noise_settings`, density functions, `dimension_type`); wrap or patch
-  at runtime. Vanilla blocks only unless the spec says otherwise.
-- Fresh worlds only. Servers need no client-side install unless the spec says so.
+  at runtime. Vanilla blocks only unless the backlog entry says otherwise.
+- Fresh worlds only. Servers need no client-side install unless the backlog entry says so.
 
 **Testing and verification**
 - Follow the kit: build the affected targets and start the runtimes the change needs; the owner tests in game.
@@ -88,13 +88,13 @@ neoforge/  entrypoint + loader glue only
 - Isolate it. Put code that touches unstable Minecraft internals (`NoiseChunk`, `Aquifer`/fluid picker, `Structure`
   placement internals, rendering) in one clearly named package such as `…compat` or `…mc`, wrapped by a small
   project-owned interface. Business logic must call the interface, not the internals.
-- Datapack JSON formats change between versions (folder names, field names, registry formats). Keep the version
-  in `docs/PINS.md` and note which files are version-specific.
+- Datapack JSON formats change between versions (folder names, field names, registry formats). A class or data file
+  that depends on Minecraft internals says which in its own comment.
 - When a Minecraft update breaks something, fix it in the compat layer. Do not scatter version `if`s through logic.
 - Support several Minecraft versions with a multi-version tool (Stonecutter, see the kit's skill) rather than
   copied branches or source trees.
-- Pin exact versions of Minecraft, loaders, mappings, Java and every library in `gradle.properties` plus
-  `docs/PINS.md`. No `+` or `latest` ranges.
+- Pin exact versions of Minecraft, loaders, mappings, Java and every library in `gradle.properties`. No `+` or
+  `latest` ranges.
 
 **Dependencies**
 - **Allowed:** widely used common libraries and APIs (for example Architectury API, Fabric API, Cloth Config,
@@ -103,7 +103,8 @@ neoforge/  entrypoint + loader glue only
 - **Forbidden as hard dependencies:** terrain, biome, or content mods (for example Larion, TerraBlender-based
   biome packs, Biomes O' Plenty) and sibling content mods. These may be *test targets* and may be supported
   through optional, soft integration, but the mod must load and work without them.
-- Record each library (purpose, version, why it was chosen over writing the code) in `docs/PINS.md`.
+- Record each library's purpose and why it was chosen over writing the code in a comment beside its version in
+  `gradle.properties`.
   `common` may use a library only if it is available on both loaders for the pinned version.
 - Build-time-only tools (Gradle plugins, JUnit) are fine.
 - Code shared between projects belongs in the owner's library that owns it (kit library-first skill), consumed
@@ -112,9 +113,9 @@ neoforge/  entrypoint + loader glue only
 
 ## 4. Working agreements
 
-- Read the project spec and `docs/PINS.md` before changing code. If the spec conflicts with these rules or the
+- Read the backlog entry and `gradle.properties` before changing code. If the entry conflicts with these rules or the
   kit's, stop and ask; do not silently pick.
-- Items marked `[recall; verify]` in specs are unverified memory. Verify against the pinned version's real
+- Items marked `[recall; verify]` are unverified memory. Verify against the pinned version's real
   files (use the game's data generator and decompiled sources) before building on them.
 - Keep changes small and reviewable. One concern per commit. Do not commit generated output, run directories
   or build products.

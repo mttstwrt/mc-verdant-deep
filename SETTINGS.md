@@ -1,0 +1,124 @@
+# Verdant Deep settings
+
+How to tune the holes, the basilisk and the curse. Words follow the [project glossary](https://github.com/mttstwrt/mc-kit-planning/blob/main/projects/verdant-deep/glossary.md). Each setting's exact meaning and limits are in the Javadoc of the record that reads it (`ravine/*Settings.java`, `DiscTheme`, `Dials`, `BasiliskTuning`).
+
+## Where the settings are
+
+- **Holes:** almost everything is in `common/src/main/resources/data/verdant_deep/worldgen/density_function/ravine/carve.json`. A datapack can replace it with a whole copy at the same path; it then has to keep up with the mod's changes.
+- **Single plants:** what one plant is made of (a vine's length, a cap's width) is its own file under `worldgen/configured_feature/disc/`.
+- **Gas:** each gas type is a file under `data/verdant_deep/volumetrics/medium/`. Where gas comes from is the `gas` block of `carve.json`.
+- **Checking what is live:** the log lines `Ravine settings:`, `Roots:`, `Falls:`, `Dials:` and `Curse:` at world load show the values in use. A value outside its range fails the load with a message that names it.
+- **Only new chunks change.** In an explored world, new ground meets old at a seam.
+
+## Dials
+
+For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads.
+
+| Dial | What it turns |
+|---|---|
+| `holes` | the share of holes kept. It cannot add holes: that needs a smaller `cell_size` in `carve.json` |
+| `roots` | how many great and crossing roots, their branches and links. 0 removes roots |
+| `falls`, `springs` | how many falls and springs a hole has |
+| `ruins`, `troves` | first more discs get them, then each disc gets more. 0 removes them |
+| `hoards`, `nests` | the weight of trove kinds in those groups |
+| `rough_ground` | how much of a disc's top has mounds and outcrops. Terrace pools stay |
+| `sun` | how far out from under the hole's mouth sun-fed growth reaches |
+| `growth.lights`, `growth.giants`, `growth.rim` | how often the plants in the tag `#verdant_deep:dial/<name>` grow |
+| `themes.<biome id>` | that theme's weight |
+
+A dial at 0 removes entries from a growth list, which moves the plants listed after them. Any other value moves nothing else. A dial value that breaks a rule is logged, and the world loads with every dial at 1. Not on a dial: the rim's height, layer spacing, the wall's unevenness, root thickness and wide falls.
+
+## Live commands (operators)
+
+| Command | Does |
+|---|---|
+| `/abyss stats` | what the hole you are in holds |
+| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
+| `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
+| `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
+| `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
+
+## The basilisk
+
+Values in `config/verdant_deep_basilisk.json`, written when a server first starts. Times are in seconds. Combat distances are for the smallest basilisk; bigger ones multiply them by their reach, up to 1.25.
+
+| Name | Ships | Range | What it is |
+|---|---|---|---|
+| `spawn_chance_rim`, `spawn_chance_floor` | 0.15, 0.6 | 0 to 1 | chance a spawn attempt is kept just under the rim and at the hole floor, eased between them by depth |
+| `spawn_below_rim` | 3 | 0 to 64 | blocks under the rim where spawning begins |
+| `spawn_spacing` | 32 | 0 to 128 | blocks round a spawn that must hold no other basilisk |
+| `spawn_asleep` | 0.3 | 0 to 1 | chance a natural spawn starts asleep |
+| `patrol_radius` | 28 | 4 to 96 | radius round its den for patrols and picking a target |
+| `patrol_leg` | 16 | 4 to 48 | longest walk between two stops |
+| `patrol_pause_min`, `patrol_pause_max` | 2, 6 | 0 to 60 | pause at each stop |
+| `patrol_speed` | 0.6 | 0.1 to 2 | patrol speed, times its walking speed |
+| `awake_min`, `awake_max` | 180, 360 | 10 to 3600 | time awake and not fighting before it goes back to rest |
+| `rest_min`, `rest_max` | 60, 150 | 5 to 3600 | how long it rests before waking by itself |
+| `circle_min`, `circle_max` | 6, 16 | 2 to 48 | nearest and farthest it circles its target between strikes |
+| `circle_speed` | 1 | 0.2 to 3 | circling speed, times its fighting speed |
+| `trail_spacing` | 5 | 1 to 32 | average distance between slither marks |
+| `trail_lifetime` | 8 | 0 to 60 | how long a mark lasts; 0 turns the trail off |
+| `search_patience` | 10 | 1 to 60 | time to find an approach once it can lunge |
+| `hunt_rest` | 12 | 0 to 120 | quiet time after a hunt before it picks another passer-by |
+| `first_lunge_delay` | 4 | 0 to 60 | shortest time from finding a target to the first lunge |
+| `strike_interval_min`, `strike_interval_max` | 4, 12 | 0.5 to 60 | time between strikes |
+| `bite_cooldown` | 3 | 0.5 to 30 | shortest time between snaps at a target that comes too close |
+| `retreat_distance` | 7 | 2 to 32 | how far it backs off after a strike |
+| `retreat_time` | 3 | 0.5 to 20 | longest a retreat lasts |
+| `retreat_speed` | 1.35 | 0.2 to 3 | retreat speed, times its fighting speed |
+| `cover` | 0.6 | 0 to 1 | how strongly it prefers spots its target cannot see |
+
+Basilisks spawn in a hole's open air on discs whose biome lists them, from `spawn_below_rim` down to the hole floor, and only where the whole body fits coiled. They have their own mob category, `verdant_deep:roaming_boss`: at most 3 round a player, so monsters never crowd them out.
+
+## The curse of descent
+
+The `curse` block of `carve.json`. Each player inside a hole has a depth they are used to, which follows their real height at a set rate. When the gap grows, they get wither, a level per step. Climbing down a ladder never opens a gap; a drop, an ender pearl or a knock does, and waiting closes it. Without the block there is no curse. Creative and spectator players are exempt. Milk clears it, like any wither.
+
+| Setting | Meaning |
+|---|---|
+| `rate_down`, `rate_up` | blocks per tick the used-to depth follows a player (0.12 is about a ladder's speed) |
+| `levels` | the gaps at which wither I, II and so on begin. Layers are 20 apart, so a first gap just over 20 makes one drop between discs free |
+| `duration` | ticks each dose of wither lasts |
+| `margin` | blocks outside the hole's open air that still count as inside |
+| `depth_strictness` | 0 to 0.9: how much the gaps shrink towards the hole floor |
+
+## What each block of `carve.json` holds
+
+| Block | Holds |
+|---|---|
+| `cell_size`, `chance`, `salt`, `size_bias` | where holes can be: one try per cell of `cell_size` blocks |
+| `floor`, `top`, `cavern_radius`, `cavern_height` | the hole floor's height, the highest a hole may reach, and the city cavern |
+| `cone` | the cone's radii, the central shaft's width, layer spacing, how often discs stack or carry riders. `cone.rim`: how deep the rim sits under the ground and how much ground a hole needs round its mouth. `cone.rim.collar`: the entrance bowl and its surface shelves |
+| `wall_noise` | how uneven the wall is, as three layers of noise |
+| `discs` | disc sizes, platform thickness, stem thickness and how much a platform dishes |
+| `disc_themes` | one entry per theme: its biome and the vanilla biome it `inherits`, `weight` and where it may appear (`only`, `by_height`, `by_size`, `by_distance`), `palette`, `water`, `growth`, `ground`, `wildness`, `ruins`, `troves` and `gas` |
+| `roots` | how many great and crossing roots, how thick, how they wind, and their wood |
+| `falls` | how many falls, their width, the smallest drop, plunge pools, how far a cascade runs (`chain`, `max_steps`), wide falls (`curtain`) and springs |
+| `wall_bowls` | what happens to the terrain's water and lava where the wall cuts into it |
+| `gas` | the haze, spray at the falls, mist at springs and over discs, cavern mist, and how gas drifts towards the middle |
+| `sun` | how far sun-fed growth reaches from under the mouth |
+| `environment` | biomes no hole opens in, and the cavern's biome |
+| `curse` | see above |
+
+A `ravine` block in place of `cone` still gives the old long ravine, which is no longer the default.
+
+## If you see this, turn that
+
+| In game | Turn | Which way |
+|---|---|---|
+| Trees end in a wall at the disc edge | the trees' `rim_fade` | `to` towards 0, `width` and `reach` up |
+| Too little hangs over the disc edge | `every` of `rim_bush*`, `rim_tree` | down |
+| The disc edge is so overgrown its layers are hidden | `every` of `rim_vines`, `rim_leaves`, `rim_roots` | up |
+| A disc is too thick to walk through | the theme's `wildness.max` | down to 1 or less |
+| Every disc of a theme looks alike | `wildness` | `min` and `max` further apart |
+| Giants are never met, or everywhere | `every` of `giant_*` and `glow_bulb*` | down for more, up for fewer |
+| A disc is too dark, or too lit for monsters | `every` of the lights | up for darker, down for lighter |
+| The ground looks flat | `ground.mounds` | `size` first, then `height` and `cover` |
+| Outcrops are in the way | `ground.outcrops.cover` | down, or remove `outcrops` |
+| Too many or too few falls | `falls.count` | the range |
+| Cascades run on too far | `falls.chain`, `falls.max_steps` | down |
+| Wide falls too common, or never seen | `falls.curtain.chance`, `min_radius` | chance down or up; a smaller radius lets smaller discs have one |
+| A theme never starts a fall | its `water` | it needs a pond or stream that reaches the bank. Lush and crystal have no water, and lava ponds start no falls |
+| Springs go unnoticed | `falls.springs.count` | up |
+
+Each entry of a theme's `growth` draws its own places. Lowering an `every` or raising `wildness` keeps that entry's plants and adds more between them. Adding, removing or reordering an entry moves the plants of every entry after it.
