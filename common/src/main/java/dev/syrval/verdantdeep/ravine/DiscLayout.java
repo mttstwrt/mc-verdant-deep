@@ -19,9 +19,19 @@ interface DiscLayout {
 
     /**
      * How much of the sun reaches a column of a disc, from 0 in shade to 1 (see {@link SunSettings}). A layout that knows of no
-     * sun has it everywhere: growth marked {@code sun} grows as if unmarked, and growth marked {@code shade} not at all.
+     * sun has it everywhere: growth marked {@code sun} grows as if unmarked, and growth marked {@code shade} not at all. A surface
+     * shelf's sun is the open sky, which another disc's platform over the column takes away; what else covers it, the level
+     * knows as the shelf grows (see {@code DiscGrowth}).
      */
     default double sunAt(Disc disc, double x, double z) {
+        return 1;
+    }
+
+    /**
+     * For a surface shelf, the share of its top that has the sun, of the columns the bowl's slope leaves open; 1 for other
+     * discs. What a shelf grows in the sun is gathered into this share rather than lost where the shelf is covered.
+     */
+    default double sunShare(Disc disc) {
         return 1;
     }
 

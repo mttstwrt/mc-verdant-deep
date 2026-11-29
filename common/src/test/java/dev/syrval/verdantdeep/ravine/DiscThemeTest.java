@@ -94,7 +94,7 @@ class DiscThemeTest {
         double reach = d.radius() + 1;
         for (int chunkX = Math.floorDiv((int) Math.floor(d.x() - reach), 16); chunkX <= Math.floorDiv((int) Math.floor(d.x() + reach), 16); chunkX++) {
             for (int chunkZ = Math.floorDiv((int) Math.floor(d.z() - reach), 16); chunkZ <= Math.floorDiv((int) Math.floor(d.z() + reach), 16); chunkZ++) {
-                DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, (x, y, z, feature, on) -> places.add(new Place(x, y, z, on)));
+                DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, DiscSkyTest.OPEN_EVERYWHERE, (x, y, z, feature, on) -> places.add(new Place(x, y, z, on)));
             }
         }
         return places;
@@ -254,7 +254,7 @@ class DiscThemeTest {
         int[] places = {0};
         for (int chunkX = Math.floorDiv((int) Math.floor(d.x() - d.radius()), 16); chunkX <= Math.floorDiv((int) Math.floor(d.x() + d.radius()), 16); chunkX++) {
             for (int chunkZ = Math.floorDiv((int) Math.floor(d.z() - d.radius()), 16); chunkZ <= Math.floorDiv((int) Math.floor(d.z() + d.radius()), 16); chunkZ++) {
-                DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, (x, y, z, feature, on) -> {
+                DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, DiscSkyTest.OPEN_EVERYWHERE, (x, y, z, feature, on) -> {
                     double fromAxis = Math.hypot(x - d.x(), z - d.z());
                     // Other discs grow things in these chunks too; this disc's are the ones on its own top.
                     if (fromAxis <= d.radius() && y == d.topBlockAt(fromAxis) + 1) {
@@ -321,7 +321,7 @@ class DiscThemeTest {
         int wet = 0;
         for (int chunkX = Math.floorDiv((int) Math.floor(d.x() - d.radius()), 16); chunkX <= Math.floorDiv((int) Math.floor(d.x() + d.radius()), 16); chunkX++) {
             for (int chunkZ = Math.floorDiv((int) Math.floor(d.z() - d.radius()), 16); chunkZ <= Math.floorDiv((int) Math.floor(d.z() + d.radius()), 16); chunkZ++) {
-                DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, (x, y, z, feature, on) -> {
+                DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, DiscSkyTest.OPEN_EVERYWHERE, (x, y, z, feature, on) -> {
                     double fromAxis = Math.hypot(x - d.x(), z - d.z());
                     int depth = water.depthAt(d, cell.hash(), 0, x, z);
                     // Other discs grow things in these chunks too; this disc's are the ones in its own water.
@@ -363,7 +363,7 @@ class DiscThemeTest {
             int pond = 0;
             for (int chunkX = Math.floorDiv((int) Math.floor(d.x() - d.radius()), 16); chunkX <= Math.floorDiv((int) Math.floor(d.x() + d.radius()), 16); chunkX++) {
                 for (int chunkZ = Math.floorDiv((int) Math.floor(d.z() - d.radius()), 16); chunkZ <= Math.floorDiv((int) Math.floor(d.z() + d.radius()), 16); chunkZ++) {
-                    DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, (x, y, z, feature, on) -> {
+                    DiscGrowth.forEach(settings, cell, cellDiscs, chunkX * 16, chunkZ * 16, DiscSkyTest.OPEN_EVERYWHERE, (x, y, z, feature, on) -> {
                         assertEquals(molten ? DiscTheme.Surface.LAVA : DiscTheme.Surface.WATER, on);
                         double fromAxis = Math.hypot(x - d.x(), z - d.z());
                         // Other discs grow things in these chunks too; this disc's are the ones at its own pond's height.

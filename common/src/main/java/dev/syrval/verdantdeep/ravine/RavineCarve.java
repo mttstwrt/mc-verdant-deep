@@ -412,13 +412,13 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
 
     /**
      * Calls {@code sink} with every place where a disc's theme grows something in the chunk whose lowest corner is
-     * {@code (minX, minZ)}. See {@link DiscGrowth}.
+     * {@code (minX, minZ)}, asking {@code sky} what stands over a block. See {@link DiscGrowth}.
      */
-    public void forEachGrowth(int minX, int minZ, DiscGrowthSink sink) {
+    public void forEachGrowth(int minX, int minZ, DiscSkyTest sky, DiscGrowthSink sink) {
         if (settings.discThemes().isEmpty()) {
             return;
         }
-        holeAt(minX, minZ).ifPresent(hole -> DiscGrowth.forEach(settings, hole.cell(), discsOf(hole), minX, minZ, sink));
+        holeAt(minX, minZ).ifPresent(hole -> DiscGrowth.forEach(settings, hole.cell(), discsOf(hole), minX, minZ, sky, sink));
     }
 
     /**

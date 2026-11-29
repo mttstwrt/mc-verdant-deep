@@ -2084,6 +2084,7 @@
         },
         {
           "feature": "minecraft:super_birch_bees_0002",
+          "light": "sun",
           "every": 70,
           "patches": {
             "size": 28,
@@ -2098,6 +2099,7 @@
         },
         {
           "feature": "minecraft:birch_bees_005",
+          "light": "sun",
           "every": 35,
           "rim_fade": {
             "width": 10,
@@ -2415,6 +2417,7 @@
       "growth": [
         {
           "feature": "minecraft:mega_spruce",
+          "light": "sun",
           "every": 160,
           "patches": {
             "size": 36,
@@ -2429,6 +2432,7 @@
         },
         {
           "feature": "minecraft:spruce",
+          "light": "sun",
           "every": 45,
           "patches": {
             "size": 36,
@@ -2443,6 +2447,7 @@
         },
         {
           "feature": "minecraft:pine",
+          "light": "sun",
           "every": 90,
           "rim_fade": {
             "width": 10,
@@ -2821,6 +2826,7 @@
       "growth": [
         {
           "feature": "minecraft:oak",
+          "light": "sun",
           "every": 220,
           "patches": {
             "size": 30,
@@ -3045,6 +3051,7 @@
       "growth": [
         {
           "feature": "minecraft:cherry_bees_005",
+          "light": "sun",
           "every": 70,
           "patches": {
             "size": 30,
@@ -3059,6 +3066,7 @@
         },
         {
           "feature": "minecraft:cherry",
+          "light": "sun",
           "every": 50,
           "patches": {
             "size": 30,
@@ -3459,6 +3467,7 @@
       "growth": [
         {
           "feature": "minecraft:oak",
+          "light": "sun",
           "every": 140,
           "rim_fade": {
             "width": 10,
@@ -3469,6 +3478,7 @@
         },
         {
           "feature": "minecraft:birch",
+          "light": "sun",
           "every": 200,
           "rim_fade": {
             "width": 10,

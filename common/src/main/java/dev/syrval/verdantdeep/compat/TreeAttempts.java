@@ -59,10 +59,10 @@ final class TreeAttempts {
 
     // Open when nothing but leaves stands over the place; otherwise the highest such block, which is the cover furthest up.
     private static String skyOver(WorldGenLevel level, BlockPos pos) {
-        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
-        if (top <= pos.getY()) {
+        if (DiscGrower.isUnderOpenSky(level, pos.getX(), pos.getY(), pos.getZ())) {
             return "open";
         }
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
         BlockPos cover = new BlockPos(pos.getX(), top - 1, pos.getZ());
         return "covered by " + name(level.getBlockState(cover)) + " at y " + cover.getY() + (level.getBlockState(cover).is(BlockTags.LOGS) ? " (a log)" : "");
     }

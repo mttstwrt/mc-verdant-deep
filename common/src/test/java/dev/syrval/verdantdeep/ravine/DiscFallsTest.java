@@ -250,7 +250,7 @@ class DiscFallsTest {
                 });
                 DiscBlocks.forEachWater(hole.cell(), hole.discs(), minX, minZ, (x, surface, z, depth, fluid) -> own.merge(new At(surface, x, z), 1, Integer::sum));
                 DiscBlocks.forEachWater(hole.cell(), dry, minX, minZ, (x, surface, z, depth, fluid) -> ownWithoutFalls.merge(new At(surface, x, z), 1, Integer::sum));
-                DiscGrowth.forEach(settings, hole.cell(), hole.discs(), minX, minZ, (x, y, z, feature, on) -> {
+                DiscGrowth.forEach(settings, hole.cell(), hole.discs(), minX, minZ, DiscSkyTest.OPEN_EVERYWHERE, (x, y, z, feature, on) -> {
                     for (DiscFalls.Column column : falls.columns()) {
                         // Under a disc is the one place a fall's water is nothing to what grows.
                         boolean itsOwn = on != DiscTheme.Surface.UNDERSIDE && Math.abs(y - column.level()) <= 4;

@@ -1,8 +1,10 @@
 package dev.syrval.verdantdeep.ravine;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -51,6 +53,8 @@ final class ConeDiscLayout implements DiscLayout {
     // under the host's roof where it stands, so that its middle is inside the dome.
     private static final double RIDER_HIGHEST = 0.8;
     private static final double RIDER_UNDER_ROOF = 0.08;
+    // The blocks a tree needs free to start in, on a surface shelf: its own and the two over it, the shortest trunk of a tree.
+    private static final int ROOM = 3;
 
     private final RavineSettings settings;
     private final ConeSettings cone;
@@ -64,6 +68,8 @@ final class ConeDiscLayout implements DiscLayout {
     private final DiscIndex index;
     // The radius of the hole's mouth, where the cone meets the entrance's bowl: the sun comes down through this.
     private final double mouth;
+    // Each surface shelf's share of its open top that no other disc covers (see sunShare).
+    private final Map<Disc, Double> sunShares;
 
     // A disc as placed, and whether it was drawn to hang, which it does only if it then turns out to have a ceiling.
     private record Drawn(Disc disc, boolean toHang, boolean surface) {
@@ -116,6 +122,54 @@ final class ConeDiscLayout implements DiscLayout {
         this.surfaceDiscs = Set.copyOf(surface);
         this.index = new DiscIndex(discs, settings.edgeFalloff());
         this.mouth = ConeShape.radiusAt(settings, cone, bounds, ConeShape.entranceFloor(cone, bounds, cell));
+        var shares = new HashMap<Disc, Double>();
+        for (Disc disc : surfaceDiscs) {
+            shares.put(disc, openShare(disc));
+        }
+        this.sunShares = Map.copyOf(shares);
+    }
+
+    // Counted over the columns a tree may be started in, and of those only where there is room to start one: where the bowl's
+    // slope runs over the shelf's top, or the rock of a disc above fills it (a shelf's bracket rests on the ground of the
+    // shelf under it), nothing grows whether or not this disc has the sun.
+    private double openShare(Disc disc) {
+        int[] counts = new int[2];
+        DiscScatter.forEachColumn(disc, DiscTheme.Surface.TOP, (x, z, fromAxis) -> {
+            if (ConeShape.entranceSurface(settings, cone, bounds, cell, x, z) > disc.topAt(fromAxis)
+                    || isFilledByAnotherDisc(disc, x, disc.topBlockAt(fromAxis) + 1, z)) {
+                return;
+            }
+            counts[0]++;
+            if (!isUnderAnotherDisc(disc, x, z)) {
+                counts[1]++;
+            }
+        });
+        return counts[0] == 0 ? 1 : (double) counts[1] / counts[0];
+    }
+
+    private boolean isFilledByAnotherDisc(Disc disc, int x, int start, int z) {
+        for (Disc other : index.near(x, z)) {
+            if (other.equals(disc)) {
+                continue;
+            }
+            for (int up = 0; up < ROOM; up++) {
+                if (other.rockDistance(shape, x, start + up + 0.5, z) < 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isUnderAnotherDisc(Disc disc, double x, double z) {
+        double top = disc.topAt(Math.hypot(x - disc.x(), z - disc.z()));
+        for (Disc other : index.near(x, z)) {
+            double fromOther = Math.hypot(x - other.x(), z - other.z());
+            if (!other.equals(disc) && fromOther <= other.radius() && other.undersideAt(shape, fromOther) > top) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -539,9 +593,14 @@ final class ConeDiscLayout implements DiscLayout {
     @Override
     public double sunAt(Disc disc, double x, double z) {
         if (isSurface(disc)) {
-            return 1;
+            return isUnderAnotherDisc(disc, x, z) ? 0 : 1;
         }
         return settings.dressing().sun().map(sun -> sun.shareAt(cell.distanceToCentre(x, z) - mouth)).orElse(1.0);
+    }
+
+    @Override
+    public double sunShare(Disc disc) {
+        return sunShares.getOrDefault(disc, 1.0);
     }
 
     @Override

@@ -5,11 +5,13 @@ import dev.syrval.verdantdeep.ravine.DiscBlockTest;
 import dev.syrval.verdantdeep.ravine.DiscFallSink;
 import dev.syrval.verdantdeep.ravine.DiscGrowthSink;
 import dev.syrval.verdantdeep.ravine.DiscPlot;
+import dev.syrval.verdantdeep.ravine.DiscSkyTest;
 import dev.syrval.verdantdeep.ravine.DiscSpringSink;
 import dev.syrval.verdantdeep.ravine.DiscTheme;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +20,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -25,10 +28,12 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.SnowyDirtBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
@@ -52,6 +57,9 @@ public final class DiscGrower {
     private static final TagKey<Block> KEPT_OUT_OF_FALLS = TagKey.create(Registries.BLOCK, VerdantDeep.id("kept_out_of_falls"));
     // What falls when the block under it goes: in a disc, a way out for its water.
     private static final TagKey<Block> KEPT_OUT_OF_DISCS = TagKey.create(Registries.BLOCK, VerdantDeep.id("kept_out_of_discs"));
+    // Vanilla's last feature of every overworld biome: snow on the top layer where it is cold, and ice on the water.
+    private static final ResourceKey<ConfiguredFeature<?, ?>> FREEZE_TOP_LAYER =
+            ResourceKey.create(Registries.CONFIGURED_FEATURE, ResourceLocation.withDefaultNamespace("freeze_top_layer"));
 
     private DiscGrower() {}
 
@@ -63,18 +71,69 @@ public final class DiscGrower {
         ChunkPos chunkPos = chunk.getPos();
         var draws = new WorldgenRandom(new XoroshiroRandomSource(level.getSeed() ^ SALT));
         long decorationSeed = draws.setDecorationSeed(level.getSeed() ^ SALT, chunkPos.getMinBlockX(), chunkPos.getMinBlockZ());
+        // Vanilla grows a biome's trees and plants before it freezes the top layer, so snow lies on their crowns and plants
+        // stand in it. Discs grow after all of vanilla's decoration, the freezing too, so the snow it laid on their ground is
+        // taken off first and the top layer frozen again once they have grown.
+        boolean thawed = thawDiscs(level, footprint, chunkPos);
         // A theme's own growth is its trees, and vanilla too grows a biome's trees before its grass: grass that came first
         // would hold the very blocks the trees start in. What is inherited then fills in around them.
-        footprint.forEachGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), placing(level, generator, draws, "theme"));
+        footprint.forEachGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), (x, y, z) -> skyOver(level, x, y, z),
+                placing(level, generator, draws, "theme"));
         growInherited(level, generator, footprint, chunkPos, draws, decorationSeed);
         // Last of what grows, so that what hangs under a root finds a disc's trees already standing in its way.
         footprint.forEachRootGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), level.getMinBuildHeight(), level.getMaxBuildHeight(),
                 placing(level, generator, draws, "root"));
+        if (thawed) {
+            freezeAgain(level, generator, chunkPos, draws);
+        }
         // Before the hole's own springs open, so that what the wall lets out is told apart from them.
         WallBowls.catchLeaks(level, footprint, chunkPos, draws);
         openSprings(level, generator, footprint, chunkPos, draws);
         mendDiscs(level, footprint, chunkPos, draws);
         keepFallsOpen(level, footprint, chunkPos);
+    }
+
+    /** Whether nothing but leaves stands over a block: the open sky, which is the sun on a surface shelf. */
+    static boolean isUnderOpenSky(WorldGenLevel level, int x, int y, int z) {
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) <= y;
+    }
+
+    // Filled as the heightmap judges what stands in a column: what blocks motion, or holds a fluid.
+    private static DiscSkyTest.Sky skyOver(WorldGenLevel level, int x, int y, int z) {
+        if (isUnderOpenSky(level, x, y, z)) {
+            return DiscSkyTest.Sky.OPEN;
+        }
+        BlockState there = level.getBlockState(new BlockPos(x, y, z));
+        return there.blocksMotion() || !there.getFluidState().isEmpty() ? DiscSkyTest.Sky.BURIED : DiscSkyTest.Sky.COVERED;
+    }
+
+    // Takes the snow off the ground of the discs in this chunk, and the snow off the grass under it; whether there was any.
+    private static boolean thawDiscs(WorldGenLevel level, RavineFootprint footprint, ChunkPos chunkPos) {
+        var pos = new BlockPos.MutableBlockPos();
+        boolean[] thawed = {false};
+        footprint.forEachInheritingDisc(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), (inherits, plot) -> {
+            for (int x = chunkPos.getMinBlockX(); x <= chunkPos.getMaxBlockX(); x++) {
+                for (int z = chunkPos.getMinBlockZ(); z <= chunkPos.getMaxBlockZ(); z++) {
+                    OptionalInt ground = plot.groundAt(x, z);
+                    if (ground.isEmpty() || !level.getBlockState(pos.set(x, ground.getAsInt(), z)).is(Blocks.SNOW)) {
+                        continue;
+                    }
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    BlockState under = level.getBlockState(pos.move(Direction.DOWN));
+                    if (under.hasProperty(SnowyDirtBlock.SNOWY)) {
+                        level.setBlock(pos, under.setValue(SnowyDirtBlock.SNOWY, false), Block.UPDATE_CLIENTS);
+                    }
+                    thawed[0] = true;
+                }
+            }
+        });
+        return thawed[0];
+    }
+
+    // The same feature vanilla froze the chunk with, which lays snow only where it is cold and finds none yet.
+    private static void freezeAgain(WorldGenLevel level, ChunkGenerator generator, ChunkPos chunkPos, WorldgenRandom draws) {
+        level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getHolder(FREEZE_TOP_LAYER).ifPresent(freeze ->
+                freeze.value().place(level, generator, draws, new BlockPos(chunkPos.getMinBlockX(), level.getMinBuildHeight(), chunkPos.getMinBlockZ())));
     }
 
     /**
