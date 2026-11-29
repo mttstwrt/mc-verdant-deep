@@ -63,13 +63,13 @@ public final class DiscGrower {
         ChunkPos chunkPos = chunk.getPos();
         var draws = new WorldgenRandom(new XoroshiroRandomSource(level.getSeed() ^ SALT));
         long decorationSeed = draws.setDecorationSeed(level.getSeed() ^ SALT, chunkPos.getMinBlockX(), chunkPos.getMinBlockZ());
-        DiscGrowthSink place = placing(level, generator, draws);
         // A theme's own growth is its trees, and vanilla too grows a biome's trees before its grass: grass that came first
         // would hold the very blocks the trees start in. What is inherited then fills in around them.
-        footprint.forEachGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), place);
+        footprint.forEachGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), placing(level, generator, draws, "theme"));
         growInherited(level, generator, footprint, chunkPos, draws, decorationSeed);
         // Last of what grows, so that what hangs under a root finds a disc's trees already standing in its way.
-        footprint.forEachRootGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), level.getMinBuildHeight(), level.getMaxBuildHeight(), place);
+        footprint.forEachRootGrowth(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), level.getMinBuildHeight(), level.getMaxBuildHeight(),
+                placing(level, generator, draws, "root"));
         // Before the hole's own springs open, so that what the wall lets out is told apart from them.
         WallBowls.catchLeaks(level, footprint, chunkPos, draws);
         openSprings(level, generator, footprint, chunkPos, draws);
@@ -219,18 +219,37 @@ public final class DiscGrower {
         }
         ConfiguredFeature<?, ?> feature = placed.feature().value();
         // Asked again at the end, since a feature with no biome rule of its own would otherwise land anywhere in the chunk.
-        places.filter(pos -> plot.owns(pos.getX(), pos.getY(), pos.getZ())).forEach(pos -> feature.place(level, generator, draws, pos));
+        places.filter(pos -> plot.owns(pos.getX(), pos.getY(), pos.getZ())).forEach(pos -> {
+            TreeAttempts attempt = TreeAttempts.before(level, feature, pos);
+            boolean grew = feature.place(level, generator, draws, pos);
+            if (attempt != null) {
+                attempt.log("inherited", placed.feature().unwrapKey().map(key -> key.location().toString()).orElse("(unnamed)"), pos, grew ? "grew" : "refused");
+            }
+        });
     }
 
     // Places a feature where a disc's theme or a hole's roots grow one, if the place is still what it was reckoned to be.
-    private static DiscGrowthSink placing(WorldGenLevel level, ChunkGenerator generator, WorldgenRandom draws) {
+    // What it grows for is named in the log of tree attempts.
+    private static DiscGrowthSink placing(WorldGenLevel level, ChunkGenerator generator, WorldgenRandom draws, String from) {
         Registry<ConfiguredFeature<?, ?>> features = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
         return (x, y, z, feature, on) -> {
             BlockPos pos = new BlockPos(x, y, z);
-            if (level.isOutsideBuildHeight(pos) || !isOnItsSurface(level, pos, on)) {
+            if (level.isOutsideBuildHeight(pos)) {
                 return;
             }
-            features.getHolder(feature).ifPresent(found -> found.value().place(level, generator, draws, pos));
+            features.getHolder(feature).ifPresent(found -> {
+                TreeAttempts attempt = TreeAttempts.before(level, found.value(), pos);
+                if (!isOnItsSurface(level, pos, on)) {
+                    if (attempt != null) {
+                        attempt.log(from, feature.location().toString(), pos, "not on its surface " + on.getSerializedName());
+                    }
+                    return;
+                }
+                boolean grew = found.value().place(level, generator, draws, pos);
+                if (attempt != null) {
+                    attempt.log(from, feature.location().toString(), pos, grew ? "grew" : "refused");
+                }
+            });
         };
     }
 
