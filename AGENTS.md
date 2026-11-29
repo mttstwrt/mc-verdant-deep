@@ -48,8 +48,8 @@ The project backlog (the kit's `mc-kit-planning/projects/verdant-deep/backlog.md
 - **Determinism:** all randomness derives from the world seed and coordinates (plus the project's salt).
   Never `new Random()`, `Math.random()` or time.
 - Do not override vanilla terrain files (`noise_settings`, density functions, `dimension_type`); wrap or patch
-  at runtime. Vanilla blocks only unless the spec says otherwise.
-- Fresh worlds only. Servers need no client-side install unless the spec says so.
+  at runtime. Vanilla blocks only unless the backlog entry says otherwise.
+- Fresh worlds only. Servers need no client-side install unless the backlog entry says so.
 
 **Testing and verification**
 - Follow the kit: build the affected targets and start the runtimes the change needs; the owner tests in game.
