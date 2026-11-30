@@ -18,6 +18,7 @@ final class DiscBlocks {
     private static final int CHUNK_SIZE = 16;
     // What mends a disc's rock where its palette leaves the terrain's own: a stem with no material of its own.
     private static final BlockStateProvider PLAIN_ROCK = BlockStateProvider.simple(Blocks.STONE);
+    private static final BlockStateProvider PLAIN_DEEPSLATE = BlockStateProvider.simple(Blocks.DEEPSLATE);
 
     private DiscBlocks() {}
 
@@ -57,6 +58,118 @@ final class DiscBlocks {
                 cellDiscs.themes().get(i).ifPresent(theme -> painter.platform(disc, theme.palette(), ground));
             }
         }
+    }
+
+    /**
+     * Every block of the standing stems in the chunk whose lowest corner is {@code (minX, minZ)}, flare and all, from the foot
+     * up to the platform and between {@code minY} and {@code maxY} (exclusive), with its material: the palette's, or the plain
+     * rock of that depth where the palette has none. Unlike {@link #forEach} this does not ask whether the terrain made the
+     * stem, so it reaches into the hole's wall, where the stem is left to the wall's own rock and a cave can cross it. It is
+     * for filling what is open there. The clear air round the axis is never part of a stem.
+     */
+    static void forEachStemBlock(
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, CellDiscs cellDiscs,
+            int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
+        DiscShape shape = settings.discs();
+        List<Disc> discs = cellDiscs.layout().discs();
+        for (int i = 0; i < discs.size(); i++) {
+            Disc disc = discs.get(i);
+            if (!(disc.support() instanceof Disc.Support.Standing standing) || !reaches(disc, minX, minZ)) {
+                continue;
+            }
+            DiscPalette palette = cellDiscs.themes().get(i).map(DiscTheme::palette).orElse(DiscPalette.UNPAINTED);
+            // The same levels and reach as the painter's stem, which runs on above the underside's middle as the bowl rises.
+            double underside = disc.undersideAt(shape, 0);
+            int bottom = Math.max((int) Math.ceil(Math.max(standing.bottom(), bounds.floorY())), minY);
+            int top = Math.min((int) Math.floor(underside + disc.bowl()), maxY - 1);
+            for (int y = bottom; y <= top; y++) {
+                double reach = y > underside ? disc.radius() : disc.stemRadiusAt(shape, underside - y);
+                double clear = ConeShape.clearAt(cone, bounds, y);
+                BlockStateProvider rock = plainRockAt(y);
+                int fromX = Math.max(minX, (int) Math.ceil(disc.x() - reach));
+                int toX = Math.min(minX + CHUNK_SIZE - 1, (int) Math.floor(disc.x() + reach));
+                int fromZ = Math.max(minZ, (int) Math.ceil(disc.z() - reach));
+                int toZ = Math.min(minZ + CHUNK_SIZE - 1, (int) Math.floor(disc.z() + reach));
+                for (int x = fromX; x <= toX; x++) {
+                    for (int z = fromZ; z <= toZ; z++) {
+                        double inside = stemInside(shape, disc, x, y, z);
+                        if (inside > 0 && cell.distanceToCentre(x, z) > clear) {
+                            sink.accept(x, y, z, palette.blockAt(new DiscPoint.Stem(inside)).orElse(rock));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The columns of the chunk whose lowest corner is {@code (minX, minZ)} where a standing stem's core reaches the floor of
+     * the hole, each with the material the core has there. The terrain under the floor may have a cave, which the stem goes on
+     * down through.
+     */
+    static void forEachStemFoot(
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, CellDiscs cellDiscs,
+            int minX, int minZ, StemFootSink sink) {
+        DiscShape shape = settings.discs();
+        int foot = (int) Math.ceil(bounds.floorY());
+        double clear = ConeShape.clearAt(cone, bounds, foot);
+        BlockStateProvider rock = plainRockAt(foot - 1);
+        List<Disc> discs = cellDiscs.layout().discs();
+        for (int i = 0; i < discs.size(); i++) {
+            Disc disc = discs.get(i);
+            if (!(disc.support() instanceof Disc.Support.Standing standing) || standing.bottom() > bounds.floorY()) {
+                continue;
+            }
+            DiscPalette palette = cellDiscs.themes().get(i).map(DiscTheme::palette).orElse(DiscPalette.UNPAINTED);
+            double radius = shape.stemRadiusFor(disc.radius());
+            int fromX = Math.max(minX, (int) Math.ceil(disc.x() - radius));
+            int toX = Math.min(minX + CHUNK_SIZE - 1, (int) Math.floor(disc.x() + radius));
+            int fromZ = Math.max(minZ, (int) Math.ceil(disc.z() - radius));
+            int toZ = Math.min(minZ + CHUNK_SIZE - 1, (int) Math.floor(disc.z() + radius));
+            for (int x = fromX; x <= toX; x++) {
+                for (int z = fromZ; z <= toZ; z++) {
+                    double across = Math.hypot(x - disc.x(), z - disc.z());
+                    if (across < radius && cell.distanceToCentre(x, z) > clear) {
+                        sink.accept(x, z, foot, palette.blockAt(new DiscPoint.Stem(radius - across)).orElse(rock));
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether a block is part of a standing stem, flare and all, outside the clear air round the axis (see {@link #forEachStemBlock}). */
+    static boolean standingStemAt(
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, int x, int y, int z) {
+        if (y < bounds.floorY() || cell.distanceToCentre(x, z) <= ConeShape.clearAt(cone, bounds, y)) {
+            return false;
+        }
+        DiscShape shape = settings.discs();
+        for (Disc disc : layout.near(x, z)) {
+            if (disc.support() instanceof Disc.Support.Standing && stemInside(shape, disc, x, y, z) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // How far in from the side of a disc's stem a point is, as DiscPoint.Stem has it; not above 0 outside the stem, including
+    // where the stem meets its own platform, which has that rock.
+    private static double stemInside(DiscShape shape, Disc disc, int x, int y, int z) {
+        if (disc.platformDistance(shape, x, y, z) < 0) {
+            return 0;
+        }
+        return -disc.supportDistance(shape, x, y, z);
+    }
+
+    // The rock the terrain has at a depth, for a stem with no material of its own: deepslate below 0, as vanilla mostly has it.
+    private static BlockStateProvider plainRockAt(int y) {
+        return y < 0 ? PLAIN_DEEPSLATE : PLAIN_ROCK;
+    }
+
+    // Nothing of a disc is further from its axis than its platform's rim.
+    private static boolean reaches(Disc disc, int minX, int minZ) {
+        return disc.x() + disc.radius() >= minX && disc.x() - disc.radius() <= minX + CHUNK_SIZE - 1
+                && disc.z() + disc.radius() >= minZ && disc.z() - disc.radius() <= minZ + CHUNK_SIZE - 1;
     }
 
     /** The columns of the chunk whose lowest corner is {@code (minX, minZ)} where a disc's theme puts water in its top (see {@link DiscWater}). */
@@ -156,10 +269,8 @@ final class DiscBlocks {
             return settings.discs();
         }
 
-        // Nothing of a disc is further from its axis than its platform's rim.
         boolean reaches(Disc disc) {
-            return disc.x() + disc.radius() >= minX && disc.x() - disc.radius() <= minX + CHUNK_SIZE - 1
-                    && disc.z() + disc.radius() >= minZ && disc.z() - disc.radius() <= minZ + CHUNK_SIZE - 1;
+            return DiscBlocks.reaches(disc, minX, minZ);
         }
 
         void platform(Disc disc, DiscPalette palette, DiscGround ground) {

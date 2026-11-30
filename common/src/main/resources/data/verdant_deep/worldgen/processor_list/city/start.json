@@ -140,6 +140,9 @@
     {
       "processor_type": "minecraft:protected_blocks",
       "value": "#verdant_deep:ruins_cannot_replace"
+    },
+    {
+      "processor_type": "verdant_deep:keep_stems"
     }
   ]
 }

@@ -199,6 +199,21 @@ public interface RavineFootprint {
         return Optional.empty();
     }
 
+    /**
+     * Calls {@code sink} with every block of the standing stems, flare and all, in the chunk whose lowest corner is
+     * {@code (minX, minZ)}, between {@code minY} and {@code maxY} (exclusive), with its material, whether or not the terrain
+     * made it. The blocks are for filling what is open, such as a cave that crosses a stem in the hole's wall.
+     */
+    default void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
+
+    /** Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} where a stem stands on the floor of the hole. */
+    default void forEachStemFoot(int minX, int minZ, StemFootSink sink) {}
+
+    /** Whether a block belongs to a standing stem, which a city template must leave to it, air and all. */
+    default boolean standingStemAt(int x, int y, int z) {
+        return false;
+    }
+
     /** Whether a block lies in the carved volume itself; see {@link #isOpen(DensityFunction.FunctionContext)}. */
     default boolean isOpen(int x, int y, int z) {
         return isOpen(new DensityFunction.SinglePointContext(x, y, z));
@@ -409,6 +424,30 @@ public interface RavineFootprint {
                 for (Region region : copy) {
                     region.carve().forEachDiscBlock(minX, minZ, minY, maxY, sink);
                 }
+            }
+
+            @Override
+            public void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachStemBlock(minX, minZ, minY, maxY, sink);
+                }
+            }
+
+            @Override
+            public void forEachStemFoot(int minX, int minZ, StemFootSink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachStemFoot(minX, minZ, sink);
+                }
+            }
+
+            @Override
+            public boolean standingStemAt(int x, int y, int z) {
+                for (Region region : copy) {
+                    if (region.carve().standingStemAt(x, y, z)) {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             @Override

@@ -91,6 +91,8 @@ public final class DiscGrower {
         openSprings(level, generator, footprint, chunkPos, draws);
         mendDiscs(level, footprint, chunkPos, draws);
         keepFallsOpen(level, footprint, chunkPos);
+        // Last, so that a stem is whole again wherever the city or anything grown here took a block out of it.
+        StemFill.inLevel(footprint, level, chunkPos, draws);
     }
 
     /** Whether nothing but leaves stands over a block: the open sky, which is the sun on a surface shelf. */
