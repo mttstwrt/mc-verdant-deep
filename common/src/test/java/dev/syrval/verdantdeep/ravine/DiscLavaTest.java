@@ -84,7 +84,7 @@ class DiscLavaTest {
             }
             for (At chunk : chunks) {
                 int[] found = {0};
-                DiscGrowth.forEach(settings, cell, cellDiscs, chunk.x() * 16, chunk.z() * 16, (x, y, z, feature, on) -> {
+                DiscGrowth.forEach(settings, cell, cellDiscs, chunk.x() * 16, chunk.z() * 16, DiscSkyTest.OPEN_EVERYWHERE, (x, y, z, feature, on) -> {
                     if (on == DiscTheme.Surface.LAVA) {
                         assertTrue(lava.contains(new At(x, y - 1, z)), () -> "a tree at " + x + " " + y + " " + z + " with no lava under it");
                         found[0]++;

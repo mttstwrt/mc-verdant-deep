@@ -22,7 +22,7 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 | `ruins`, `troves` | first more discs get them, then each disc gets more. 0 removes them |
 | `hoards`, `nests` | the weight of trove kinds in those groups |
 | `rough_ground` | how much of a disc's top has mounds and outcrops. Terrace pools stay |
-| `sun` | how far out from under the hole's mouth sun-fed growth reaches |
+| `sun` | how far out from under the hole's mouth sun-fed growth reaches. On a surface shelf sun-fed growth (its trees) grows wherever the sky is open over the ground instead |
 | `growth.lights`, `growth.giants`, `growth.rim` | how often the plants in the tag `#verdant_deep:dial/<name>` grow |
 | `themes.<biome id>` | that theme's weight |
 
@@ -96,7 +96,7 @@ The `curse` block of `carve.json`. Each player inside a hole has a depth they ar
 | `falls` | how many falls, their width, the smallest drop, plunge pools, how far a cascade runs (`chain`, `max_steps`), wide falls (`curtain`) and springs |
 | `wall_bowls` | what happens to the terrain's water and lava where the wall cuts into it |
 | `gas` | the haze, spray at the falls, mist at springs and over discs, cavern mist, and how gas drifts towards the middle |
-| `sun` | how far sun-fed growth reaches from under the mouth |
+| `sun` | how far sun-fed growth reaches from under the mouth; a surface shelf's sun is the open sky |
 | `environment` | biomes no hole opens in, and the cavern's biome |
 | `curse` | see above |
 

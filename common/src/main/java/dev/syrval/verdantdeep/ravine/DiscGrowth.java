@@ -1,5 +1,6 @@
 package dev.syrval.verdantdeep.ravine;
 
+import java.util.BitSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -8,17 +9,26 @@ import java.util.OptionalInt;
  * Where the themes of a cell's discs grow things in one chunk (see {@link DiscTheme.Growth}). Each block of a surface is drawn
  * for from the cell's hash and its own coordinates, so the places are the same whatever order chunks generate in. Within a
  * chunk a disc's growths come in the order its theme lists them.
+ *
+ * <p>On a surface shelf the sun is the open sky (see {@link DiscLayout#sunAt}). Growth marked {@code sun} there grows only
+ * where it is open, and what the shelf would have grown where it is covered grows in its open part instead: a shelf partly
+ * under an overhang has its trees out in the open rather than fewer of them. The layout knows where other discs cover the
+ * shelf, and so spreads that growth over the whole shelf (see {@link DiscLayout#sunShare}). Roots and the terrain can cover
+ * it too, which only the level knows as the chunk grows, so what they cover is spread over the open part of the shelf in this
+ * chunk.
  */
 final class DiscGrowth {
     private static final int GROWTH_HASH_BASE = 300_000;
     // Hash indices kept apart for this many growths per theme.
     private static final int MAX_GROWTHS = 64;
     private static final int[][] BESIDE = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    private static final int CHUNK_SIZE = 16;
+    private static final int CHUNK_COLUMNS = CHUNK_SIZE * CHUNK_SIZE;
 
     private DiscGrowth() {}
 
     /** The places in the chunk whose lowest corner is {@code (minX, minZ)}. */
-    static void forEach(RavineSettings settings, RavineCell cell, CellDiscs discs, int minX, int minZ, DiscGrowthSink sink) {
+    static void forEach(RavineSettings settings, RavineCell cell, CellDiscs discs, int minX, int minZ, DiscSkyTest sky, DiscGrowthSink sink) {
         List<Disc> all = discs.layout().discs();
         DiscShape shape = settings.discs();
         var lava = new DiscLava(discs, minX, minZ);
@@ -36,9 +46,14 @@ final class DiscGrowth {
             for (int g = 0; g < Math.min(growth.size(), MAX_GROWTHS); g++) {
                 DiscTheme.Growth each = growth.get(g);
                 int index = i;
+                Column start = (x, z, fromAxis) -> placeOn(each.on(), theme.get(), disc, ground, shape, lava, cell.hash(), index, x, z, fromAxis);
+                DiscScatter.Weight weight = (x, z) -> each.weightAt(cell.hash(), index, discs.layout(), disc, x, z);
+                if (each.light().filter(DiscTheme.Light.SUN::equals).isPresent() && discs.layout().isSurface(disc)) {
+                    weight = underOpenSky(disc, each.on(), minX, minZ, gathered(weight, discs.layout().sunShare(disc)), start, sky);
+                }
                 DiscScatter.forEachPick(cell.hash(), GROWTH_HASH_BASE + i * MAX_GROWTHS + g, disc, each.on(), each.every(), wildness,
-                        (x, z) -> each.weightAt(cell.hash(), index, discs.layout(), disc, x, z), minX, minZ, (x, z, fromAxis) -> {
-                            OptionalInt y = placeOn(each.on(), theme.get(), disc, ground, shape, lava, cell.hash(), index, x, z, fromAxis);
+                        weight, minX, minZ, (x, z, fromAxis) -> {
+                            OptionalInt y = start.at(x, z, fromAxis);
                             // Nothing is started in a fall's water or by it, on a disc or over its lip, to stand in the water's way;
                             // nor by a terrace's notch.
                             if (y.isPresent() && !(each.on() != DiscTheme.Surface.UNDERSIDE && isByFallingWater(discs, ground, x, y.getAsInt(), z))) {
@@ -47,6 +62,48 @@ final class DiscGrowth {
                         });
             }
         }
+    }
+
+    /** The block a growth would start in, in one column of its disc. */
+    @FunctionalInterface
+    private interface Column {
+        OptionalInt at(int x, int z, double fromAxis);
+    }
+
+    // The weight of each column of a surface shelf open to the sky, scaled so that the open columns of the shelf in this chunk
+    // weigh as much together as they and the covered ones did; nothing in the covered ones. A buried column never had room to
+    // grow anything, so its share is not handed on. Asked of the level before any of the shelf's growth, so that its own trunks
+    // do not count as cover.
+    private static DiscScatter.Weight underOpenSky(
+            Disc disc, DiscTheme.Surface on, int minX, int minZ, DiscScatter.Weight weight, Column start, DiscSkyTest sky) {
+        var open = new BitSet(CHUNK_COLUMNS);
+        double[] sums = new double[2];
+        DiscScatter.forEachColumn(disc, on, minX, minZ, (x, z, fromAxis) -> {
+            OptionalInt y = start.at(x, z, fromAxis);
+            DiscSkyTest.Sky over = y.isPresent() ? sky.at(x, y.getAsInt(), z) : DiscSkyTest.Sky.BURIED;
+            if (over == DiscSkyTest.Sky.BURIED) {
+                return;
+            }
+            double each = weight.at(x, z);
+            sums[0] += each;
+            if (over == DiscSkyTest.Sky.OPEN) {
+                open.set(columnIndex(x - minX, z - minZ));
+                sums[1] += each;
+            }
+        });
+        if (sums[1] <= 0) {
+            return (x, z) -> 0;
+        }
+        double scale = sums[0] / sums[1];
+        return (x, z) -> open.get(columnIndex(x - minX, z - minZ)) ? weight.at(x, z) * scale : 0;
+    }
+
+    private static DiscScatter.Weight gathered(DiscScatter.Weight weight, double share) {
+        return share <= 0 ? (x, z) -> 0 : (x, z) -> weight.at(x, z) / share;
+    }
+
+    private static int columnIndex(int dx, int dz) {
+        return dx * CHUNK_SIZE + dz;
     }
 
     private static boolean isByFallingWater(CellDiscs discs, DiscGround ground, int x, int y, int z) {

@@ -206,7 +206,8 @@ public record DiscTheme(
      * stands on the bed of lava that is one block deep. Without {@code patches} it is spread evenly, without
      * {@code rimFade} as thickly at the rim as in the middle, and without {@code light} in sun and shade alike. With it, the
      * growth is taken out of the other part rather than gathered into its own: a tree marked {@code sun} keeps its rate where
-     * the sun is and has none in shade.
+     * the sun is and has none in shade. On a surface shelf, where the sun is the open sky, growth marked {@code sun} is gathered
+     * instead: what the shelf would grow under an overhang grows in its open part.
      */
     public record Growth(
             ResourceKey<ConfiguredFeature<?, ?>> feature, int every, Surface on, Optional<Patches> patches, Optional<RimFade> rimFade,

@@ -8,7 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  * {@link DiscTheme.Light}). Light falls straight down through the hole's mouth, so a column of an underground disc has the
  * sun when it lies under the mouth or within {@code margin} blocks past its edge, and is in shade from {@code fade} blocks
  * further out, the sun thinning steadily between. Discs above do not shade those below: looking down the hole, the shaft
- * reads as lit all the way to the floor. Surface shelves have the sun everywhere (see {@link DiscLayout#sunAt}).
+ * reads as lit all the way to the floor. A surface shelf's sun is the open sky instead (see {@link DiscLayout#sunAt}).
  */
 public record SunSettings(float margin, float fade) {
     static final float MOST = 256;

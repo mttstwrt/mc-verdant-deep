@@ -67,7 +67,7 @@ public interface RavineFootprint {
         public void forEachRootBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
 
         @Override
-        public void forEachGrowth(int minX, int minZ, DiscGrowthSink sink) {}
+        public void forEachGrowth(int minX, int minZ, DiscSkyTest sky, DiscGrowthSink sink) {}
 
         @Override
         public void forEachRootGrowth(int minX, int minZ, int minY, int maxY, DiscGrowthSink sink) {}
@@ -154,8 +154,11 @@ public interface RavineFootprint {
      */
     void forEachRootBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink);
 
-    /** Calls {@code sink} with every place where a disc's theme grows something in the chunk whose lowest corner is {@code (minX, minZ)}. */
-    void forEachGrowth(int minX, int minZ, DiscGrowthSink sink);
+    /**
+     * Calls {@code sink} with every place where a disc's theme grows something in the chunk whose lowest corner is
+     * {@code (minX, minZ)}. {@code sky} tells what stands over a block, for the sun on a surface shelf (see {@link DiscLayout#sunAt}).
+     */
+    void forEachGrowth(int minX, int minZ, DiscSkyTest sky, DiscGrowthSink sink);
 
     /**
      * Calls {@code sink} with every place under a root where a hole's roots grow something in the chunk whose lowest corner is
@@ -451,9 +454,9 @@ public interface RavineFootprint {
             }
 
             @Override
-            public void forEachGrowth(int minX, int minZ, DiscGrowthSink sink) {
+            public void forEachGrowth(int minX, int minZ, DiscSkyTest sky, DiscGrowthSink sink) {
                 for (Region region : copy) {
-                    region.carve().forEachGrowth(minX, minZ, sink);
+                    region.carve().forEachGrowth(minX, minZ, sky, sink);
                 }
             }
 
