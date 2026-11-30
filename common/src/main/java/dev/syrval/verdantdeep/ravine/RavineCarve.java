@@ -277,21 +277,30 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEach(settings, hole.bounds(), hole.cell(), discsOf(hole), minX, minZ, minY, maxY, sink));
     }
 
-    void forEachStemColumn(int minX, int minZ, StemColumnSink sink) {
+    /** See {@link RavineFootprint#forEachStemBlock} and {@link DiscBlocks#forEachStemBlock}. */
+    void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
         if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
             return;
         }
-        holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEachStemColumn(settings, settings.cone().get(),
-                hole.bounds(), hole.cell(), discsOf(hole).layout(), minX, minZ, sink));
+        holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEachStemBlock(settings, settings.cone().get(),
+                hole.bounds(), hole.cell(), discsOf(hole), minX, minZ, minY, maxY, sink));
     }
 
-    boolean standingStemAt(int x, int y, int z, boolean hasRock) {
+    /** See {@link RavineFootprint#forEachStemFoot} and {@link DiscBlocks#forEachStemFoot}. */
+    void forEachStemFoot(int minX, int minZ, StemFootSink sink) {
+        if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
+            return;
+        }
+        holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEachStemFoot(settings, settings.cone().get(),
+                hole.bounds(), hole.cell(), discsOf(hole), minX, minZ, sink));
+    }
+
+    boolean standingStemAt(int x, int y, int z) {
         if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
             return false;
         }
-        return holeAt(x, z).filter(hole -> y >= hole.bounds().floorY()
-                && DiscBlocks.standingStemAt(settings, settings.cone().get(), hole.bounds(), hole.cell(),
-                        discsOf(hole).layout(), x, y, z, hasRock)).isPresent();
+        return holeAt(x, z).filter(hole -> DiscBlocks.standingStemAt(settings, settings.cone().get(), hole.bounds(), hole.cell(),
+                discsOf(hole).layout(), x, y, z)).isPresent();
     }
 
     /** See {@link RavineFootprint#forEachDiscBlockToMend} and {@link DiscBlocks#forEachToMend}. */

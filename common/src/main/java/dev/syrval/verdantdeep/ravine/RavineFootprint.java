@@ -199,11 +199,18 @@ public interface RavineFootprint {
         return Optional.empty();
     }
 
-    /** Walks the standing stems' core columns in one chunk of a cone. */
-    default void forEachStemColumn(int minX, int minZ, StemColumnSink sink) {}
+    /**
+     * Calls {@code sink} with every block of the standing stems, flare and all, in the chunk whose lowest corner is
+     * {@code (minX, minZ)}, between {@code minY} and {@code maxY} (exclusive), with its material, whether or not the terrain
+     * made it. The blocks are for filling what is open, such as a cave that crosses a stem in the hole's wall.
+     */
+    default void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
 
-    /** Whether a city template must leave a block to a standing stem. */
-    default boolean standingStemAt(int x, int y, int z, boolean hasRock) {
+    /** Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} where a stem stands on the floor of the hole. */
+    default void forEachStemFoot(int minX, int minZ, StemFootSink sink) {}
+
+    /** Whether a block belongs to a standing stem, which a city template must leave to it, air and all. */
+    default boolean standingStemAt(int x, int y, int z) {
         return false;
     }
 
@@ -420,16 +427,23 @@ public interface RavineFootprint {
             }
 
             @Override
-            public void forEachStemColumn(int minX, int minZ, StemColumnSink sink) {
+            public void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
                 for (Region region : copy) {
-                    region.carve().forEachStemColumn(minX, minZ, sink);
+                    region.carve().forEachStemBlock(minX, minZ, minY, maxY, sink);
                 }
             }
 
             @Override
-            public boolean standingStemAt(int x, int y, int z, boolean hasRock) {
+            public void forEachStemFoot(int minX, int minZ, StemFootSink sink) {
                 for (Region region : copy) {
-                    if (region.carve().standingStemAt(x, y, z, hasRock)) {
+                    region.carve().forEachStemFoot(minX, minZ, sink);
+                }
+            }
+
+            @Override
+            public boolean standingStemAt(int x, int y, int z) {
+                for (Region region : copy) {
+                    if (region.carve().standingStemAt(x, y, z)) {
                         return true;
                     }
                 }

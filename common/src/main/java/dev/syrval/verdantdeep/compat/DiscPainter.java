@@ -14,14 +14,16 @@ import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 
 /**
  * Gives the discs of one chunk their materials (see {@code DiscPalette}), by writing over the rock the terrain made them of,
- * then the ground that stands over their platforms (see {@code DiscGround}), their ponds and streams (see {@code DiscWater}),
- * the channels and falling water of the hole's falls (see {@code DiscFalls}), and last the hole's roots (see {@code RootBlocks}), which go through
+ * then fills what the terrain left open in their stems (see {@link StemFill}), then the ground that stands over their
+ * platforms (see {@code DiscGround}), their ponds and streams (see {@code DiscWater}), the channels and falling water of the hole's falls (see {@code DiscFalls}), and last the hole's roots (see {@code RootBlocks}), which go through
  * whatever is there. It writes straight into the chunk, as carvers do, so it handles plain blocks only: a block that needs a
  * block entity is placed without one.
  */
 public final class DiscPainter {
     // Keeps these draws apart from vanilla's own decoration draws for the same chunk.
     private static final long SALT = 0x4F41_4449_5343_5321L;
+    // Stems draw apart from the rest, so that how much of a stem was open does not change the mix of what is painted after it.
+    private static final long STEM_SALT = 0x4F41_5354_454D_5321L;
 
     private DiscPainter() {}
 
@@ -38,6 +40,10 @@ public final class DiscPainter {
         footprint.forEachDiscBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),
                 (x, y, z, block) -> chunk.setBlockState(pos.set(x, y, z), block.getState(draws, pos), false));
+        // Before the ground and water over platforms, which a stem standing on a platform keeps off.
+        var stemDraws = new WorldgenRandom(new XoroshiroRandomSource(seed ^ STEM_SALT));
+        stemDraws.setDecorationSeed(seed ^ STEM_SALT, chunkPos.getMinBlockX(), chunkPos.getMinBlockZ());
+        StemFill.inChunk(footprint, chunk, stemDraws);
         // Ground over a platform is for open air: a stem that comes down on the platform, or the wall where the disc lies in it, stays.
         footprint.forEachMoundBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),

@@ -32,8 +32,7 @@ public final class KeepStemsProcessor extends StructureProcessor {
                 && (settings.getBoundingBox() == null || settings.getBoundingBox().isInside(target))) {
             var random = worldgen.getLevel().getChunkSource().randomState();
             var footprint = ((RavineFootprintHolder) (Object) random).verdantDeep$footprint();
-            if (footprint.standingStemAt(target.getX(), target.getY(), target.getZ(),
-                    worldgen.getBlockState(target).blocksMotion())) {
+            if (footprint.standingStemAt(target.getX(), target.getY(), target.getZ())) {
                 return null;
             }
         }
