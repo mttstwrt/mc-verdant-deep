@@ -91,6 +91,32 @@ public final class DiscGrower {
         openSprings(level, generator, footprint, chunkPos, draws);
         mendDiscs(level, footprint, chunkPos, draws);
         keepFallsOpen(level, footprint, chunkPos);
+        mendStems(level, footprint, chunkPos);
+    }
+
+    /**
+     * Noise and surface rules can leave holes where the palette kept the terrain's own rock. Fill only the gaps in the core,
+     * after the city and falls have been placed. A floor stem also crosses any cave directly beneath its foot.
+     */
+    private static void mendStems(WorldGenLevel level, RavineFootprint footprint, ChunkPos chunkPos) {
+        var pos = new BlockPos.MutableBlockPos();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        footprint.forEachStemColumn(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), (x, z, bottom, top, toHoleFloor) -> {
+            for (int y = Math.min(top, level.getMaxBuildHeight() - 1); y >= Math.max(bottom, level.getMinBuildHeight()); y--) {
+                if (!level.getBlockState(pos.set(x, y, z)).blocksMotion()) {
+                    level.setBlock(pos, stone, Block.UPDATE_CLIENTS);
+                }
+            }
+            if (toHoleFloor) {
+                for (int y = bottom - 1; y >= level.getMinBuildHeight(); y--) {
+                    BlockState there = level.getBlockState(pos.set(x, y, z));
+                    if (there.isFaceSturdy(level, pos, Direction.UP)) {
+                        break;
+                    }
+                    level.setBlock(pos, stone, Block.UPDATE_CLIENTS);
+                }
+            }
+        });
     }
 
     /** Whether nothing but leaves stands over a block: the open sky, which is the sun on a surface shelf. */

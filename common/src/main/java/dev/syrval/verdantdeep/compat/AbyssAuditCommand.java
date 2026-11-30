@@ -120,6 +120,16 @@ public final class AbyssAuditCommand {
                     json.name("radius").value(disc.radius());
                     json.name("theme").value(disc.theme());
                     json.name("support").value(disc.support());
+                    if (disc.stem().isPresent()) {
+                        var stem = disc.stem().get();
+                        json.name("stem").beginObject();
+                        json.name("radius").value(stem.radius());
+                        json.name("bottom").value(stem.bottom());
+                        json.name("to_hole_floor").value(stem.toHoleFloor());
+                        json.name("bowl").value(stem.bowl());
+                        json.name("platform_thickness").value(stem.platformThickness());
+                        json.endObject();
+                    }
                     json.endObject();
                 }
                 json.endArray();

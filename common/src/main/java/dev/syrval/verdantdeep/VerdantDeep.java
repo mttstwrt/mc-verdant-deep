@@ -19,6 +19,7 @@ import dev.syrval.verdantdeep.compat.CurseTicker;
 import dev.syrval.verdantdeep.compat.DiscRuinsPlacement;
 import dev.syrval.verdantdeep.compat.DiscRuinsStructure;
 import dev.syrval.verdantdeep.compat.HoleGasRule;
+import dev.syrval.verdantdeep.compat.KeepStemsProcessor;
 import dev.syrval.verdantdeep.compat.NestedProcessorListProcessor;
 import dev.syrval.verdantdeep.compat.RavineCentrePlacement;
 import dev.syrval.verdantdeep.compat.RavineCityStructure;
@@ -62,6 +63,7 @@ public final class VerdantDeep {
         DeferredRegister<StructureProcessorType<?>> processorTypes = DeferredRegister.create(MOD_ID, Registries.STRUCTURE_PROCESSOR);
         processorTypes.register("swap_blocks", () -> SwapBlocksProcessor.TYPE);
         processorTypes.register("processor_list", () -> NestedProcessorListProcessor.TYPE);
+        processorTypes.register("keep_stems", () -> KeepStemsProcessor.TYPE);
         processorTypes.register();
 
         BasiliskEntities.register();

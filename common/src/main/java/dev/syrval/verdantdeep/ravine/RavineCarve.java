@@ -189,8 +189,14 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                     case Disc.Support.Standing standing -> "standing";
                     case Disc.Support.Hanging hanging -> "hanging";
                 };
+                DiscShape shape = settings.discs();
+                Optional<DiscSummary.Stem> stem = disc.support() instanceof Disc.Support.Standing standing
+                        ? Optional.of(new DiscSummary.Stem(shape.stemRadiusFor(disc.radius()),
+                                (int) Math.ceil(Math.max(standing.bottom(), hole.bounds().floorY())),
+                                standing.bottom() <= hole.bounds().floorY(), disc.bowl(), shape.floorThickness()))
+                        : Optional.empty();
                 summaries.add(new DiscSummary(hole.cell().centreX(), hole.cell().centreZ(), i, disc.x(), disc.z(), disc.floor(),
-                        disc.radius(), ChasmStats.labelOf(settings, cellDiscs.themes().get(i)), support));
+                        disc.radius(), ChasmStats.labelOf(settings, cellDiscs.themes().get(i)), support, stem));
             }
             return List.copyOf(summaries);
         }).orElse(List.of());
@@ -269,6 +275,23 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }
         // A cell is a whole number of chunks, so the chunk's corner is in the same cell as the rest of it.
         holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEach(settings, hole.bounds(), hole.cell(), discsOf(hole), minX, minZ, minY, maxY, sink));
+    }
+
+    void forEachStemColumn(int minX, int minZ, StemColumnSink sink) {
+        if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
+            return;
+        }
+        holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEachStemColumn(settings, settings.cone().get(),
+                hole.bounds(), hole.cell(), discsOf(hole).layout(), minX, minZ, sink));
+    }
+
+    boolean standingStemAt(int x, int y, int z, boolean hasRock) {
+        if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
+            return false;
+        }
+        return holeAt(x, z).filter(hole -> y >= hole.bounds().floorY()
+                && DiscBlocks.standingStemAt(settings, settings.cone().get(), hole.bounds(), hole.cell(),
+                        discsOf(hole).layout(), x, y, z, hasRock)).isPresent();
     }
 
     /** See {@link RavineFootprint#forEachDiscBlockToMend} and {@link DiscBlocks#forEachToMend}. */

@@ -59,6 +59,56 @@ final class DiscBlocks {
         }
     }
 
+    static void forEachStemColumn(
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout,
+            int minX, int minZ, StemColumnSink sink) {
+        DiscShape shape = settings.discs();
+        for (Disc disc : layout.discs()) {
+            if (!(disc.support() instanceof Disc.Support.Standing standing)) {
+                continue;
+            }
+            double radius = shape.stemRadiusFor(disc.radius());
+            int fromX = Math.max(minX, (int) Math.ceil(disc.x() - radius));
+            int toX = Math.min(minX + CHUNK_SIZE - 1, (int) Math.floor(disc.x() + radius));
+            int fromZ = Math.max(minZ, (int) Math.ceil(disc.z() - radius));
+            int toZ = Math.min(minZ + CHUNK_SIZE - 1, (int) Math.floor(disc.z() + radius));
+            int bottom = (int) Math.ceil(Math.max(bounds.floorY(), standing.bottom()));
+            for (int x = fromX; x <= toX; x++) {
+                for (int z = fromZ; z <= toZ; z++) {
+                    double across = Math.hypot(x - disc.x(), z - disc.z());
+                    int top = (int) Math.floor(disc.undersideAt(shape, across));
+                    if (across < radius && top >= bottom
+                            && cell.distanceToCentre(x, z) > ConeShape.clearAt(cone, bounds, top)) {
+                        sink.accept(x, z, bottom, top, standing.bottom() <= bounds.floorY());
+                    }
+                }
+            }
+        }
+    }
+
+    static boolean standingStemAt(
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout,
+            int x, int y, int z, boolean hasRock) {
+        if (y < bounds.floorY() || cell.distanceToCentre(x, z) <= ConeShape.clearAt(cone, bounds, y)) {
+            return false;
+        }
+        DiscShape shape = settings.discs();
+        for (Disc disc : layout.near(x, z)) {
+            if (!(disc.support() instanceof Disc.Support.Standing standing)
+                    || y < standing.bottom() || y > disc.floor() + disc.bowl() - shape.floorThickness()) {
+                continue;
+            }
+            double across = Math.hypot(x - disc.x(), z - disc.z());
+            double depth = disc.undersideAt(shape, across) - y;
+            if (depth >= 0 && (across < shape.stemRadiusFor(disc.radius())
+                    || (hasRock && across < disc.stemRadiusAt(shape, depth)
+                    && ConeShape.rockDistance(settings, cone, bounds, cell, layout, x, y, z) < 0))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The columns of the chunk whose lowest corner is {@code (minX, minZ)} where a disc's theme puts water in its top (see {@link DiscWater}). */
     static void forEachWater(RavineCell cell, CellDiscs cellDiscs, int minX, int minZ, DiscWaterSink sink) {
         List<Disc> discs = cellDiscs.layout().discs();

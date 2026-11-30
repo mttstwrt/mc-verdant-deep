@@ -199,6 +199,14 @@ public interface RavineFootprint {
         return Optional.empty();
     }
 
+    /** Walks the standing stems' core columns in one chunk of a cone. */
+    default void forEachStemColumn(int minX, int minZ, StemColumnSink sink) {}
+
+    /** Whether a city template must leave a block to a standing stem. */
+    default boolean standingStemAt(int x, int y, int z, boolean hasRock) {
+        return false;
+    }
+
     /** Whether a block lies in the carved volume itself; see {@link #isOpen(DensityFunction.FunctionContext)}. */
     default boolean isOpen(int x, int y, int z) {
         return isOpen(new DensityFunction.SinglePointContext(x, y, z));
@@ -409,6 +417,23 @@ public interface RavineFootprint {
                 for (Region region : copy) {
                     region.carve().forEachDiscBlock(minX, minZ, minY, maxY, sink);
                 }
+            }
+
+            @Override
+            public void forEachStemColumn(int minX, int minZ, StemColumnSink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachStemColumn(minX, minZ, sink);
+                }
+            }
+
+            @Override
+            public boolean standingStemAt(int x, int y, int z, boolean hasRock) {
+                for (Region region : copy) {
+                    if (region.carve().standingStemAt(x, y, z, hasRock)) {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             @Override
