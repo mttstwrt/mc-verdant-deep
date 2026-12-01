@@ -2,13 +2,16 @@ package dev.syrval.verdantdeep.basilisk.entity.ai;
 
 import java.util.EnumSet;
 
+import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.basilisk.BasiliskEntities;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
 import dev.syrval.verdantdeep.basilisk.entity.Basilisk;
 import dev.syrval.verdantdeep.basilisk.entity.BasiliskPhase;
+import dev.syrval.verdantdeep.basilisk.entity.BasiliskPose;
 import dev.syrval.verdantdeep.basilisk.entity.BasiliskSize;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -19,16 +22,18 @@ import net.minecraft.world.phys.Vec3;
  * than a heavy hitter that stays in melee. When strikes may come is BasiliskTactics' clock (the STRIKE_INTERVAL dials);
  * between them BasiliskStalkGoal circles.
  *
- *   LUNGE   strike due, target LUNGE_MIN_RANGE..LUNGE_MAX_RANGE away on a clear straight line: telegraph (REAR or COIL),
- *           a ~7 block dash (STRIKE) that hits once for 1.5x attack_damage plus knockback, then a RECOVERY
- *           (RECOVER) where it is slowed and exposed: the punish window.
- *   BITE    target within BITE_RANGE (it came too close) and the BITE_COOLDOWN is over: a very short head telegraph
- *           (COIL), then one snap for attack_damage with Poison as a side effect.
+ *   LUNGE   strike due, target LUNGE_MIN_RANGE..LUNGE_MAX_RANGE away on a straight lane that LungeLane allows (open, or
+ *           through a little foliage): telegraph (REAR, or COIL under a ceiling) that rises, holds for LUNGE_HOLD and locks
+ *           its aim, a ~7 block dash (STRIKE) that breaks the foliage its body touches and hits once for 1.5x attack_damage
+ *           plus knockback, then a RECOVERY (RECOVER) where it is slowed and exposed: the punish window.
+ *   BITE    target within BITE_RANGE (it came too close) and the BITE_COOLDOWN is over: a very short, low draw of the head
+ *           (BITE), then one snap (STRIKE) for attack_damage with Poison as a side effect.
  *   RETREAT after either attack, or when the target comes too close and it cannot snap: run to RETREAT_DISTANCE from
  *           the target, out of its sight if it can, within RETREAT_TIME. Then the stalk goal circles again.
  *
  * Counterplay: the aim locks a few ticks before the dash, so changing direction makes it miss; a shield blocks
- * the hit and the poison; a lunge that would land in lava, an abyss or a wall is not started.
+ * the hit and the poison; a lunge that would land in lava, an abyss or a wall is not started, and the dash stops short of
+ * one that appears after it was.
  *
  * NAGA: roughly NagaMovementPattern's INTIMIDATE -> CHARGE -> DAZE, with an aimed dash instead of a
  * path-following charge, so the pathfinder losing track cannot dodge it.
@@ -44,8 +49,8 @@ public class BasiliskAttackGoal extends Goal {
     // --- lunge
     private static final double LUNGE_MAX_RANGE = 9.0D;     // x BasiliskSize.reachMultiplier
     private static final double LUNGE_MAX_Y_DIFF = 1.5D;    // the dash is flat
-    private static final int LUNGE_WINDUP_REAR_TICKS = 8;
-    private static final int LUNGE_WINDUP_COIL_TICKS = 6;   // under a ceiling
+    private static final int LUNGE_RISE_REAR_TICKS = 10;    // until the raised pose is up (Basilisk REAR_RISE); then LUNGE_HOLD
+    private static final int LUNGE_RISE_COIL_TICKS = 5;     // under a ceiling: until the head is drawn back (Basilisk CURL_RISE)
     private static final int LUNGE_AIM_LOCK_TICKS = 3;
     private static final double LUNGE_SPEED = 1.0D;         // blocks per tick during the dash
     private static final double LUNGE_MAX_DISTANCE = 7.0D;  // blocks covered by a full dash, x BasiliskSize.reachMultiplier
@@ -69,6 +74,11 @@ public class BasiliskAttackGoal extends Goal {
     private int windupTargetId;
     private Vec3 aim;
     private Vec3 lungeDir = Vec3.ZERO;
+    private double foliageLeft;     // blocks of foliage this dash may still go through
+    private int foliageBroken;
+    private boolean stoppedShort;   // the dash met something it may not go through
+    private LungeLane.Stop endedBy = LungeLane.Stop.NONE;
+    private BlockPos endedAt;
 
     public BasiliskAttackGoal(Basilisk basilisk) {
         this.basilisk = basilisk;
@@ -89,9 +99,12 @@ public class BasiliskAttackGoal extends Goal {
 
     private boolean canLunge(LivingEntity t) {
         double d = basilisk.distanceTo(t);
-        return basilisk.tactics().strikeReady() && d >= lungeMinRange() && d <= lungeMaxRange()
-            && Math.abs(t.getY() - basilisk.getY()) <= LUNGE_MAX_Y_DIFF
-            && basilisk.hasLineOfSight(t) && lungeLineIsClear(t);
+        if (!basilisk.tactics().strikeReady() || d < lungeMinRange() || d > lungeMaxRange()
+            || Math.abs(t.getY() - basilisk.getY()) > LUNGE_MAX_Y_DIFF) return false;
+        double foliage = foliageAllowance();
+        if (!LungeLane.sees(basilisk, basilisk.getEyePosition(), t, foliage)) return false;
+        Vec3 dir = flatDirection(basilisk.position(), t.position());
+        return dir != null && LungeLane.trace(basilisk, dir, Math.min(d + 0.5D, lungeMaxDistance()), foliage).stop() == LungeLane.Stop.NONE;
     }
 
     /** Inside the ring and not striking: back off instead of staying in melee. */
@@ -122,14 +135,14 @@ public class BasiliskAttackGoal extends Goal {
         } else if (canBite(t)) {
             step = Step.BITE_WINDUP;
             windup = BITE_WINDUP_TICKS;
-            basilisk.setPhase(BasiliskPhase.COIL);
+            basilisk.setPhase(BasiliskPhase.BITE);
         } else if (!canLunge(t)) {
             beginRetreat();
         } else {
-            boolean room = TerrainProbe.hasHeadroom(basilisk.level(), basilisk, Basilisk.HEAD_RAISE * basilisk.getScale() + 1.0D);
+            boolean room = TerrainProbe.hasHeadroom(basilisk.level(), basilisk, BasiliskPose.HEAD_RAISE * basilisk.getScale() + 1.0D);
             windupTargetId = t.getId();
             step = Step.LUNGE_WINDUP;
-            windup = room ? LUNGE_WINDUP_REAR_TICKS : LUNGE_WINDUP_COIL_TICKS;
+            windup = (room ? LUNGE_RISE_REAR_TICKS : LUNGE_RISE_COIL_TICKS) + BasiliskTuning.get().ticks(Dial.LUNGE_HOLD);
             basilisk.setPhase(room ? BasiliskPhase.REAR : BasiliskPhase.COIL);
             basilisk.playSound(BasiliskEntities.SND_REAR.get(), 1.6F, 1.1F + basilisk.getRandom().nextFloat() * 0.2F);
         }
@@ -178,23 +191,8 @@ public class BasiliskAttackGoal extends Goal {
 
     // ---------------------------------------------------------------- lunge
 
-    /** Straight, unobstructed and safe all the way to where a full-length dash would end. */
-    private boolean lungeLineIsClear(LivingEntity t) {
-        Vec3 dir = flatDirection(basilisk.position(), t.position());
-        if (dir == null) return false;
-        double reach = Math.min(basilisk.distanceTo(t) + 0.5D, lungeMaxDistance());
-        int maxDrop = basilisk.getMaxFallDistance();
-        for (double k = 1.0D; k <= reach + 0.5D; k += 1.0D) {
-            double step = Math.min(k, reach);
-            if (!basilisk.level().noCollision(basilisk, basilisk.getBoundingBox().move(dir.x * step, 0.0D, dir.z * step))) return false;
-            if (TerrainProbe.isUnsafeLanding(basilisk.level(), basilisk.getX() + dir.x * step, basilisk.getY(),
-                basilisk.getZ() + dir.z * step, maxDrop)) return false;
-        }
-        return true;
-    }
-
     private void tickLungeWindup(LivingEntity t) {
-        if (t.getId() != windupTargetId || (aim == null && !basilisk.getSensing().hasLineOfSight(t))) {
+        if (t.getId() != windupTargetId || (aim == null && !LungeLane.sees(basilisk, basilisk.getEyePosition(), t, foliageAllowance()))) {
             step = Step.DONE;
             return;
         }
@@ -223,12 +221,17 @@ public class BasiliskAttackGoal extends Goal {
 
         lungeDir = dir;
         hitLanded = false;
+        foliageLeft = foliageAllowance();
+        foliageBroken = 0;
+        stoppedShort = false;
+        endedBy = LungeLane.Stop.NONE;
+        endedAt = null;
         step = Step.LUNGE;
         ticks = 0;
         basilisk.setPhase(BasiliskPhase.STRIKE);
-        basilisk.setDeltaMovement(dir.x * LUNGE_SPEED, 0.1D, dir.z * LUNGE_SPEED);
-        basilisk.hasImpulse = true;
+        basilisk.setDeltaMovement(0.0D, 0.1D, 0.0D);
         basilisk.playSound(BasiliskEntities.SND_STRIKE.get(), 1.4F, 0.95F + basilisk.getRandom().nextFloat() * 0.1F);
+        tickLunge(t); // the first step of the dash moves this tick, checked like every other
     }
 
     /** Ticks of dash needed to cover a flat distance (target distance plus a little overshoot), capped at one full dash. */
@@ -237,10 +240,23 @@ public class BasiliskAttackGoal extends Goal {
         return (int) Math.ceil(reach / LUNGE_SPEED);
     }
 
+    /**
+     * One tick of the dash. The path this tick's move will sweep is checked first with the rule that chose the lane: the
+     * foliage the body will touch is broken, and the move is cut short before anything it may not go through.
+     */
     private void tickLunge(LivingEntity t) {
         Vec3 mv = basilisk.getDeltaMovement();
         double speed = hitLanded ? LUNGE_SPEED * 0.2D : LUNGE_SPEED;
-        basilisk.setDeltaMovement(lungeDir.x * speed, mv.y, lungeDir.z * speed);
+        LungeLane.Trace path = LungeLane.trace(basilisk, lungeDir, speed, foliageLeft);
+        for (BlockPos pos : path.foliage()) basilisk.breakFoliage(pos);
+        foliageBroken += path.foliage().size();
+        foliageLeft -= path.foliageDepth();
+        if (path.stop() != LungeLane.Stop.NONE) {
+            stoppedShort = true;
+            endedBy = path.stop();
+            endedAt = path.blocker();
+        }
+        basilisk.setDeltaMovement(lungeDir.x * path.clear(), mv.y, lungeDir.z * path.clear());
         basilisk.hasImpulse = true;
 
         if (!hitLanded && t != null && t.isAlive()
@@ -249,10 +265,15 @@ public class BasiliskAttackGoal extends Goal {
             basilisk.lungeHit(t, LUNGE_DAMAGE_MULTIPLIER, LUNGE_KNOCKBACK, lungeDir);
             hitLanded = true;
         }
-        if (ticks >= lungeTicks || basilisk.horizontalCollision || (hitLanded && ticks >= 2)) beginRecover();
+        if (ticks >= lungeTicks || stoppedShort || basilisk.horizontalCollision || (hitLanded && ticks >= 2)) beginRecover();
     }
 
     private void beginRecover() {
+        if (step == Step.LUNGE) {
+            VerdantDeep.LOGGER.debug("Basilisk {} lunge ended after {} ticks: {}, stopped by {}{}, {} foliage blocks broken",
+                basilisk.getId(), ticks, hitLanded ? "hit" : "missed", endedBy, endedAt == null ? "" : " at " + endedAt.toShortString(),
+                foliageBroken);
+        }
         step = Step.RECOVER;
         ticks = 0;
         basilisk.setPhase(BasiliskPhase.RECOVER);
@@ -262,7 +283,11 @@ public class BasiliskAttackGoal extends Goal {
 
     private void tickRecover() {
         Vec3 mv = basilisk.getDeltaMovement();
-        basilisk.setDeltaMovement(mv.x * LUNGE_RECOVER_SPEED_SCALE, mv.y, mv.z * LUNGE_RECOVER_SPEED_SCALE);
+        // The dash's momentum slides on, but only where a lunge could go without breaking anything: never into (or, with its
+        // step height, onto) what stopped it. A dash cut short stops dead.
+        double slide = stoppedShort ? 0.0D : Math.sqrt(mv.x * mv.x + mv.z * mv.z) * LUNGE_RECOVER_SPEED_SCALE;
+        if (slide > 1.0E-3D) slide = LungeLane.trace(basilisk, lungeDir, slide, 0.0D).clear();
+        basilisk.setDeltaMovement(lungeDir.x * slide, mv.y, lungeDir.z * slide);
         if (ticks >= LUNGE_RECOVER_TICKS) beginRetreat();
     }
 
@@ -318,6 +343,10 @@ public class BasiliskAttackGoal extends Goal {
     static double strikeDistance(Basilisk basilisk) {
         double bite = BITE_RANGE + BITE_RANGE_PER_SCALE * (basilisk.getScale() - 1.0D);
         return 0.5D * (bite + LUNGE_MIN_GAP + LUNGE_MAX_RANGE * BasiliskSize.reachMultiplier(basilisk.getScale()));
+    }
+
+    private static double foliageAllowance() {
+        return BasiliskTuning.get().get(Dial.LUNGE_FOLIAGE);
     }
 
     private double lungeMaxDistance() {

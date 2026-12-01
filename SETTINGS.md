@@ -63,10 +63,14 @@ Values in `config/verdant_deep_basilisk.json`, written when a server first start
 | `first_lunge_delay` | 4 | 0 to 60 | shortest time from finding a target to the first lunge |
 | `strike_interval_min`, `strike_interval_max` | 4, 12 | 0.5 to 60 | time between strikes |
 | `bite_cooldown` | 3 | 0.5 to 30 | shortest time between snaps at a target that comes too close |
+| `lunge_hold` | 0.3 | 0 to 2 | how long it holds its raised or coiled pose before a lunge's dash. The aim locks 0.15 s before the dash |
+| `lunge_foliage` | 4 | 0 to 16 | blocks of leaves a lunge may break through, measured along its path; 0 keeps lunges out of leaves |
 | `retreat_distance` | 7 | 2 to 32 | how far it backs off after a strike |
 | `retreat_time` | 3 | 0.5 to 20 | longest a retreat lasts |
 | `retreat_speed` | 1.35 | 0.2 to 3 | retreat speed, times its fighting speed |
 | `cover` | 0.6 | 0 to 1 | how strongly it prefers spots its target cannot see |
+
+A lunge goes through blocks in the `verdant_deep:basilisk_foliage` block tag (leaves) and breaks the ones its body touches, where `mobGriefing` allows and, on NeoForge, no protection mod objects. It stops before any other block and before a drop or lava. Walking basilisks chew through the same blocks on the same terms.
 
 Basilisks spawn in a hole's open air on discs whose biome lists them, from `spawn_below_rim` down to the hole floor, and only where the whole body fits coiled. They have their own mob category, `verdant_deep:roaming_boss`: at most 3 round a player, so monsters never crowd them out.
 

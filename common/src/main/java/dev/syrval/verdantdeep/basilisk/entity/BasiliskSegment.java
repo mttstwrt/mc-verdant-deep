@@ -88,12 +88,12 @@ public class BasiliskSegment extends Entity {
         return super.getDimensions(pose).scale(boxScale);
     }
 
-    /** The raised-head box is only hittable while the head is actually up there. */
+    /** The head's own box is only hittable while an attack pose has moved the head off the basilisk's origin. */
     @Override
     public boolean isPickable() {
         Basilisk p = getParent();
         if (p == null || isRemoved()) return false;
-        return getIndex() >= 0 || p.getRearAnim(1.0F) > 0.3F;
+        return getIndex() >= 0 || p.getRearAnim(1.0F) > 0.3F || p.getCurlAnim(1.0F) > 0.3F;
     }
 
     @Override

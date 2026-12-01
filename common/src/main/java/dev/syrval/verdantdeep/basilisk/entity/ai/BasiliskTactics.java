@@ -145,13 +145,18 @@ public final class BasiliskTactics {
         return best;
     }
 
-    /** A spot at {@code radius} from the target, near the current bearing, from which the target can be seen to lunge at. */
+    /**
+     * A spot at {@code radius} from the target, near the current bearing, from which the target can be seen to lunge at: in the
+     * open, or through as much foliage as a lunge may break (LungeLane), so it can strike from inside a bush.
+     */
     @Nullable
     public Vec3 strikePoint(LivingEntity target, double radius) {
         double bearing = bearing(target);
+        double foliage = BasiliskTuning.get().get(Dial.LUNGE_FOLIAGE);
         for (double offset : STRIKE_BEARINGS) {
             Vec3 p = pointAround(target, bearing + offset, radius);
-            if (!TerrainProbe.isNearEdge(basilisk.level(), p.x, p.y, p.z) && !hiddenFrom(target, p)) return p;
+            if (!TerrainProbe.isNearEdge(basilisk.level(), p.x, p.y, p.z)
+                && LungeLane.sees(basilisk, p.add(0.0D, basilisk.getEyeHeight(), 0.0D), target, foliage)) return p;
         }
         return null;
     }
