@@ -31,14 +31,18 @@ public final class BasiliskHuntGoal extends Goal {
     @Override
     public boolean canUse() {
         if (basilisk.isAsleep()) return false;
-        return newAttacker() != null || basilisk.senses().noticed() != null;
+        return newAttacker() != null || basilisk.getTarget() != null || basilisk.senses().noticed() != null;
     }
 
+    /** A target something else set (another mod, an event handler) is hunted like one it noticed, so it is given up too. */
     @Override
     public void start() {
         LivingEntity attacker = newAttacker();
+        LivingEntity target = basilisk.getTarget();
         if (attacker != null) {
             begin(attacker, Sense.HURT);
+        } else if (target != null) {
+            begin(target, Sense.NONE);
         } else {
             LivingEntity noticed = basilisk.senses().noticed();
             if (noticed != null) begin(noticed, basilisk.senses().noticedBy());

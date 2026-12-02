@@ -139,7 +139,7 @@ public final class BasiliskTuningCommand {
             case SIGHT -> "sight";
             case SOUND -> "sound";
             case HURT -> "being hit";
-            case NONE -> "nothing";
+            case NONE -> "being set by something else";
         };
     }
 

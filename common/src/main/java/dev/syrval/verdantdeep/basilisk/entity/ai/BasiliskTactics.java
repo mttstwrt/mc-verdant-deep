@@ -69,6 +69,15 @@ public final class BasiliskTactics {
         targetTrail[WALK_UP_SAMPLES] = target.position();
     }
 
+    /** The oldest remembered target position: half a second back, or less just after a new target is acquired. */
+    @Nullable
+    private Vec3 oldestSample() {
+        for (Vec3 sample : targetTrail) {
+            if (sample != null) return sample;
+        }
+        return null;
+    }
+
     public boolean burstDue() {
         return basilisk.tickCount >= nextBurstAt;
     }
@@ -98,10 +107,10 @@ public final class BasiliskTactics {
 
     /**
      * Whether the target has walked up on it: it is within engageRange and has come nearer by its own moves over the last
-     * half second or so. Measured from where the basilisk is now, so the basilisk's own moves do not count.
+     * half second or so (less just after the target was acquired). Measured from where the basilisk is now, so the basilisk's own moves do not count.
      */
     public boolean walkedUp(LivingEntity target) {
-        Vec3 before = targetTrail[0];
+        Vec3 before = oldestSample();
         if (before == null || basilisk.distanceTo(target) > engageRange()) return false;
         return basilisk.position().distanceTo(before) - basilisk.position().distanceTo(target.position()) >= WALK_UP_CLOSING;
     }

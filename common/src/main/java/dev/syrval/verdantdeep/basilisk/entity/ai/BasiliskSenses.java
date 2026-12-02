@@ -174,12 +174,13 @@ public final class BasiliskSenses {
         BasiliskTuning tuning = BasiliskTuning.get();
         double range = tuning.get(Dial.NOTICE_RANGE);
         double sightRange = quarry ? Math.max(range, followRange()) : range;
+        double walkRange = tuning.get(Dial.HEAR_WALK);
         double distance = basilisk.distanceTo(player);
         boolean onDisc = distance > range && onMyDisc(level, player);
-        if (distance > sightRange && !onDisc) return Sense.NONE;
+        if (distance > Math.max(sightRange, walkRange) && !onDisc) return Sense.NONE;
         Noise noise = noiseOf(player);
         boolean seen = !player.isInvisible() && basilisk.getSensing().hasLineOfSight(player);
-        return NoticeRules.perceive(distance, onDisc, seen, noise, sightRange, range, tuning.get(Dial.HEAR_WALK));
+        return NoticeRules.perceive(distance, onDisc, seen, noise, sightRange, range, walkRange);
     }
 
     private boolean onMyDisc(ServerLevel level, ServerPlayer player) {
