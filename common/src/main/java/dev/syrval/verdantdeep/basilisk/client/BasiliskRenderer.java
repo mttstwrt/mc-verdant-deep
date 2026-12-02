@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * NAGA: NagaRenderer draws only the head; each NagaSegment has its own renderer registered through TF's
@@ -28,6 +29,8 @@ public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
     private static final ResourceLocation SEGMENT_TEXTURE = VerdantDeep.id("textures/entity/basilisk_segment.png");
     /** Length of the segment model's body, blocks at scale 1 (BasiliskSegmentModel: 14 px). */
     private static final float SEGMENT_LENGTH = 14.0F / 16.0F;
+    /** Height of the segment model's body, blocks at scale 1 (BasiliskSegmentModel: 14 px). */
+    private static final float SEGMENT_HEIGHT = 14.0F / 16.0F;
     /** How far each segment reaches into the next, blocks x scale: enough to hide the wedge on the outside of a bend. */
     private static final float SEGMENT_OVERLAP = 0.15F;
 
@@ -49,16 +52,15 @@ public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
     }
 
     @Override
-    protected void scale(Basilisk entity, PoseStack stack, float partialTick) {
-        super.scale(entity, stack, partialTick);
-        // This runs in the flipped model space (y points down), so a negative translate lifts the head.
-        float raise = Basilisk.HEAD_RAISE * Basilisk.ease(entity.getRearAnim(partialTick)) + entity.coilRaise(partialTick);
-        stack.translate(0.0F, -raise, 0.0F);
-    }
-
-    @Override
     public void render(Basilisk entity, float entityYaw, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
+        // The head is drawn where its hitbox stands (Basilisk.headOrigin): moved in world space, since the model turns with the
+        // body's yaw, which can lag the yaw the pose and the hitbox use.
+        Vec3 head = entity.headOrigin(partialTick);
+        stack.pushPose();
+        stack.translate(head.x - Mth.lerp(partialTick, entity.xo, entity.getX()), head.y - Mth.lerp(partialTick, entity.yo, entity.getY()),
+            head.z - Mth.lerp(partialTick, entity.zo, entity.getZ()));
         super.render(entity, entityYaw, partialTick, stack, buffers, light);
+        stack.popPose();
         renderBody(entity, partialTick, stack, buffers, light);
     }
 
@@ -81,9 +83,13 @@ public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
             float stretch = stretch(c, i, taper, entity.getBasiliskScale());
 
             stack.pushPose();
-            stack.translate(sx, sy, sz);
+            // Turn each cube about its middle, so a steep one (a raised neck, a wall climb) stays over its chain point
+            // instead of swinging off it; a level cube still rests on the point.
+            float half = 0.5F * SEGMENT_HEIGHT * taper;
+            stack.translate(sx, sy + half, sz);
             stack.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
             stack.mulPose(Axis.XP.rotationDegrees(-pitch)); // chain pitch: positive = nose down; model front is -Z
+            stack.translate(0.0F, -half, 0.0F);
             // Lengthen the cube backwards only, so its front stays where it was and it reaches into the next segment.
             stack.translate(0.0F, 0.0F, (stretch - 1.0F) * 0.5F * SEGMENT_LENGTH * taper);
             stack.scale(taper, taper, taper * stretch);

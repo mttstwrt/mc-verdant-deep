@@ -4,6 +4,7 @@ import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.basilisk.BasiliskEntities;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
+import dev.syrval.verdantdeep.basilisk.MobGriefing;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskHuntGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskMoveControl;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskNavigation;
@@ -11,6 +12,7 @@ import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskPatrolGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskStalkGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskAttackGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskTactics;
+import dev.syrval.verdantdeep.basilisk.entity.ai.LungeLane;
 import dev.syrval.verdantdeep.basilisk.entity.ai.TerrainProbe;
 import dev.syrval.verdantdeep.compat.RavineFootprintHolder;
 
@@ -23,7 +25,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -72,8 +73,6 @@ public class Basilisk extends Monster {
     private static final double SIZE_DEPTH_MARGIN = 4.0D;
     /** A natural spawn that does not fit at its rolled size tries again this much smaller, down to MIN_SCALE. */
     private static final float SPAWN_SIZE_STEP = 0.25F;
-    /** How high the head is carried when fully reared, in blocks. Shared by renderer and head hitbox. */
-    public static final float HEAD_RAISE = 1.55F;
     /** How high the resting head sits at the middle of the sleeping coil, in blocks. */
     public static final float COIL_HEAD_RAISE = 0.4F;
 
@@ -103,13 +102,26 @@ public class Basilisk extends Monster {
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_SCALE =
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.FLOAT);
+    /** Ticks a strike takes to bring the head down from its wind-up pose; set with the STRIKE phase (strike). */
+    private static final EntityDataAccessor<Integer> DATA_STRIKE_TICKS =
+        SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.INT);
 
     private final BasiliskSegment[] hitParts = new BasiliskSegment[SEGMENT_COUNT + 1]; // slot 0 = raised-head hitbox
     private final BasiliskSegmentChain chain = new BasiliskSegmentChain(SEGMENT_COUNT);
     private boolean chainReady;
 
+    // Pose amounts, 0..1, following the synced phase on both sides (BasiliskPose): rise slowly, drop fast.
+    private static final float REAR_RISE = 0.1F;   // a full rear takes 10 ticks
+    private static final float REAR_DROP = 0.25F;
+    private static final float CURL_RISE = 0.15F;  // a full draw-back takes 7 ticks; rearing, it keeps pace with the rise
+    private static final float CURL_DROP = 0.34F;  // released within 3 ticks as the strike drives forward
     private float rearAnim, rearAnimO;
+    private float curlAnim, curlAnimO;
     private float jawAnim, jawAnimO;
+    // The strike in progress, on both sides: ticks since it began (-1 when not striking), the eased pose it began from, and
+    // how steeply the head comes down (radians below level).
+    private int strikeAge = -1;
+    private float strikeRear, strikeCurl, strikeDive;
 
     private int climbUntil;   // not saved; tick until which a stuck-triggered climb stays on
     private int groggyTicks;  // not saved
@@ -142,7 +154,9 @@ public class Basilisk extends Monster {
         this.setPathfindingMalus(PathType.LAVA, -1.0F);
         this.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0F);
         this.setPathfindingMalus(PathType.DANGER_FIRE, 24.0F); // vanilla default 8: keep well away from lava edges
-        this.refreshLeafMalus();
+        // Chunk generation can construct a basilisk off the server thread, so only the game rule is read here; aiStep asks
+        // MobGriefing, whose loader events belong on the server thread.
+        this.setLeafMalus(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING));
         applyScale(BasiliskSize.roll(this.random.nextDouble(), 0.0D), true); // old saves and summons keep this roll
     }
 
@@ -165,6 +179,7 @@ public class Basilisk extends Monster {
         builder.define(DATA_PHASE, BasiliskPhase.IDLE.ordinal());
         builder.define(DATA_SLEEPING, false);
         builder.define(DATA_SCALE, BasiliskSize.MIN_SCALE);
+        builder.define(DATA_STRIKE_TICKS, 3);
     }
 
     @Override
@@ -439,7 +454,32 @@ public class Basilisk extends Monster {
     }
 
     public void setPhase(BasiliskPhase phase) {
+        BasiliskPhase old = getPhase();
         this.entityData.set(DATA_PHASE, phase.ordinal());
+        if (old != phase && !this.level().isClientSide) {
+            VerdantDeep.LOGGER.debug("Basilisk {} (size {}) phase {} -> {} at tick {}", getId(), getBasiliskScale(), old, phase, this.tickCount);
+        }
+    }
+
+    /**
+     * Enters the STRIKE phase. The head comes down from wherever the wind-up holds it to its place at the front of the body over
+     * {@code headTicks} ticks, along a straight line while the body dashes, so it arrives as the body reaches the target.
+     */
+    public void strike(int headTicks) {
+        this.entityData.set(DATA_STRIKE_TICKS, Math.max(1, headTicks));
+        setPhase(BasiliskPhase.STRIKE);
+    }
+
+    /** Radians the head tips down to point along its strike, interpolated for rendering; 0 outside a strike. */
+    public float strikeDive(float partialTick) {
+        if (strikeAge < 0 || getPhase() != BasiliskPhase.STRIKE) return 0.0F;
+        float left = 1.0F - Math.min(1.0F, (strikeAge - 1 + partialTick) / Math.max(1, this.entityData.get(DATA_STRIKE_TICKS)));
+        return strikeDive * Math.min(1.0F, 3.0F * left); // levels out over the last third, as the head arrives
+    }
+
+    /** How far above the body's box the posed head reaches, in blocks: its box is about as tall as the body's. */
+    public double headLift() {
+        return headRaise(1.0F) * getScale();
     }
 
     /** Raw 0..1 rear progress, interpolated for rendering. */
@@ -447,18 +487,28 @@ public class Basilisk extends Monster {
         return Mth.lerp(partialTick, rearAnimO, rearAnim);
     }
 
+    /** Raw 0..1 draw-back progress, interpolated for rendering. */
+    public float getCurlAnim(float partialTick) {
+        return Mth.lerp(partialTick, curlAnimO, curlAnim);
+    }
+
+    /** Head height above the origin in the attack pose and the sleeping coil, blocks at size 1. */
+    public float headRaise(float partialTick) {
+        return (float) BasiliskPose.raise(BasiliskPose.ease(getRearAnim(partialTick))) + coilRaise(partialTick);
+    }
+
+    /** How far the head is drawn back behind the origin, blocks at size 1. */
+    public float headPull(float partialTick) {
+        return (float) BasiliskPose.pull(BasiliskPose.ease(getCurlAnim(partialTick)));
+    }
+
     public float getJawAnim(float partialTick) {
         return Mth.lerp(partialTick, jawAnimO, jawAnim);
     }
 
-    /** The same smoothstep the chain uses, so head, neck and head-hitbox agree. */
-    public static float ease(float t) {
-        return t * t * (3.0F - 2.0F * t);
-    }
-
     /** Extra head height from the sleeping coil, interpolated for rendering. */
     public float coilRaise(float partialTick) {
-        return COIL_HEAD_RAISE * ease(Mth.lerp(partialTick, chain.pcoil, chain.coil));
+        return COIL_HEAD_RAISE * BasiliskPose.ease(Mth.lerp(partialTick, chain.pcoil, chain.coil));
     }
 
     public BasiliskSegmentChain getChain() {
@@ -478,11 +528,40 @@ public class Basilisk extends Monster {
 
     private void tickAnimations() {
         rearAnimO = rearAnim;
+        curlAnimO = curlAnim;
         jawAnimO = jawAnim;
-        float rearDiff = getPhase().rearTarget() - rearAnim;
-        rearAnim += rearDiff > 0 ? Math.min(rearDiff, 0.07F) : Math.max(rearDiff, -0.22F); // slow rise, fast slam down
-        float jawDiff = (getPhase() == BasiliskPhase.STRIKE ? 1.0F : 0.0F) - jawAnim;
+        BasiliskPhase phase = getPhase();
+        if (phase == BasiliskPhase.STRIKE) {
+            tickStrikePose();
+        } else {
+            strikeAge = -1;
+            rearAnim += Mth.clamp(phase.rearTarget() - rearAnim, -REAR_DROP, REAR_RISE);
+            // Rearing, the head draws back as it rises: one movement, not a pull back and then a rise.
+            float curlRise = phase == BasiliskPhase.REAR ? REAR_RISE : CURL_RISE;
+            curlAnim += Mth.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, curlRise);
+        }
+        float jawDiff = (phase == BasiliskPhase.STRIKE ? 1.0F : 0.0F) - jawAnim;
         jawAnim += Mth.clamp(jawDiff, -0.12F, 0.4F);
+    }
+
+    /**
+     * The head's height and draw-back shrink evenly from the wind-up pose over the strike's synced ticks. With the body moving
+     * at a steady speed, the head travels a straight line down onto the target.
+     */
+    private void tickStrikePose() {
+        int ticks = Math.max(1, this.entityData.get(DATA_STRIKE_TICKS));
+        if (strikeAge < 0) {
+            strikeAge = 0;
+            strikeRear = BasiliskPose.ease(rearAnim);
+            strikeCurl = BasiliskPose.ease(curlAnim);
+            double drop = BasiliskPose.raise(strikeRear) * getScale();
+            double run = ticks * BasiliskAttackGoal.LUNGE_SPEED + BasiliskPose.pull(strikeCurl) * getScale();
+            strikeDive = (float) Math.atan2(drop, run);
+        }
+        strikeAge++;
+        float left = 1.0F - Math.min(1.0F, strikeAge / (float) ticks);
+        rearAnim = BasiliskPose.unease(strikeRear * left);
+        curlAnim = BasiliskPose.unease(strikeCurl * left);
     }
 
     private void updateChain() {
@@ -492,7 +571,7 @@ public class Basilisk extends Monster {
             spawnCoiled = false;
             chainReady = true;
         }
-        chain.update(getX(), getY(), getZ(), getYRot(), rearAnim, isAsleep(),
+        chain.update(getX(), getY(), getZ(), getYRot(), rearAnim, curlAnim, isAsleep(),
             new BasiliskSegmentChain.GroundSampler() {
                 @Override
                 public double groundY(double x, double y, double z) {
@@ -512,7 +591,8 @@ public class Basilisk extends Monster {
     void placePart(BasiliskSegment part) {
         int index = part.getIndex();
         if (index < 0) {
-            part.setPos(getX(), getY() + (HEAD_RAISE * ease(rearAnim) + coilRaise(1.0F)) * getScale(), getZ());
+            Vec3 head = headOrigin(1.0F);
+            part.setPos(head.x, head.y, head.z);
         } else if (index < chain.count) {
             part.setPos(chain.x[index], chain.y[index], chain.z[index]);
         }
@@ -537,6 +617,18 @@ public class Basilisk extends Monster {
         }
     }
 
+    /**
+     * Where the head is drawn: the origin moved up and back by the attack pose. The renderer draws the head model here and the
+     * head's hitbox stands here, so the two agree at every size.
+     */
+    public Vec3 headOrigin(float partialTick) {
+        double yaw = Math.toRadians(Mth.rotLerp(partialTick, this.yRotO, getYRot()));
+        double back = headPull(partialTick) * getScale();
+        return new Vec3(Mth.lerp(partialTick, this.xo, getX()) + Math.sin(yaw) * back,
+            Mth.lerp(partialTick, this.yo, getY()) + headRaise(partialTick) * getScale(),
+            Mth.lerp(partialTick, this.zo, getZ()) - Math.cos(yaw) * back);
+    }
+
     @Override
     public void remove(RemovalReason reason) {
         super.remove(reason);
@@ -553,27 +645,26 @@ public class Basilisk extends Monster {
         if (this.level().isClientSide) {
             clientEffects();
         } else {
-            if (this.tickCount % 40 == 0) refreshLeafMalus();
+            if (this.tickCount % 40 == 0) setLeafMalus(canChew());
             chewFoliage();
             trail.tick((ServerLevel) level(), this);
         }
     }
 
-    /** NAGA parity: the naga breaks leaves it touches. Here it is gated by mobGriefing and also priced into pathing. */
+    /** NAGA parity: the naga breaks leaves it touches. Here it is gated by MobGriefing and also priced into pathing. */
     private boolean canChew() {
-        return this.level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
+        return this.level() instanceof ServerLevel server && MobGriefing.get().mayGrief(server, this);
     }
 
-    private void refreshLeafMalus() {
+    private void setLeafMalus(boolean mayChew) {
         // Chewing allowed: leaves are a small detour cost, so the path may cut through the canopy.
         // Chewing forbidden: leaves are walls, so the path routes around trunks and under the canopy instead.
-        this.setPathfindingMalus(PathType.LEAVES, canChew() ? 2.0F : -1.0F);
+        this.setPathfindingMalus(PathType.LEAVES, mayChew ? 2.0F : -1.0F);
     }
 
+    /** While walking a path. A lunge breaks only what its body touches (breakFoliage, from BasiliskAttackGoal). */
     private void chewFoliage() {
-        if (this.tickCount % 3 != 0 || !canChew()) return;
-        boolean lunging = getPhase() == BasiliskPhase.STRIKE;
-        if (!lunging && this.getNavigation().isDone()) return;
+        if (this.tickCount % 3 != 0 || this.getNavigation().isDone() || !canChew()) return;
 
         Vec3 ahead = Vec3.directionFromRotation(0.0F, getYRot()).scale(0.6D);
         AABB zone = getBoundingBox().inflate(0.4D, 0.0D, 0.4D).move(ahead.x, 0.1D, ahead.z);
@@ -581,8 +672,13 @@ public class Basilisk extends Monster {
         BlockPos max = BlockPos.containing(zone.maxX, zone.maxY, zone.maxZ);
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             BlockState state = this.level().getBlockState(pos);
-            if (state.is(BlockTags.LEAVES)) this.level().destroyBlock(pos, false);
+            if (state.is(LungeLane.FOLIAGE) && MobGriefing.get().mayBreak(this, pos.immutable(), state)) breakFoliage(pos.immutable());
         }
+    }
+
+    /** Breaks one block of basilisk foliage, with its sound and particles and no drops. The caller has checked MobGriefing. */
+    public void breakFoliage(BlockPos pos) {
+        this.level().destroyBlock(pos, false, this);
     }
 
     @Override
@@ -643,7 +739,7 @@ public class Basilisk extends Monster {
 
     public Vec3 mouthPosition() {
         Vec3 look = Vec3.directionFromRotation(0.0F, getYRot());
-        return position().add(look.scale(0.7D * getScale())).add(0.0D, (0.55D + HEAD_RAISE * ease(rearAnim)) * getScale(), 0.0D);
+        return headOrigin(1.0F).add(look.scale(0.7D * getScale())).add(0.0D, 0.55D * getScale(), 0.0D);
     }
 
     private void clientEffects() {

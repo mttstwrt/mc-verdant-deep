@@ -8,7 +8,7 @@ package dev.syrval.verdantdeep.basilisk.entity;
  * behind its leader, then nudged toward "straight behind the leader's heading", with the front segments
  * straightening more than the tail. Differences from the naga:
  *  - segments hug the ground via a sampler instead of only escaping walls (jungle slopes, ledges);
- *  - the first NECK_SEGMENTS can rise into a cobra neck while rearing.
+ *  - the first NECK_SEGMENTS take the attack pose (BasiliskPose): a column standing from the ground up to the raised head.
  *
  * Convention: yaw/pitch are Minecraft's (yaw 0 faces +Z; positive pitch = nose down).
  */
@@ -21,7 +21,7 @@ public final class BasiliskSegmentChain {
     public static final double NECK_LINK = 0.62D;
     /** Width the last segment keeps, as a share of the first's; the body narrows evenly in between. */
     public static final double TAIL_TAPER = 0.45D;
-    public static final int NECK_SEGMENTS = 3;
+    public static final int NECK_SEGMENTS = BasiliskPose.NECK_SEGMENTS;
     /** Sleeping coil: Archimedean spiral r = COIL_START_RADIUS + COIL_RADIUS_PER_RAD * theta around the head. */
     public static final double COIL_START_RADIUS = 0.9D;
     public static final double COIL_RADIUS_PER_RAD = 0.17D; // 1.07 blocks between turns
@@ -113,35 +113,34 @@ public final class BasiliskSegmentChain {
         pcoil = 1.0F;
     }
 
-    /**
-     * @param rear 0..1 raw rear progress (eased internally)
-     */
-    public void update(double hx, double hy, double hz, float headYaw, float rear, GroundSampler ground) {
-        update(hx, hy, hz, headYaw, rear, false, ground);
+    /** Follow the head with no attack pose. */
+    public void update(double hx, double hy, double hz, float headYaw, GroundSampler ground) {
+        update(hx, hy, hz, headYaw, 0.0F, 0.0F, false, ground);
     }
 
-    /** @param coiled whether the body should lie in the sleeping coil (blended in over COIL_BLEND_TICKS) */
-    public void update(double hx, double hy, double hz, float headYaw, float rear, boolean coiled, GroundSampler ground) {
+    /**
+     * @param rear 0..1 raw rear progress, eased internally (BasiliskPose)
+     * @param curl 0..1 raw draw-back progress, eased internally
+     * @param coiled whether the body should lie in the sleeping coil (blended in over COIL_BLEND_TICKS)
+     */
+    public void update(double hx, double hy, double hz, float headYaw, float rear, float curl, boolean coiled, GroundSampler ground) {
         for (int i = 0; i < count; i++) {
             px[i] = x[i]; py[i] = y[i]; pz[i] = z[i];
             pyaw[i] = yaw[i]; ppitch[i] = pitch[i];
         }
 
         double rad = Math.toRadians(headYaw);
-        double bx = Math.sin(rad), bz = -Math.cos(rad);
-        double ease = rear * rear * (3.0D - 2.0D * rear);
+        double bx = Math.sin(rad), bz = -Math.cos(rad); // unit vector pointing behind the head
+        double rearE = BasiliskPose.ease(rear), curlE = BasiliskPose.ease(curl);
+        double pose = Math.max(rearE, curlE);           // how far the neck takes the pose instead of following
+        double headBack = BasiliskPose.pull(curlE) * scale;
 
         for (int i = 0; i < count; i++) {
             double lx, ly, lz;
             float leadYaw;
             if (i == 0) {
-                lx = hx; ly = hy; lz = hz; leadYaw = headYaw;
-            } else if (i == NECK_SEGMENTS) {
-                // While rearing, the first segment behind the neck attaches to the base, not the raised neck.
-                lx = lerp(ease, x[i - 1], hx);
-                ly = lerp(ease, y[i - 1], hy);
-                lz = lerp(ease, z[i - 1], hz);
-                leadYaw = yaw[i - 1];
+                // The neck hangs from the head where it is drawn, so as a pose releases the head still leads.
+                lx = hx + bx * headBack; ly = hy + BasiliskPose.raise(rearE) * scale; lz = hz + bz * headBack; leadYaw = headYaw;
             } else {
                 lx = x[i - 1]; ly = y[i - 1]; lz = z[i - 1]; leadYaw = yaw[i - 1];
             }
@@ -162,40 +161,48 @@ public final class BasiliskSegmentChain {
             double sp = link(i);
             double nx = lx + sp * dx, ny = ly + sp * dy, nz = lz + sp * dz;
 
-            boolean neckRaised = i < NECK_SEGMENTS && ease > 0.0D;
-            if (neckRaised) {
-                double h = (0.45D + i * 0.62D) * scale;
-                double back = 0.30D * scale * Math.sin(Math.PI * (i + 0.5D) / NECK_SEGMENTS); // gentle S-curve
-                nx = lerp(ease, nx, hx + bx * back);
-                ny = lerp(ease, ny, hy + h);
-                nz = lerp(ease, nz, hz + bz * back);
+            boolean posed = i < NECK_SEGMENTS && pose > 0.0D;
+            if (posed) {
+                // The segment's place along the neck at the body's own spacing, so it neither bunches up nor folds back on itself.
+                double along = NECK_LINK + SPACING * i;
+                double back = BasiliskPose.neckBack(along, rearE, curlE) * scale;
+                nx = lerp(pose, nx, hx + bx * back);
+                ny = lerp(pose, ny, hy + BasiliskPose.neckUp(along, rearE) * scale);
+                nz = lerp(pose, nz, hz + bz * back);
             }
-            if (!(neckRaised && ease > 0.5D)) {
-                double g = ground.groundY(nx, ny, nz);
-                boolean supported = false;
-                if (!Double.isNaN(g)) {
-                    if (ny < g) { if (g - ny <= 1.5D * scale) { ny = g; supported = true; } } // never sink into the floor; deep inside a wall (climbing) do not snap to its top
-                    else if (ny - g < 1.5D * scale) { ny += (g - ny) * 0.4D; supported = true; } // settle onto it
-                }
-                if (!supported && !neckRaised) {
-                    // Nothing under it (past a ledge, hanging on a wall): sag, then re-apply the fixed spacing to the
-                    // leader so the segment swings down into a droop. A segment that would enter a wall stays put.
-                    double sx = nx, sy = ny - SAG_PER_TICK * scale, sz = nz;
-                    if (!Double.isNaN(g)) sy = Math.max(sy, g);
-                    double ddx = sx - lx, ddy = sy - ly, ddz = sz - lz;
-                    double dl = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-                    if (dl > 1.0E-6D) {
-                        sx = lx + ddx / dl * sp; sy = ly + ddy / dl * sp; sz = lz + ddz / dl * sp;
-                        if (!ground.solidAt(sx, sy, sz)) { nx = sx; ny = sy; nz = sz; }
-                    }
+            double g = ground.groundY(nx, ny, nz);
+            boolean supported = false;
+            if (!Double.isNaN(g)) {
+                if (ny < g) { if (g - ny <= 1.5D * scale) { ny = g; supported = true; } } // never sink into the floor; deep inside a wall (climbing) do not snap to its top
+                else if (!posed && ny - g < 1.5D * scale) { ny += (g - ny) * 0.4D; supported = true; } // settle onto it; a posed neck keeps its height
+            }
+            if (!supported && !posed) {
+                // Nothing under it (past a ledge, hanging on a wall): sag, then re-apply the fixed spacing to the
+                // leader so the segment swings down into a droop. A segment that would enter a wall stays put.
+                double sagX = nx, sagY = ny - SAG_PER_TICK * scale, sagZ = nz;
+                if (!Double.isNaN(g)) sagY = Math.max(sagY, g);
+                double ddx = sagX - lx, ddy = sagY - ly, ddz = sagZ - lz;
+                double dl = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+                if (dl > 1.0E-6D) {
+                    sagX = lx + ddx / dl * sp; sagY = ly + ddy / dl * sp; sagZ = lz + ddz / dl * sp;
+                    if (!ground.solidAt(sagX, sagY, sagZ)) { nx = sagX; ny = sagY; nz = sagZ; }
                 }
             }
 
             double mx = nx - lx, my = ny - ly, mz = nz - lz;
-            double horiz = Math.sqrt(mx * mx + mz * mz);
             x[i] = nx; y[i] = ny; z[i] = nz;
-            float newYaw = horiz > 1.0E-3D ? (float) (Math.toDegrees(Math.atan2(mz, mx)) + 90.0D) : headYaw;
-            float newPitch = (float) Math.toDegrees(Math.atan2(my, horiz));
+            float newYaw, newPitch;
+            if (posed) {
+                // A posed neck stands in the plane of the heading, so its angles are measured there: a near-upright segment
+                // keeps facing the head's way, where its own small sideways lean would swing its yaw about.
+                double along = mx * bx + mz * bz, side = mz * bx - mx * bz;
+                newYaw = headYaw + (float) Math.toDegrees(Math.atan2(side, Math.sqrt(along * along + my * my)));
+                newPitch = (float) Math.toDegrees(Math.atan2(my, along));
+            } else {
+                double horiz = Math.sqrt(mx * mx + mz * mz);
+                newYaw = horiz > 1.0E-3D ? (float) (Math.toDegrees(Math.atan2(mz, mx)) + 90.0D) : headYaw;
+                newPitch = (float) Math.toDegrees(Math.atan2(my, horiz));
+            }
             yaw[i] = pyaw[i] + wrapDegrees(newYaw - pyaw[i]) * ROTATION_SMOOTHING;
             pitch[i] = ppitch[i] + (newPitch - ppitch[i]) * ROTATION_SMOOTHING;
         }

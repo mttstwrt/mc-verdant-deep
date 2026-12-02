@@ -60,6 +60,8 @@ public final class BasiliskTuning {
         STRIKE_INTERVAL_MIN(4, 0.5, 60, "shortest time between strikes, seconds"),
         STRIKE_INTERVAL_MAX(12, 0.5, 60, "longest time between strikes, seconds"),
         BITE_COOLDOWN(3, 0.5, 30, "shortest time between snaps at a target that comes too close, seconds"),
+        LUNGE_HOLD(0.3, 0, 2, "how long it holds its raised or coiled pose before a lunge's dash, seconds"),
+        LUNGE_FOLIAGE(4, 0, 16, "blocks of leaves a lunge may break through along its path; zero keeps lunges out of leaves"),
         RETREAT_DISTANCE(7, 2, 32, "how far from its target it retreats after a strike"),
         RETREAT_TIME(3, 0.5, 20, "longest a retreat lasts, seconds"),
         RETREAT_SPEED(1.35, 0.2, 3, "retreat speed, times its engaged speed"),
