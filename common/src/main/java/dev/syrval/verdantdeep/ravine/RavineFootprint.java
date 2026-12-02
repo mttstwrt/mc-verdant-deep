@@ -256,6 +256,11 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** The disc a creature with its feet at the point stands on (see {@link RavineCarve#discUnder}). */
+    default Optional<DiscSummary> discUnder(double x, double y, double z, double margin) {
+        return Optional.empty();
+    }
+
     /** The gas of one hole, and the column of the hole's middle, which its pulls draw gas towards. */
     record HoleGasAt(double x, double z, HoleGas gas) {}
 
@@ -293,6 +298,17 @@ public interface RavineFootprint {
                     }
                 }
                 return List.of();
+            }
+
+            @Override
+            public Optional<DiscSummary> discUnder(double x, double y, double z, double margin) {
+                for (Region region : copy) {
+                    Optional<DiscSummary> disc = region.carve().discUnder(x, y, z, margin);
+                    if (disc.isPresent()) {
+                        return disc;
+                    }
+                }
+                return Optional.empty();
             }
 
             @Override

@@ -180,26 +180,54 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     public List<DiscSummary> discsAt(int x, int z) {
         return holeAt(x, z).map(hole -> {
             CellDiscs cellDiscs = discsOf(hole);
-            List<Disc> discs = cellDiscs.layout().discs();
-            List<DiscSummary> summaries = new ArrayList<>(discs.size());
-            for (int i = 0; i < discs.size(); i++) {
-                Disc disc = discs.get(i);
-                String support = switch (disc.support()) {
-                    case Disc.Support.Bracket bracket -> "bracket";
-                    case Disc.Support.Standing standing -> "standing";
-                    case Disc.Support.Hanging hanging -> "hanging";
-                };
-                DiscShape shape = settings.discs();
-                Optional<DiscSummary.Stem> stem = disc.support() instanceof Disc.Support.Standing standing
-                        ? Optional.of(new DiscSummary.Stem(shape.stemRadiusFor(disc.radius()),
-                                (int) Math.ceil(Math.max(standing.bottom(), hole.bounds().floorY())),
-                                standing.bottom() <= hole.bounds().floorY(), disc.bowl(), shape.floorThickness()))
-                        : Optional.empty();
-                summaries.add(new DiscSummary(hole.cell().centreX(), hole.cell().centreZ(), i, disc.x(), disc.z(), disc.floor(),
-                        disc.radius(), ChasmStats.labelOf(settings, cellDiscs.themes().get(i)), support, stem));
+            int count = cellDiscs.layout().discs().size();
+            List<DiscSummary> summaries = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                summaries.add(summaryOf(hole, cellDiscs, i));
             }
             return List.copyOf(summaries);
         }).orElse(List.of());
+    }
+
+    /**
+     * The disc a creature whose feet are at {@code (x, y, z)} stands on: the highest platform under it, at most {@code margin}
+     * blocks beyond its rim, whose top is no more than a block above the feet and whose dome reaches over them. Empty off every
+     * disc. Reads the discs the carve has already built for the cell.
+     */
+    public Optional<DiscSummary> discUnder(double x, double y, double z, double margin) {
+        return holeAt((int) Math.floor(x), (int) Math.floor(z)).flatMap(hole -> {
+            CellDiscs cellDiscs = discsOf(hole);
+            List<Disc> discs = cellDiscs.layout().discs();
+            int best = -1;
+            double bestTop = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < discs.size(); i++) {
+                Disc disc = discs.get(i);
+                double fromAxis = Math.hypot(x - disc.x(), z - disc.z());
+                if (fromAxis > disc.radius() + margin) continue;
+                double top = disc.topAt(fromAxis);
+                if (y < top - 1 || y > disc.floor() + disc.bowl() + disc.height() || top <= bestTop) continue;
+                best = i;
+                bestTop = top;
+            }
+            return best < 0 ? Optional.empty() : Optional.of(summaryOf(hole, cellDiscs, best));
+        });
+    }
+
+    private DiscSummary summaryOf(Hole hole, CellDiscs cellDiscs, int index) {
+        Disc disc = cellDiscs.layout().discs().get(index);
+        String support = switch (disc.support()) {
+            case Disc.Support.Bracket bracket -> "bracket";
+            case Disc.Support.Standing standing -> "standing";
+            case Disc.Support.Hanging hanging -> "hanging";
+        };
+        DiscShape shape = settings.discs();
+        Optional<DiscSummary.Stem> stem = disc.support() instanceof Disc.Support.Standing standing
+                ? Optional.of(new DiscSummary.Stem(shape.stemRadiusFor(disc.radius()),
+                        (int) Math.ceil(Math.max(standing.bottom(), hole.bounds().floorY())),
+                        standing.bottom() <= hole.bounds().floorY(), disc.bowl(), shape.floorThickness()))
+                : Optional.empty();
+        return new DiscSummary(hole.cell().centreX(), hole.cell().centreZ(), index, disc.x(), disc.z(), disc.floor(),
+                disc.radius(), ChasmStats.labelOf(settings, cellDiscs.themes().get(index)), support, stem);
     }
 
     private Optional<Hole> holeAt(int x, int z) {
