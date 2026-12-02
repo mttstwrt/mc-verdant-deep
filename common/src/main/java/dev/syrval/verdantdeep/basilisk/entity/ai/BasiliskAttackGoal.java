@@ -68,6 +68,7 @@ public class BasiliskAttackGoal extends Goal {
     private static final int CLOSE_IN_TICKS = 100;        // longest it closes in before a burst's first strike
     private static final int CLOSE_IN_LOST_TICKS = 20;    // the target out of its sight this long ends a burst
     private static final double CLOSE_IN_SPEED = 1.2D;    // times its engaged speed
+    private static final int CLOSE_IN_LANE_TICKS = 20;    // looking for a lunge lane this long, it goes straight in to bite
     // --- retreat: distance, time and speed are the RETREAT dials
     private static final int REPATH_TICKS = 6;
 
@@ -256,7 +257,10 @@ public class BasiliskAttackGoal extends Goal {
         }
     }
 
-    /** Toward a spot to lunge from, or straight at the target if there is none, until a bite or a lunge can start. */
+    /**
+     * Toward a spot to lunge from until a bite or a lunge can start; straight at the target to bite when there is no such spot,
+     * or when a second there has brought no lane (the target stands in a dip, say, too far below for a lunge).
+     */
     private void tickCloseIn(LivingEntity t) {
         if (basilisk.getPhase() == BasiliskPhase.STRIKE) {
             if (ticks < BITE_HOLD_TICKS) return; // a bite's open jaw
@@ -276,7 +280,8 @@ public class BasiliskAttackGoal extends Goal {
         if (step != Step.CLOSE_IN) return;
         basilisk.getLookControl().setLookAt(t, 40.0F, 40.0F);
         if (ticks % REPATH_TICKS != 1) return;
-        Vec3 spot = basilisk.distanceTo(t) > biteRange() ? basilisk.tactics().strikePoint(t, strikeDistance(basilisk)) : null;
+        boolean lunging = ticks <= CLOSE_IN_LANE_TICKS && basilisk.distanceTo(t) > biteRange();
+        Vec3 spot = lunging ? basilisk.tactics().strikePoint(t, strikeDistance(basilisk)) : null;
         double speed = CLOSE_IN_SPEED;
         if (spot == null || !BasiliskNavigation.walkTo(basilisk, spot, speed)) basilisk.getNavigation().moveTo(t, speed);
     }
