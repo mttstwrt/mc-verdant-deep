@@ -51,12 +51,11 @@ public class BasiliskAttackGoal extends Goal {
     private static final int BITE_SNAP_TICKS = 3;           // the head's draw-back is released over this many ticks
     // --- lunge
     private static final double LUNGE_MAX_RANGE = 9.0D;     // x BasiliskSize.reachMultiplier
-    private static final double LUNGE_MAX_Y_DIFF = 1.5D;    // the body's dash is flat
+    private static final double LUNGE_MAX_Y_DIFF = 1.5D;    // the target may stand this much higher or lower; the dash follows the ground
     private static final int LUNGE_RISE_REAR_TICKS = 10;    // until the raised pose is up (Basilisk REAR_RISE); then LUNGE_HOLD
     private static final int LUNGE_RISE_COIL_TICKS = 5;     // no room for the raised head: until it is drawn back (Basilisk CURL_RISE)
     private static final int LUNGE_AIM_LOCK_TICKS = 3;
     public static final double LUNGE_SPEED = 1.0D;          // blocks per tick during the dash; Basilisk aims the head's dive by it
-    private static final double LUNGE_HOP = 0.1D;           // upward speed the dash starts with
     private static final double LUNGE_MAX_DISTANCE = 7.0D;  // blocks covered by a full dash, x BasiliskSize.reachMultiplier
     private static final double LUNGE_HIT_REACH = 0.45D;    // the body's box hits what comes this close to it
     private static final float LUNGE_DAMAGE_MULTIPLIER = 1.5F;
@@ -128,7 +127,7 @@ public class BasiliskAttackGoal extends Goal {
     }
 
     private boolean laneAllows(Vec3 dir, double length, LungeLane.Head head, double foliage) {
-        return LungeLane.trace(basilisk, dir, length, LUNGE_SPEED, LUNGE_HOP, head, foliage).stop() == LungeLane.Stop.NONE;
+        return LungeLane.trace(basilisk, dir, length, LUNGE_SPEED, 0.0D, head, foliage).stop() == LungeLane.Stop.NONE;
     }
 
     /** How far above the body's box a wind-up pose holds the head, in blocks. */
@@ -270,7 +269,7 @@ public class BasiliskAttackGoal extends Goal {
         step = Step.LUNGE;
         ticks = 0;
         basilisk.strike(strikeTicks(dist, t));
-        basilisk.setDeltaMovement(0.0D, LUNGE_HOP, 0.0D);
+        basilisk.setDeltaMovement(Vec3.ZERO);
         basilisk.playSound(BasiliskEntities.SND_STRIKE.get(), 1.4F, 0.95F + basilisk.getRandom().nextFloat() * 0.1F);
         tickLunge(t); // the first step of the dash moves this tick, checked like every other
     }
@@ -284,12 +283,13 @@ public class BasiliskAttackGoal extends Goal {
     /**
      * One tick of the dash. The path this tick's move will sweep, up to the head where it is now, is checked first with the
      * rule that chose the lane: the foliage the body and head will touch is broken, and the move is cut short before anything
-     * they may not go through.
+     * they may not go through. The move rises or drops with the ground the lane follows, so the dash takes inclines and floor
+     * decoration in its stride instead of catching on them (vanilla steps a mob up only while it stands on the ground).
      */
     private void tickLunge(LivingEntity t) {
         Vec3 mv = basilisk.getDeltaMovement();
         double speed = hitLanded ? LUNGE_SPEED * 0.2D : LUNGE_SPEED;
-        LungeLane.Trace path = LungeLane.trace(basilisk, lungeDir, speed, speed, Math.max(0.0D, mv.y),
+        LungeLane.Trace path = LungeLane.trace(basilisk, lungeDir, speed, speed, Math.min(0.0D, mv.y),
             LungeLane.Head.held(basilisk.headLift()), foliageLeft);
         for (BlockPos pos : path.foliage()) basilisk.breakFoliage(pos);
         foliageBroken += path.foliage().size();
@@ -299,7 +299,7 @@ public class BasiliskAttackGoal extends Goal {
             endedBy = path.stop();
             endedAt = path.blocker();
         }
-        basilisk.setDeltaMovement(lungeDir.x * path.clear(), mv.y, lungeDir.z * path.clear());
+        basilisk.setDeltaMovement(lungeDir.x * path.clear(), path.climb(), lungeDir.z * path.clear());
         basilisk.hasImpulse = true;
 
         if (!hitLanded && t != null && t.isAlive()
@@ -329,11 +329,14 @@ public class BasiliskAttackGoal extends Goal {
         // The dash's momentum slides on, but only where a lunge could go without breaking anything: never into (or, with its
         // step height, onto) what stopped it. A dash cut short stops dead.
         double slide = stoppedShort ? 0.0D : Math.sqrt(mv.x * mv.x + mv.z * mv.z) * LUNGE_RECOVER_SPEED_SCALE;
+        double vy = mv.y;
         if (slide > 1.0E-3D) {
-            slide = LungeLane.trace(basilisk, lungeDir, slide, slide, Math.max(0.0D, mv.y), LungeLane.Head.held(basilisk.headLift()), 0.0D)
-                .clear();
+            LungeLane.Trace path = LungeLane.trace(basilisk, lungeDir, slide, slide, Math.min(0.0D, mv.y),
+                LungeLane.Head.held(basilisk.headLift()), 0.0D);
+            slide = path.clear();
+            vy = path.climb();
         }
-        basilisk.setDeltaMovement(lungeDir.x * slide, mv.y, lungeDir.z * slide);
+        basilisk.setDeltaMovement(lungeDir.x * slide, vy, lungeDir.z * slide);
         if (ticks >= LUNGE_RECOVER_TICKS) beginRetreat();
     }
 

@@ -29,18 +29,25 @@ import org.jetbrains.annotations.Nullable;
  * every tick of the dash to recheck the path the body is about to sweep, so an obstacle that appears after the lane was chosen
  * still stops it.
  *
- * <p>The basilisk's box, reaching up to its posed head ({@link Head}) and swept along the lane, may touch only open air and
- * basilisk foliage ({@link #FOLIAGE}) that it may break ({@link MobGriefing}), no more than an allowance of foliage along the
- * path, and the ground under it must be a safe landing ({@link TerrainProbe#isUnsafeLanding}). Sight to the target passes
- * through tagged foliage within the same allowance.
+ * <p>The basilisk's box follows the ground: each move steps up onto anything up to {@link #STEP} high, or down onto lower ground
+ * as far as the ground under it allows, and falls where there is none within a step. Reaching up to its posed head
+ * ({@link Head}) and swept along the lane, the box may then touch only open air and basilisk foliage ({@link #FOLIAGE}) that
+ * it may break ({@link MobGriefing}), no more than an allowance of foliage along the path, and the ground under it must be a
+ * safe landing ({@link TerrainProbe#isUnsafeLanding}). It never steps onto foliage above its feet: it breaks through that.
+ * Sight to the target passes through tagged foliage within the same allowance.
  */
 public final class LungeLane {
     /** Soft foliage a basilisk breaks through: its lunge breaks what its body touches, and walking it chews a way through. */
     public static final TagKey<Block> FOLIAGE = TagKey.create(Registries.BLOCK, VerdantDeep.id("basilisk_foliage"));
     /** A move that meets something it may not go through is tried again this long, so the body stops closer to it. */
     private static final double SHORT_MOVE = 0.5D;
-    /** The swept box's bottom is raised this much, so slabs, carpets and snow layers that it steps onto do not stop it. */
-    private static final double STEP_UP = 0.5D;
+    /**
+     * The most a move steps up onto, or down to follow the ground: a block, so inclines, slabs and floor decoration such as
+     * amethyst clusters do not stop a dash, but a wall two blocks high does.
+     */
+    public static final double STEP = 1.0D;
+    /** The box's bottom is kept this far above the surface it stands on, so that surface does not count as touched. */
+    private static final double EPS = 1.0E-4D;
     /** Vanilla's line-of-sight limit (LivingEntity.hasLineOfSight). */
     private static final double SIGHT_RANGE = 128.0D;
 
@@ -60,12 +67,13 @@ public final class LungeLane {
 
     /**
      * @param clear        how far the box can go along the lane before something stops it
+     * @param climb        how far the box moves up (or down, if negative) within {@code clear}, following the ground
      * @param foliage      the foliage blocks the box touches within {@code clear}
      * @param foliageDepth blocks of travel within {@code clear} during which the front of the box was in foliage
      * @param stop         what ended the lane early
      * @param blocker      the block that stopped it, if one did
      */
-    public record Trace(double clear, List<BlockPos> foliage, double foliageDepth, Stop stop, @Nullable BlockPos blocker) {}
+    public record Trace(double clear, double climb, List<BlockPos> foliage, double foliageDepth, Stop stop, @Nullable BlockPos blocker) {}
 
     /**
      * How far above the body's box the posed head reaches along a lane: {@code lift} blocks at the start, coming down evenly to
@@ -85,48 +93,53 @@ public final class LungeLane {
         }
     }
 
-    /** One move checked but not yet taken: the foliage it would touch, or what stops it. */
+    /** One move checked but not yet taken: the body's box after it, the foliage it would touch, or what stops it. */
     private record Move(AABB end, List<BlockPos> touched, double plowed, Stop stop, @Nullable BlockPos blocker) {}
 
     private LungeLane() {}
 
     /**
      * Sweeps the basilisk's box from where it stands {@code length} blocks along the flat unit vector {@code dir}, in moves of
-     * {@code move} blocks, each checked the way Entity.move will make it: up by {@code rise} first, then along the longer
-     * horizontal axis, then the shorter. So a diagonal dash is checked along the corner its body really cuts, and nothing it
-     * collides with is left for vanilla's step-up to climb (this mob steps 5 to 8.75 blocks). Each move's box reaches up to
-     * the head where it is at the start of that move.
+     * {@code move} blocks, each checked the way Entity.move will make it: up or down to the ground it moves onto first, then
+     * along the longer horizontal axis, then the shorter. So a diagonal dash is checked along the corner its body really cuts,
+     * and nothing it collides with is left for vanilla's step-up to climb (this mob steps 5 to 8.75 blocks). Each move's box
+     * reaches up to the head where it is at the start of that move.
      *
      * @param move             blocks the body moves per tick
-     * @param rise             blocks the body rises this tick before it moves sideways (the dash's opening hop)
+     * @param fall             the body's vertical speed this tick if it is falling (0 or less): how far the first move drops
+     *                         where there is no ground within a step below. Later moves hold their height over a drop.
      * @param head             how far above the body the posed head reaches along the lane
      * @param foliageAllowance blocks of foliage the lane may go through, along its path
      */
-    public static Trace trace(Basilisk basilisk, Vec3 dir, double length, double move, double rise, Head head, double foliageAllowance) {
-        AABB box = basilisk.getBoundingBox();
-        AABB body = new AABB(box.minX, Math.min(box.minY + STEP_UP, box.maxY), box.minZ, box.maxX, box.maxY + Math.max(0.0D, rise), box.maxZ);
+    public static Trace trace(Basilisk basilisk, Vec3 dir, double length, double move, double fall, Head head, double foliageAllowance) {
+        AABB start = basilisk.getBoundingBox();
+        AABB body = start;
         Sweep sweep = new Sweep(basilisk, dir);
         double clear = 0.0D;
         double depth = 0.0D;
         while (clear < length - 1.0E-6D) {
             double m = Math.min(move, length - clear);
-            AABB at = body.setMaxY(body.maxY + head.at(clear));
-            Move next = sweep.check(at, m, clear + m, depth, foliageAllowance);
+            double lift = head.at(clear);
+            Move next = sweep.check(body, lift, m, fall, depth, foliageAllowance);
             if (next.stop() != Stop.NONE && m > SHORT_MOVE + 1.0E-6D) {
-                Move shorter = sweep.check(at, SHORT_MOVE, clear + SHORT_MOVE, depth, foliageAllowance);
+                Move shorter = sweep.check(body, lift, SHORT_MOVE, fall, depth, foliageAllowance);
                 if (shorter.stop() == Stop.NONE) {
                     sweep.take(shorter);
                     clear += SHORT_MOVE;
                     depth += shorter.plowed();
+                    body = shorter.end();
                 }
             }
-            if (next.stop() != Stop.NONE) return new Trace(clear, sweep.foliage, depth, next.stop(), next.blocker());
+            if (next.stop() != Stop.NONE) {
+                return new Trace(clear, body.minY - start.minY, sweep.foliage, depth, next.stop(), next.blocker());
+            }
             sweep.take(next);
             clear += m;
             depth += next.plowed();
-            body = body.move(dir.x * m, 0.0D, dir.z * m);
+            body = next.end();
+            fall = 0.0D;
         }
-        return new Trace(clear, sweep.foliage, depth, Stop.NONE, null);
+        return new Trace(clear, body.minY - start.minY, sweep.foliage, depth, Stop.NONE, null);
     }
 
     /** The checks one trace shares: what it has accepted so far, and MobGriefing asked once for the mob. */
@@ -149,16 +162,32 @@ public final class LungeLane {
             this.maxDrop = basilisk.getMaxFallDistance();
         }
 
-        /** One move of {@code m} blocks from {@code from}, ending {@code along} blocks down the lane; nothing is kept. */
-        Move check(AABB from, double m, double along, double depth, double foliageAllowance) {
+        /** One move of {@code m} blocks from the body's box {@code from}, with the head {@code lift} above it; nothing is kept. */
+        Move check(AABB from, double lift, double m, double fall, double depth, double foliageAllowance) {
             double mx = dir.x * m, mz = dir.z * m;
             // Entity.collideWithShapes moves along the longer horizontal axis first. Each leg is shorter than the box is wide
             // (a move is at most a block; the smallest basilisk is 1.8 wide), so the box at each leg's end covers the leg.
             AABB corner = Math.abs(mx) >= Math.abs(mz) ? from.move(mx, 0.0D, 0.0D) : from.move(0.0D, 0.0D, mz);
             AABB end = from.move(mx, 0.0D, mz);
+            // Entity.move moves up or down first: onto the ground ahead if it is higher, else down toward it as far as the
+            // ground under the box now lets it, or falling where there is none within a step.
+            double feet = from.minY;
+            double ahead = Math.max(groundTop(corner, feet - STEP, feet + STEP, feet), groundTop(end, feet - STEP, feet + STEP, feet));
+            double to;
+            if (ahead > feet) {
+                to = ahead;
+            } else {
+                double want = ahead == Double.NEGATIVE_INFINITY ? feet + Math.min(0.0D, fall) : ahead;
+                to = Math.max(want, groundTop(from, want, feet, feet));
+            }
+            double dy = to - feet;
+            AABB[] boxes = dy > 0.0D
+                ? new AABB[] {reach(from.move(0.0D, dy, 0.0D), lift), reach(corner.move(0.0D, dy, 0.0D), lift), reach(end.move(0.0D, dy, 0.0D), lift)}
+                : new AABB[] {reach(corner.move(0.0D, dy, 0.0D), lift), reach(end.move(0.0D, dy, 0.0D), lift)};
+            AABB moved = end.move(0.0D, dy, 0.0D);
             List<BlockPos> touched = new ArrayList<>();
             LongOpenHashSet seen = new LongOpenHashSet();
-            for (AABB box : new AABB[] {corner, end}) {
+            for (AABB box : boxes) {
                 BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
                 for (int x = Mth.floor(box.minX); x <= Mth.floor(box.maxX - 1.0E-7D); x++) {
                     for (int y = Mth.floor(box.minY); y <= Mth.floor(box.maxY - 1.0E-7D); y++) {
@@ -170,23 +199,52 @@ public final class LungeLane {
                             VoxelShape shape = state.getCollisionShape(level, pos, context);
                             if (shape.isEmpty() || !touches(shape, pos, box)) continue;
                             seen.add(key);
-                            if (!state.is(FOLIAGE)) return new Move(end, touched, 0.0D, Stop.SOLID, pos.immutable());
+                            if (!state.is(FOLIAGE)) return new Move(moved, touched, 0.0D, Stop.SOLID, pos.immutable());
                             if (!mayGrief || !MobGriefing.get().mayBreak(basilisk, pos.immutable(), state)) {
-                                return new Move(end, touched, 0.0D, Stop.FORBIDDEN, pos.immutable());
+                                return new Move(moved, touched, 0.0D, Stop.FORBIDDEN, pos.immutable());
                             }
                             touched.add(pos.immutable());
                         }
                     }
                 }
             }
-            double plowed = plowed(foliage, touched, corner, end, dir, front(from, dir), front(end, dir));
+            double plowed = plowed(foliage, touched, boxes[boxes.length - 2], boxes[boxes.length - 1], dir, front(from, dir), front(end, dir));
             if (depth + plowed > foliageAllowance + 1.0E-6D) {
-                return new Move(end, touched, plowed, Stop.DENSE, touched.isEmpty() ? null : touched.getFirst());
+                return new Move(moved, touched, plowed, Stop.DENSE, touched.isEmpty() ? null : touched.getFirst());
             }
-            if (TerrainProbe.isUnsafeLanding(level, basilisk.getX() + dir.x * along, basilisk.getY(), basilisk.getZ() + dir.z * along, maxDrop)) {
-                return new Move(end, touched, plowed, Stop.UNSAFE, null);
+            Vec3 landing = moved.getBottomCenter();
+            if (TerrainProbe.isUnsafeLanding(level, landing.x, landing.y, landing.z, maxDrop)) {
+                return new Move(moved, touched, plowed, Stop.UNSAFE, null);
             }
-            return new Move(end, touched, plowed, Stop.NONE, null);
+            return new Move(moved, touched, plowed, Stop.NONE, null);
+        }
+
+        /**
+         * The highest top, from {@code low} to {@code high}, of a collision shape under the box's footprint: the ground it would
+         * stand on there. Foliage counts only at or below {@code feet}, since the body breaks through foliage rather than
+         * stepping onto it. Negative infinity if there is none.
+         */
+        private double groundTop(AABB box, double low, double high, double feet) {
+            double best = Double.NEGATIVE_INFINITY;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int x = Mth.floor(box.minX); x <= Mth.floor(box.maxX - 1.0E-7D); x++) {
+                for (int z = Mth.floor(box.minZ); z <= Mth.floor(box.maxZ - 1.0E-7D); z++) {
+                    for (int y = Mth.floor(low) - 1; y <= Mth.floor(high); y++) {
+                        pos.set(x, y, z);
+                        BlockState state = level.getBlockState(pos);
+                        VoxelShape shape = state.getCollisionShape(level, pos, context);
+                        if (shape.isEmpty()) continue;
+                        boolean foliage = state.is(FOLIAGE);
+                        for (AABB part : shape.toAabbs()) {
+                            double top = y + part.maxY;
+                            if (top < low - EPS || top > high + EPS || foliage && top > feet + EPS) continue;
+                            if (x + part.maxX <= box.minX || x + part.minX >= box.maxX || z + part.maxZ <= box.minZ || z + part.minZ >= box.maxZ) continue;
+                            best = Math.max(best, top);
+                        }
+                    }
+                }
+            }
+            return best;
         }
 
         void take(Move move) {
@@ -252,6 +310,11 @@ public final class LungeLane {
             if (state.is(FOLIAGE) && ++foliage[0] <= foliageAllowance) return null;
             return Boolean.FALSE;
         }, context -> Boolean.TRUE);
+    }
+
+    /** The body's box from just above its feet up to the head {@code lift} above its top. */
+    private static AABB reach(AABB body, double lift) {
+        return new AABB(body.minX, body.minY + EPS, body.minZ, body.maxX, body.maxY + lift, body.maxZ);
     }
 
     private static boolean touches(VoxelShape shape, BlockPos pos, AABB box) {

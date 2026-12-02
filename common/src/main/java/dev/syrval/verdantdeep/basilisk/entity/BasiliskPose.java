@@ -8,10 +8,10 @@ package dev.syrval.verdantdeep.basilisk.entity;
  * <p>Two eased amounts (0..1) set the pose, both following the attack phase ({@link BasiliskPhase}):
  * <ul>
  *   <li>rear: how high the head and front body stand. Full in the raised lunge wind-up, low in the coil under a ceiling.
- *   <li>curl: how far the head is drawn back over the body. Released fast when the strike drives forward.
+ *   <li>curl: how far the head is drawn back over the body. Released as the strike drives forward.
  * </ul>
- * Raised, the neck stands up from the origin and bows back, with the head on top: a cobra about to strike. Low, the neck lies
- * bunched in a sideways S instead.
+ * The neck stands up from the origin and bows back, with the head on top: a cobra about to strike. It stays in the plane of
+ * the body's heading at every height, so the pose reads as one plain rear-up from any side.
  */
 public final class BasiliskPose {
     /** How high the head is carried when fully reared. */
@@ -20,15 +20,11 @@ public final class BasiliskPose {
     public static final double HEAD_PULL = 0.5D;
     /** How far the middle of a raised neck bows back beyond the line from its base to the head. */
     public static final double NECK_BOW = 0.35D;
-    /** How far a low, drawn-back neck swings sideways in its S. */
-    public static final double NECK_SIDE = 0.45D;
 
-    // Per neck segment, from the one behind the head down to the base: share of the head's height, share of its pull,
-    // share of the bow and of the sideways swing.
+    // Per neck segment, from the one behind the head down to the base: share of the head's height, of its pull and of the bow.
     private static final double[] UP = {0.78D, 0.50D, 0.22D};
     private static final double[] PULL = {1.0D, 0.6D, 0.2D};
     private static final double[] BOW = {0.6D, 1.0D, 0.5D};
-    private static final double[] SIDE = {0.7D, -1.0D, 0.6D};
 
     /** Neck segments that take part in the pose; the next one lies on the ground behind the origin. */
     public static final int NECK_SEGMENTS = UP.length;
@@ -64,10 +60,5 @@ public final class BasiliskPose {
     /** Neck segment {@code i}'s height above the origin. */
     public static double neckUp(int i, double rear) {
         return raise(rear) * UP[i];
-    }
-
-    /** Neck segment {@code i}'s offset to the head's left. Only a low pose swings sideways. */
-    public static double neckSide(int i, double rear, double curl) {
-        return NECK_SIDE * curl * (1.0D - rear) * SIDE[i];
     }
 }

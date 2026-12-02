@@ -113,7 +113,7 @@ public class Basilisk extends Monster {
     // Pose amounts, 0..1, following the synced phase on both sides (BasiliskPose): rise slowly, drop fast.
     private static final float REAR_RISE = 0.1F;   // a full rear takes 10 ticks
     private static final float REAR_DROP = 0.25F;
-    private static final float CURL_RISE = 0.15F;  // a full draw-back takes 7 ticks
+    private static final float CURL_RISE = 0.15F;  // a full draw-back takes 7 ticks; rearing, it keeps pace with the rise
     private static final float CURL_DROP = 0.34F;  // released within 3 ticks as the strike drives forward
     private float rearAnim, rearAnimO;
     private float curlAnim, curlAnimO;
@@ -536,7 +536,9 @@ public class Basilisk extends Monster {
         } else {
             strikeAge = -1;
             rearAnim += Mth.clamp(phase.rearTarget() - rearAnim, -REAR_DROP, REAR_RISE);
-            curlAnim += Mth.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, CURL_RISE);
+            // Rearing, the head draws back as it rises: one movement, not a pull back and then a rise.
+            float curlRise = phase == BasiliskPhase.REAR ? REAR_RISE : CURL_RISE;
+            curlAnim += Mth.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, curlRise);
         }
         float jawDiff = (phase == BasiliskPhase.STRIKE ? 1.0F : 0.0F) - jawAnim;
         jawAnim += Mth.clamp(jawDiff, -0.12F, 0.4F);

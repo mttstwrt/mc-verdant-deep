@@ -8,7 +8,7 @@ package dev.syrval.verdantdeep.basilisk.entity;
  * behind its leader, then nudged toward "straight behind the leader's heading", with the front segments
  * straightening more than the tail. Differences from the naga:
  *  - segments hug the ground via a sampler instead of only escaping walls (jungle slopes, ledges);
- *  - the first NECK_SEGMENTS take the attack pose (BasiliskPose): a raised, drawn-back cobra neck or a low S.
+ *  - the first NECK_SEGMENTS take the attack pose (BasiliskPose): a raised or low, drawn-back cobra neck.
  *
  * Convention: yaw/pitch are Minecraft's (yaw 0 faces +Z; positive pitch = nose down).
  */
@@ -131,7 +131,6 @@ public final class BasiliskSegmentChain {
 
         double rad = Math.toRadians(headYaw);
         double bx = Math.sin(rad), bz = -Math.cos(rad); // unit vector pointing behind the head
-        double sx = -bz, sz = bx;                       // and to its side
         double rearE = BasiliskPose.ease(rear), curlE = BasiliskPose.ease(curl);
         double pose = Math.max(rearE, curlE);           // how far the neck takes the pose instead of following
         double headBack = BasiliskPose.pull(curlE) * scale;
@@ -172,10 +171,9 @@ public final class BasiliskSegmentChain {
             boolean posed = i < NECK_SEGMENTS && pose > 0.0D;
             if (posed) {
                 double back = BasiliskPose.neckBack(i, rearE, curlE) * scale;
-                double side = BasiliskPose.neckSide(i, rearE, curlE) * scale;
-                nx = lerp(pose, nx, hx + bx * back + sx * side);
+                nx = lerp(pose, nx, hx + bx * back);
                 ny = lerp(pose, ny, hy + BasiliskPose.neckUp(i, rearE) * scale);
-                nz = lerp(pose, nz, hz + bz * back + sz * side);
+                nz = lerp(pose, nz, hz + bz * back);
             }
             if (!(posed && rearE > 0.5D)) {
                 double g = ground.groundY(nx, ny, nz);
