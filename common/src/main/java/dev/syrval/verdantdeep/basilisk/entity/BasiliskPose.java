@@ -10,24 +10,23 @@ package dev.syrval.verdantdeep.basilisk.entity;
  *   <li>rear: how high the head and front body stand. Full in the raised lunge wind-up, low in the coil under a ceiling.
  *   <li>curl: how far the head is drawn back over the body. Released as the strike drives forward.
  * </ul>
- * The neck stands up from the origin and bows back, with the head on top: a cobra about to strike. It stays in the plane of
- * the body's heading at every height, so the pose reads as one plain rear-up from any side.
+ * The neck runs down from the head as a straight column, leaning a little forward, to the ground and then on along it,
+ * with the segments at the body's usual spacing: a cobra about to strike. In a low pose the column is short and the neck
+ * mostly lies behind the head. It stays in the plane of the body's heading at every height, so the pose reads as one plain
+ * rear-up from any side.
  */
 public final class BasiliskPose {
     /** How high the head is carried when fully reared. */
     public static final double HEAD_RAISE = 1.55D;
     /** How far back the head is drawn at full curl. */
     public static final double HEAD_PULL = 0.5D;
-    /** How far the middle of a raised neck bows back beyond the line from its base to the head. */
-    public static final double NECK_BOW = 0.35D;
+    /** How far the neck column leans forward from upright, degrees: its foot is behind the head. */
+    public static final double NECK_LEAN = 15.0D;
+    private static final double LEAN_SIN = Math.sin(Math.toRadians(NECK_LEAN));
+    private static final double LEAN_COS = Math.cos(Math.toRadians(NECK_LEAN));
 
-    // Per neck segment, from the one behind the head down to the base: share of the head's height, of its pull and of the bow.
-    private static final double[] UP = {0.78D, 0.50D, 0.22D};
-    private static final double[] PULL = {1.0D, 0.6D, 0.2D};
-    private static final double[] BOW = {0.6D, 1.0D, 0.5D};
-
-    /** Neck segments that take part in the pose; the next one lies on the ground behind the origin. */
-    public static final int NECK_SEGMENTS = UP.length;
+    /** Neck segments that take the pose; the rest of the body follows the last of them. */
+    public static final int NECK_SEGMENTS = 3;
 
     private BasiliskPose() {}
 
@@ -52,13 +51,17 @@ public final class BasiliskPose {
         return HEAD_PULL * curl;
     }
 
-    /** Neck segment {@code i}'s distance behind the origin. @param rear eased @param curl eased */
-    public static double neckBack(int i, double rear, double curl) {
-        return pull(curl) * PULL[i] + NECK_BOW * curl * rear * BOW[i];
+    /**
+     * Distance behind the origin of the point {@code along} blocks down the neck from the head: down the column, then along
+     * the ground. @param rear eased @param curl eased
+     */
+    public static double neckBack(double along, double rear, double curl) {
+        double column = raise(rear) / LEAN_COS;
+        return pull(curl) + Math.min(along, column) * LEAN_SIN + Math.max(0.0D, along - column);
     }
 
-    /** Neck segment {@code i}'s height above the origin. */
-    public static double neckUp(int i, double rear) {
-        return raise(rear) * UP[i];
+    /** Height above the origin of the point {@code along} blocks down the neck from the head. @param rear eased */
+    public static double neckUp(double along, double rear) {
+        return Math.max(0.0D, raise(rear) - along * LEAN_COS);
     }
 }
