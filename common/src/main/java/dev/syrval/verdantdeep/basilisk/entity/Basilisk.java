@@ -26,6 +26,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -186,7 +187,16 @@ public class Basilisk extends Monster {
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(1, new FloatGoal(this));
+        this.goalSelector.addGoal(1, new FloatGoal(this) {
+            /**
+             * Vanilla swims once water is 0.4 deep, which takes the attack goal's controls in a mangrove puddle and ends a lunge or
+             * a combat burst; a snake this tall wades until the water reaches half its height.
+             */
+            @Override
+            public boolean canUse() {
+                return super.canUse() && (isInLava() || getFluidHeight(FluidTags.WATER) > 0.5D * getBbHeight());
+            }
+        });
         attackGoal = new BasiliskAttackGoal(this);
         this.goalSelector.addGoal(2, attackGoal);
         this.goalSelector.addGoal(3, new BasiliskStalkGoal(this));
