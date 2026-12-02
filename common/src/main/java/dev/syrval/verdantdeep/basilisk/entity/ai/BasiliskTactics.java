@@ -1,5 +1,7 @@
 package dev.syrval.verdantdeep.basilisk.entity.ai;
 
+import java.util.Arrays;
+
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
 import dev.syrval.verdantdeep.basilisk.entity.Basilisk;
@@ -13,9 +15,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The basilisk's fighting plan, shared by BasiliskStalkGoal (circling between strikes) and BasiliskAttackGoal (the strikes and
- * the retreats after them): when the next strike is due, which way and how wide it circles, and where it goes to circle, to
- * retreat or to strike from. Server-side state owned by one basilisk; not saved, so a reloaded basilisk starts a fresh fight.
+ * The basilisk's fighting plan, shared by BasiliskStalkGoal (circling between combat bursts) and BasiliskAttackGoal (the bursts
+ * and the retreats after them): when the next burst is due, whether the target has walked up on it, which way and how wide it
+ * circles, and where it goes to circle, to retreat or to strike from. Server-side state owned by one basilisk; not saved, so a
+ * reloaded basilisk starts a fresh fight.
  *
  * <p>Points are picked from a handful of candidates. None is near a drop (TerrainProbe.isNearEdge), and with the COVER dial up
  * the ones the target cannot see are preferred, so between strikes it lurks behind trunks and bushes where there are any.
@@ -33,13 +36,19 @@ public final class BasiliskTactics {
     private static final double COVER_SCORE = 4.0D;
     /** Blocks above and below the reference height in which a picked spot is put on the ground. */
     private static final int GROUND_SEARCH_UP = 3;
+    /** Ticks between the target's remembered positions; WALK_UP_SAMPLES of them cover how far back a walk-up is judged. */
+    private static final int WALK_UP_SAMPLE_TICKS = 5;
+    private static final int WALK_UP_SAMPLES = 2;
+    /** Blocks the target must have come nearer over that time to have walked up. A sneaking player covers about 0.6. */
+    private static final double WALK_UP_CLOSING = 0.4D;
 
     private final Basilisk basilisk;
-    private int nextStrikeAt;
+    private int nextBurstAt;
     private int biteReadyAt;
-    private int retreatBlockedUntil;
     private boolean clockwise;
     private double circleRadius;
+    /** The target's positions at the last few samples, oldest first; nulls until filled. */
+    private final Vec3[] targetTrail = new Vec3[WALK_UP_SAMPLES + 1];
 
     public BasiliskTactics(Basilisk basilisk) {
         this.basilisk = basilisk;
@@ -47,37 +56,54 @@ public final class BasiliskTactics {
 
     /** Arm on acquisition because the attack goal can run before the first stalk tick. */
     public void engage() {
-        nextStrikeAt = Math.max(nextStrikeAt, basilisk.tickCount + BasiliskTuning.get().ticks(Dial.FIRST_LUNGE_DELAY));
+        nextBurstAt = Math.max(nextBurstAt, basilisk.tickCount + BasiliskTuning.get().ticks(Dial.FIRST_LUNGE_DELAY));
         circleRadius = BasiliskTuning.get().between(Dial.CIRCLE_MIN, Dial.CIRCLE_MAX, basilisk.getRandom()) * reach();
         clockwise = basilisk.getRandom().nextBoolean();
+        Arrays.fill(targetTrail, null);
     }
 
-    public boolean strikeReady() {
-        return basilisk.tickCount >= nextStrikeAt;
+    /** Server side, every tick while it has a target: remembers where the target was, for walkedUp. */
+    public void observe(LivingEntity target) {
+        if (basilisk.tickCount % WALK_UP_SAMPLE_TICKS != 0) return;
+        System.arraycopy(targetTrail, 1, targetTrail, 0, WALK_UP_SAMPLES);
+        targetTrail[WALK_UP_SAMPLES] = target.position();
     }
 
-    public boolean exhaustedSearch() {
-        return basilisk.tickCount - nextStrikeAt >= BasiliskTuning.get().ticks(Dial.SEARCH_PATIENCE);
+    public boolean burstDue() {
+        return basilisk.tickCount >= nextBurstAt;
+    }
+
+    /** Ticks until the next combat burst is due; 0 or less when due. */
+    public int ticksToBurst() {
+        return nextBurstAt - basilisk.tickCount;
+    }
+
+    /** A combat burst is over: wait the strike interval before the next. */
+    public void burstEnded() {
+        nextBurstAt = basilisk.tickCount + BasiliskTuning.get().ticksBetween(Dial.STRIKE_INTERVAL_MIN, Dial.STRIKE_INTERVAL_MAX, basilisk.getRandom());
     }
 
     public boolean biteReady() {
         return basilisk.tickCount >= biteReadyAt;
     }
 
-    /** After any strike, lunge or bite: wait the strike interval before the next and the bite cooldown before snapping again. */
-    public void struck() {
-        BasiliskTuning tuning = BasiliskTuning.get();
-        nextStrikeAt = basilisk.tickCount + tuning.ticksBetween(Dial.STRIKE_INTERVAL_MIN, Dial.STRIKE_INTERVAL_MAX, basilisk.getRandom());
-        biteReadyAt = basilisk.tickCount + tuning.ticks(Dial.BITE_COOLDOWN);
+    public void bit() {
+        biteReadyAt = basilisk.tickCount + BasiliskTuning.get().ticks(Dial.BITE_COOLDOWN);
     }
 
-    /** A retreat found nowhere to go: stop trying for a moment rather than starting one every tick. */
-    public void retreatBlocked() {
-        retreatBlockedUntil = basilisk.tickCount + 40;
+    /** ENGAGE_RANGE for its size. */
+    public double engageRange() {
+        return BasiliskTuning.get().get(Dial.ENGAGE_RANGE) * reach();
     }
 
-    public boolean canRetreat() {
-        return basilisk.tickCount >= retreatBlockedUntil;
+    /**
+     * Whether the target has walked up on it: it is within engageRange and has come nearer by its own moves over the last
+     * half second or so. Measured from where the basilisk is now, so the basilisk's own moves do not count.
+     */
+    public boolean walkedUp(LivingEntity target) {
+        Vec3 before = targetTrail[0];
+        if (before == null || basilisk.distanceTo(target) > engageRange()) return false;
+        return basilisk.position().distanceTo(before) - basilisk.position().distanceTo(target.position()) >= WALK_UP_CLOSING;
     }
 
     public void reverse() {

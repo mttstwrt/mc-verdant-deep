@@ -9,6 +9,7 @@ import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskHuntGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskMoveControl;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskNavigation;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskPatrolGoal;
+import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskSenses;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskStalkGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskAttackGoal;
 import dev.syrval.verdantdeep.basilisk.entity.ai.BasiliskTactics;
@@ -44,7 +45,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -138,6 +138,8 @@ public class Basilisk extends Monster {
     private boolean spawnCoiled;
     private final BasiliskTrail trail = new BasiliskTrail();
     private final BasiliskTactics tactics = new BasiliskTactics(this);
+    private final BasiliskSenses senses = new BasiliskSenses(this);
+    private BasiliskAttackGoal attackGoal;
 
     @Override
     public int getMaxSpawnClusterSize() {
@@ -185,13 +187,13 @@ public class Basilisk extends Monster {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new BasiliskAttackGoal(this));
+        attackGoal = new BasiliskAttackGoal(this);
+        this.goalSelector.addGoal(2, attackGoal);
         this.goalSelector.addGoal(3, new BasiliskStalkGoal(this));
         this.goalSelector.addGoal(6, new BasiliskPatrolGoal(this));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 12.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new BasiliskHuntGoal(this));
+        this.targetSelector.addGoal(1, new BasiliskHuntGoal(this));
     }
 
     @Override
@@ -355,6 +357,16 @@ public class Basilisk extends Monster {
         return tactics;
     }
 
+    /** What it notices, and where it last perceived what it hunts. Server side. */
+    public BasiliskSenses senses() {
+        return senses;
+    }
+
+    /** Its strikes and bursts, for /abyss basilisk inspect. Server side. */
+    public BasiliskAttackGoal attackGoal() {
+        return attackGoal;
+    }
+
     /** Its den, which a basilisk from an older save or a command takes to be where it is now. */
     public BlockPos den() {
         if (den == null) den = blockPosition();
@@ -396,7 +408,7 @@ public class Basilisk extends Monster {
         this.setXxa(0.0F);
     }
 
-    /** Acquisition and retaliation remain owned by the target goals when a sleeper wakes. */
+    /** Noticing and retaliation stay with BasiliskHuntGoal when a sleeper wakes. */
     private void wake(boolean disturbed) {
         setAsleep(false);
         groggyTicks = WAKE_GROGGY_TICKS;
@@ -520,7 +532,12 @@ public class Basilisk extends Monster {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level().isClientSide) tickSleep();
+        if (!this.level().isClientSide) {
+            tickSleep();
+            senses.tick();
+            LivingEntity target = getTarget();
+            if (target != null) tactics.observe(target);
+        }
         tickAnimations();
         updateChain();
         if (!this.level().isClientSide) ensureHitParts();

@@ -16,7 +16,7 @@ import java.util.Optional;
 import net.minecraft.util.RandomSource;
 
 /**
- * The basilisk's live tuning: how often and where it spawns, how it patrols and rests, and how it fights. Each is a named number
+ * The basilisk's live tuning: how often and where it spawns, how it patrols and rests, how it notices players and how it fights. Each is a named number
  * the owner turns while the game runs ({@code /abyss basilisk}, see {@link BasiliskTuningCommand}) and keeps in
  * {@code verdant_deep_basilisk.json} in the game's config folder, which is read when a server starts. Distances in combat are
  * for the smallest basilisk; bigger ones multiply them by their reach ({@code BasiliskSize.reachMultiplier}).
@@ -48,21 +48,26 @@ public final class BasiliskTuning {
         AWAKE_MAX(360, 10, 3600, "longest time awake, seconds"),
         REST_MIN(60, 5, 3600, "shortest rest, seconds"),
         REST_MAX(150, 5, 3600, "longest rest, seconds"),
-        // Combat: circle between strikes, strike once, retreat, circle again.
+        // Noticing players. On the disc it stands on it notices a player at any distance, by sight or the same noises.
+        NOTICE_RANGE(16, 1, 64, "blocks within which an awake basilisk notices a player it can see, or hear sprinting, jumping, breaking or placing blocks, or fighting"),
+        HEAR_WALK(8, 0, 64, "blocks within which it hears a player walking; sneaking players make no sound"),
+        SEARCH_PATIENCE(10, 1, 60, "seconds a stalked player may stay unseen and quiet before it gives up the hunt"),
+        // Combat: stalk, a combat burst of strikes when the next is due or the target walks up, retreat, stalk again.
         CIRCLE_MIN(6, 2, 48, "nearest it circles its target"),
         CIRCLE_MAX(16, 2, 48, "farthest it circles its target"),
         CIRCLE_SPEED(1, 0.2, 3, "circling speed, times its engaged speed"),
         TRAIL_SPACING(5, 1, 32, "average blocks of ground travel between slithers and acid marks"),
         TRAIL_LIFETIME(8, 0, 60, "seconds an acid mark remains visible, zero disables marks"),
-        SEARCH_PATIENCE(10, 1, 60, "seconds to seek a lane once a strike is ready before abandoning a hunt"),
-        HUNT_REST(12, 0, 120, "seconds to resume patrol after a hunt before hunting again"),
-        FIRST_LUNGE_DELAY(4, 0, 60, "minimum stalking time after acquiring a target before a lunge, seconds"),
-        STRIKE_INTERVAL_MIN(4, 0.5, 60, "shortest time between strikes, seconds"),
-        STRIKE_INTERVAL_MAX(12, 0.5, 60, "longest time between strikes, seconds"),
-        BITE_COOLDOWN(3, 0.5, 30, "shortest time between snaps at a target that comes too close, seconds"),
+        FIRST_LUNGE_DELAY(4, 0, 60, "shortest stalking time after noticing a target before its first combat burst, seconds"),
+        STRIKE_INTERVAL_MIN(4, 0.5, 60, "shortest time from the end of one combat burst to the next, seconds"),
+        STRIKE_INTERVAL_MAX(12, 0.5, 60, "longest time from the end of one combat burst to the next, seconds"),
+        BURST_STRIKES(3, 1, 10, "most strikes, lunges or bites, in one combat burst"),
+        BURST_TIME(4, 0.5, 20, "seconds from a combat burst's first strike after which it starts no more"),
+        ENGAGE_RANGE(8, 0, 32, "a target that walks this close starts a combat burst at once, whether or not one is due"),
+        BITE_COOLDOWN(3, 0.5, 30, "shortest time between two bites, seconds"),
         LUNGE_HOLD(0.3, 0, 2, "how long it holds its raised or coiled pose before a lunge's dash, seconds"),
         LUNGE_FOLIAGE(4, 0, 16, "blocks of leaves a lunge may break through along its path; zero keeps lunges out of leaves"),
-        RETREAT_DISTANCE(7, 2, 32, "how far from its target it retreats after a strike"),
+        RETREAT_DISTANCE(7, 2, 32, "how far from its target it retreats after a combat burst"),
         RETREAT_TIME(3, 0.5, 20, "longest a retreat lasts, seconds"),
         RETREAT_SPEED(1.35, 0.2, 3, "retreat speed, times its engaged speed"),
         COVER(0.6, 0, 1, "how strongly it prefers spots its target cannot see while circling and retreating");

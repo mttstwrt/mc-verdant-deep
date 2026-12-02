@@ -36,6 +36,7 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 | `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
+| `/abyss basilisk inspect` | tells, for the nearest basilisk, the disc it stands on, whom it stalks, whether it noticed them by sight, by sound or by being hit, when it last saw or heard them, and its attack: the step, the phase, the combat burst in progress and when the next is due |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
 
 ## The basilisk
@@ -48,7 +49,7 @@ Values in `config/verdant_deep_basilisk.json`, written when a server first start
 | `spawn_below_rim` | 3 | 0 to 64 | blocks under the rim where spawning begins |
 | `spawn_spacing` | 32 | 0 to 128 | blocks round a spawn that must hold no other basilisk |
 | `spawn_asleep` | 0.3 | 0 to 1 | chance a natural spawn starts asleep |
-| `patrol_radius` | 28 | 4 to 96 | radius round its den for patrols and picking a target |
+| `patrol_radius` | 28 | 4 to 96 | radius round its den for patrols |
 | `patrol_leg` | 16 | 4 to 48 | longest walk between two stops |
 | `patrol_pause_min`, `patrol_pause_max` | 2, 6 | 0 to 60 | pause at each stop |
 | `patrol_speed` | 0.6 | 0.1 to 2 | patrol speed, times its walking speed |
@@ -58,17 +59,23 @@ Values in `config/verdant_deep_basilisk.json`, written when a server first start
 | `circle_speed` | 1 | 0.2 to 3 | circling speed, times its fighting speed |
 | `trail_spacing` | 5 | 1 to 32 | average distance between slither marks |
 | `trail_lifetime` | 8 | 0 to 60 | how long a mark lasts; 0 turns the trail off |
-| `search_patience` | 10 | 1 to 60 | time to find an approach once it can lunge |
-| `hunt_rest` | 12 | 0 to 120 | quiet time after a hunt before it picks another passer-by |
-| `first_lunge_delay` | 4 | 0 to 60 | shortest time from finding a target to the first lunge |
-| `strike_interval_min`, `strike_interval_max` | 4, 12 | 0.5 to 60 | time between strikes |
-| `bite_cooldown` | 3 | 0.5 to 30 | shortest time between snaps at a target that comes too close |
+| `notice_range` | 16 | 1 to 64 | blocks within which an awake basilisk notices a player it can see, or hears one sprinting, jumping, breaking or placing blocks, or fighting. Anywhere on the disc it stands on counts as within range |
+| `hear_walk` | 8 | 0 to 64 | blocks within which it hears a player walking, on its disc or not. A sneaking player makes no sound |
+| `search_patience` | 10 | 1 to 60 | how long the player it stalks may stay unseen and quiet before it gives up; meanwhile it searches where it last saw or heard them |
+| `first_lunge_delay` | 4 | 0 to 60 | shortest stalking time from noticing a player to the first combat burst |
+| `strike_interval_min`, `strike_interval_max` | 4, 12 | 0.5 to 60 | time from the end of one combat burst to the next |
+| `burst_strikes` | 3 | 1 to 10 | most strikes, lunges or bites, in one combat burst |
+| `burst_time` | 4 | 0.5 to 20 | time from a burst's first strike after which it starts no more |
+| `engage_range` | 8 | 0 to 32 | a player who walks this close starts a combat burst at once, whether or not one is due |
+| `bite_cooldown` | 3 | 0.5 to 30 | shortest time between two bites |
 | `lunge_hold` | 0.3 | 0 to 2 | how long it holds its raised or coiled pose before a lunge's dash. The aim locks 0.15 s before the dash |
 | `lunge_foliage` | 4 | 0 to 16 | blocks of leaves a lunge may break through, measured along its path; 0 keeps lunges out of leaves |
-| `retreat_distance` | 7 | 2 to 32 | how far it backs off after a strike |
+| `retreat_distance` | 7 | 2 to 32 | how far it backs off after a combat burst |
 | `retreat_time` | 3 | 0.5 to 20 | longest a retreat lasts |
 | `retreat_speed` | 1.35 | 0.2 to 3 | retreat speed, times its fighting speed |
 | `cover` | 0.6 | 0 to 1 | how strongly it prefers spots its target cannot see |
+
+An awake basilisk looks and listens for players four times a second. Leaves and other solid blocks block its sight; noise carries through them. Once it notices a player it stalks them, circling and keeping to cover, and between combat bursts it hangs back. When a burst is due it closes in and makes up to `burst_strikes` lunges or bites, starting none after `burst_time`, then retreats to `retreat_distance`. A player who walks up within `engage_range` brings on a burst at once. Whatever hits it is stalked at once.
 
 A lunge strikes from the wind-up: the body dashes along the ground while the head comes down from where the pose held it onto the target. It goes through blocks in the `verdant_deep:basilisk_foliage` block tag (leaves) and breaks the ones its body and head touch, where `mobGriefing` allows and, on NeoForge, no protection mod objects. The dash follows the ground: it steps up onto anything up to a block high, such as an incline or amethyst on the floor, and down onto lower ground. It stops before anything taller, any other block in its way, and a drop or lava. Where the raised head would meet a block on its way down, it coils low instead. Walking basilisks chew through the same blocks on the same terms.
 
