@@ -29,9 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * every tick of the dash to recheck the path the body is about to sweep, so an obstacle that appears after the lane was chosen
  * still stops it.
  *
- * <p>The basilisk's box, swept along the lane, may touch only open air and basilisk foliage ({@link #FOLIAGE}) that it may
- * break ({@link MobGriefing}), no more than an allowance of foliage along the path, and the ground under it must be a safe
- * landing ({@link TerrainProbe#isUnsafeLanding}). Sight to the target passes through tagged foliage within the same allowance.
+ * <p>The basilisk's box, reaching up to its posed head ({@link Head}) and swept along the lane, may touch only open air and
+ * basilisk foliage ({@link #FOLIAGE}) that it may break ({@link MobGriefing}), no more than an allowance of foliage along the
+ * path, and the ground under it must be a safe landing ({@link TerrainProbe#isUnsafeLanding}). Sight to the target passes
+ * through tagged foliage within the same allowance.
  */
 public final class LungeLane {
     /** Soft foliage a basilisk breaks through: its lunge breaks what its body touches, and walking it chews a way through. */
@@ -66,6 +67,24 @@ public final class LungeLane {
      */
     public record Trace(double clear, List<BlockPos> foliage, double foliageDepth, Stop stop, @Nullable BlockPos blocker) {}
 
+    /**
+     * How far above the body's box the posed head reaches along a lane: {@code lift} blocks at the start, coming down evenly to
+     * nothing over the first {@code over} blocks, as a strike brings the raised head down onto its target. The lane's box
+     * reaches up to the head, so the head and the neck under it go only where the body may.
+     */
+    public record Head(double lift, double over) {
+        public static final Head DOWN = new Head(0.0D, 1.0D);
+
+        /** The head held at this lift for the whole lane: one tick of the dash, which checks the head where it is. */
+        public static Head held(double lift) {
+            return new Head(lift, Double.POSITIVE_INFINITY);
+        }
+
+        double at(double along) {
+            return lift <= 0.0D ? 0.0D : lift * Math.max(0.0D, 1.0D - along / over);
+        }
+    }
+
     /** One move checked but not yet taken: the foliage it would touch, or what stops it. */
     private record Move(AABB end, List<BlockPos> touched, double plowed, Stop stop, @Nullable BlockPos blocker) {}
 
@@ -75,20 +94,23 @@ public final class LungeLane {
      * Sweeps the basilisk's box from where it stands {@code length} blocks along the flat unit vector {@code dir}, in moves of
      * {@code move} blocks, each checked the way Entity.move will make it: up by {@code rise} first, then along the longer
      * horizontal axis, then the shorter. So a diagonal dash is checked along the corner its body really cuts, and nothing it
-     * collides with is left for vanilla's step-up to climb (this mob steps 5 to 8.75 blocks).
+     * collides with is left for vanilla's step-up to climb (this mob steps 5 to 8.75 blocks). Each move's box reaches up to
+     * the head where it is at the start of that move.
      *
      * @param move             blocks the body moves per tick
      * @param rise             blocks the body rises this tick before it moves sideways (the dash's opening hop)
+     * @param head             how far above the body the posed head reaches along the lane
      * @param foliageAllowance blocks of foliage the lane may go through, along its path
      */
-    public static Trace trace(Basilisk basilisk, Vec3 dir, double length, double move, double rise, double foliageAllowance) {
+    public static Trace trace(Basilisk basilisk, Vec3 dir, double length, double move, double rise, Head head, double foliageAllowance) {
         AABB box = basilisk.getBoundingBox();
-        AABB at = new AABB(box.minX, Math.min(box.minY + STEP_UP, box.maxY), box.minZ, box.maxX, box.maxY + Math.max(0.0D, rise), box.maxZ);
+        AABB body = new AABB(box.minX, Math.min(box.minY + STEP_UP, box.maxY), box.minZ, box.maxX, box.maxY + Math.max(0.0D, rise), box.maxZ);
         Sweep sweep = new Sweep(basilisk, dir);
         double clear = 0.0D;
         double depth = 0.0D;
         while (clear < length - 1.0E-6D) {
             double m = Math.min(move, length - clear);
+            AABB at = body.setMaxY(body.maxY + head.at(clear));
             Move next = sweep.check(at, m, clear + m, depth, foliageAllowance);
             if (next.stop() != Stop.NONE && m > SHORT_MOVE + 1.0E-6D) {
                 Move shorter = sweep.check(at, SHORT_MOVE, clear + SHORT_MOVE, depth, foliageAllowance);
@@ -102,7 +124,7 @@ public final class LungeLane {
             sweep.take(next);
             clear += m;
             depth += next.plowed();
-            at = next.end();
+            body = body.move(dir.x * m, 0.0D, dir.z * m);
         }
         return new Trace(clear, sweep.foliage, depth, Stop.NONE, null);
     }

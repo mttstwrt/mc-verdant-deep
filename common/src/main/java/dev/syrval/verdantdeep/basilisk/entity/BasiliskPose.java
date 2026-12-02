@@ -40,6 +40,12 @@ public final class BasiliskPose {
         return t * t * (3.0F - 2.0F * t);
     }
 
+    /** The inverse of {@link #ease}: the raw amount whose eased value is {@code e}. */
+    public static float unease(float e) {
+        double c = Math.min(1.0D, Math.max(0.0D, e));
+        return (float) (0.5D - Math.sin(Math.asin(1.0D - 2.0D * c) / 3.0D));
+    }
+
     /** Head height above the origin. @param rear eased */
     public static double raise(double rear) {
         return HEAD_RAISE * rear;

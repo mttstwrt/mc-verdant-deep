@@ -102,6 +102,9 @@ public class Basilisk extends Monster {
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_SCALE =
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.FLOAT);
+    /** Ticks a strike takes to bring the head down from its wind-up pose; set with the STRIKE phase (strike). */
+    private static final EntityDataAccessor<Integer> DATA_STRIKE_TICKS =
+        SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.INT);
 
     private final BasiliskSegment[] hitParts = new BasiliskSegment[SEGMENT_COUNT + 1]; // slot 0 = raised-head hitbox
     private final BasiliskSegmentChain chain = new BasiliskSegmentChain(SEGMENT_COUNT);
@@ -115,6 +118,10 @@ public class Basilisk extends Monster {
     private float rearAnim, rearAnimO;
     private float curlAnim, curlAnimO;
     private float jawAnim, jawAnimO;
+    // The strike in progress, on both sides: ticks since it began (-1 when not striking), the eased pose it began from, and
+    // how steeply the head comes down (radians below level).
+    private int strikeAge = -1;
+    private float strikeRear, strikeCurl, strikeDive;
 
     private int climbUntil;   // not saved; tick until which a stuck-triggered climb stays on
     private int groggyTicks;  // not saved
@@ -172,6 +179,7 @@ public class Basilisk extends Monster {
         builder.define(DATA_PHASE, BasiliskPhase.IDLE.ordinal());
         builder.define(DATA_SLEEPING, false);
         builder.define(DATA_SCALE, BasiliskSize.MIN_SCALE);
+        builder.define(DATA_STRIKE_TICKS, 3);
     }
 
     @Override
@@ -453,6 +461,27 @@ public class Basilisk extends Monster {
         }
     }
 
+    /**
+     * Enters the STRIKE phase. The head comes down from wherever the wind-up holds it to its place at the front of the body over
+     * {@code headTicks} ticks, along a straight line while the body dashes, so it arrives as the body reaches the target.
+     */
+    public void strike(int headTicks) {
+        this.entityData.set(DATA_STRIKE_TICKS, Math.max(1, headTicks));
+        setPhase(BasiliskPhase.STRIKE);
+    }
+
+    /** Radians the head tips down to point along its strike, interpolated for rendering; 0 outside a strike. */
+    public float strikeDive(float partialTick) {
+        if (strikeAge < 0 || getPhase() != BasiliskPhase.STRIKE) return 0.0F;
+        float left = 1.0F - Math.min(1.0F, (strikeAge - 1 + partialTick) / Math.max(1, this.entityData.get(DATA_STRIKE_TICKS)));
+        return strikeDive * Math.min(1.0F, 3.0F * left); // levels out over the last third, as the head arrives
+    }
+
+    /** How far above the body's box the posed head reaches, in blocks: its box is about as tall as the body's. */
+    public double headLift() {
+        return headRaise(1.0F) * getScale();
+    }
+
     /** Raw 0..1 rear progress, interpolated for rendering. */
     public float getRearAnim(float partialTick) {
         return Mth.lerp(partialTick, rearAnimO, rearAnim);
@@ -502,10 +531,35 @@ public class Basilisk extends Monster {
         curlAnimO = curlAnim;
         jawAnimO = jawAnim;
         BasiliskPhase phase = getPhase();
-        rearAnim += Mth.clamp(phase.rearTarget() - rearAnim, -REAR_DROP, REAR_RISE);
-        curlAnim += Mth.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, CURL_RISE);
+        if (phase == BasiliskPhase.STRIKE) {
+            tickStrikePose();
+        } else {
+            strikeAge = -1;
+            rearAnim += Mth.clamp(phase.rearTarget() - rearAnim, -REAR_DROP, REAR_RISE);
+            curlAnim += Mth.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, CURL_RISE);
+        }
         float jawDiff = (phase == BasiliskPhase.STRIKE ? 1.0F : 0.0F) - jawAnim;
         jawAnim += Mth.clamp(jawDiff, -0.12F, 0.4F);
+    }
+
+    /**
+     * The head's height and draw-back shrink evenly from the wind-up pose over the strike's synced ticks. With the body moving
+     * at a steady speed, the head travels a straight line down onto the target.
+     */
+    private void tickStrikePose() {
+        int ticks = Math.max(1, this.entityData.get(DATA_STRIKE_TICKS));
+        if (strikeAge < 0) {
+            strikeAge = 0;
+            strikeRear = BasiliskPose.ease(rearAnim);
+            strikeCurl = BasiliskPose.ease(curlAnim);
+            double drop = BasiliskPose.raise(strikeRear) * getScale();
+            double run = ticks * BasiliskAttackGoal.LUNGE_SPEED + BasiliskPose.pull(strikeCurl) * getScale();
+            strikeDive = (float) Math.atan2(drop, run);
+        }
+        strikeAge++;
+        float left = 1.0F - Math.min(1.0F, strikeAge / (float) ticks);
+        rearAnim = BasiliskPose.unease(strikeRear * left);
+        curlAnim = BasiliskPose.unease(strikeCurl * left);
     }
 
     private void updateChain() {

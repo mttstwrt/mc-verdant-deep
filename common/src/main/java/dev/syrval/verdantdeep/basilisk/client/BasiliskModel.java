@@ -71,11 +71,13 @@ public class BasiliskModel extends HierarchicalModel<Basilisk> {
         float jawOpen = e.getJawAnim(partial);
         BasiliskPhase phase = e.getPhase();
 
-        // Sway like a charmed cobra: side to side and a slow nod, stronger the higher it is.
-        head.yRot = Mth.sin(ageInTicks * 0.13F) * 0.25F * rear;
-        head.xRot = 0.1F * rear + Mth.sin(ageInTicks * 0.09F) * 0.06F * rear; // level, eyeing what it will strike
+        // Sway like a charmed cobra: side to side and a slow nod, stronger the higher it is. Still while it strikes.
+        float sway = phase == BasiliskPhase.STRIKE ? 0.0F : rear;
+        head.yRot = Mth.sin(ageInTicks * 0.13F) * 0.25F * sway;
+        head.xRot = 0.1F * rear + Mth.sin(ageInTicks * 0.09F) * 0.06F * sway; // level, eyeing what it will strike
         // Drawn back low (the coil, the bite): the nose dips toward the target.
         head.xRot += 0.2F * curl * (1.0F - rear);
+        head.xRot += e.strikeDive(partial); // the strike: nose down along the line the head comes down
         if (phase == BasiliskPhase.RECOVER) head.xRot += 0.35F; // head hangs low
 
         // Mouth: slightly open, gaping while hissing in the wind-up, wide on the strike. The bite opens it as it draws back.
