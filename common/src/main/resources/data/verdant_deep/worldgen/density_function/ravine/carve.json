@@ -126,7 +126,7 @@
             "radius": 3,
             "height": 1
           },
-          "rate": 2.0
+          "rate": 1.8
         },
         {
           "medium": "verdant_deep:mist",
@@ -137,7 +137,7 @@
             "radius": 2,
             "height": 2
           },
-          "rate": 1.333
+          "rate": 1.2
         },
         {
           "medium": "verdant_deep:mist",
@@ -147,7 +147,7 @@
             "type": "sphere",
             "radius": 1.5
           },
-          "rate": 1.667
+          "rate": 1.5
         }
       ],
       "ground": {
@@ -791,7 +791,7 @@
             "radius": 3,
             "height": 2
           },
-          "rate": 1.667
+          "rate": 1.5
         },
         {
           "medium": "verdant_deep:mist",
@@ -802,7 +802,7 @@
             "radius": 2,
             "height": 1
           },
-          "rate": 1.667
+          "rate": 1.5
         }
       ],
       "wildness": {
@@ -1368,7 +1368,7 @@
             "radius": 3,
             "height": 1
           },
-          "rate": 3.5
+          "rate": 1.225
         },
         {
           "medium": "verdant_deep:bog",
@@ -1379,7 +1379,7 @@
             "radius": 2.5,
             "height": 1
           },
-          "rate": 3.0
+          "rate": 1.05
         },
         {
           "medium": "verdant_deep:bog",
@@ -1390,7 +1390,7 @@
             "radius": 2,
             "height": 2
           },
-          "rate": 2.5
+          "rate": 0.875
         }
       ],
       "wildness": {
@@ -2174,7 +2174,7 @@
             "radius": 3,
             "height": 2
           },
-          "rate": 1.333
+          "rate": 1.2
         }
       ],
       "wildness": {
@@ -2517,7 +2517,7 @@
             "radius": 3,
             "height": 2
           },
-          "rate": 1.333
+          "rate": 1.2
         }
       ],
       "wildness": {
@@ -3142,7 +3142,7 @@
             "radius": 3,
             "height": 2
           },
-          "rate": 1.333
+          "rate": 1.2
         },
         {
           "medium": "verdant_deep:mist",
@@ -3153,7 +3153,7 @@
             "radius": 2,
             "height": 1
           },
-          "rate": 1.667
+          "rate": 1.5
         }
       ],
       "wildness": {
@@ -3540,7 +3540,7 @@
             "radius": 2,
             "height": 1
           },
-          "rate": 2.0
+          "rate": 1.8
         }
       ],
       "ground": {
@@ -3823,13 +3823,13 @@
           "type": "sphere",
           "radius": 3
         },
-        "rate": 4.286,
+        "rate": 1.286,
         "rise": 1.0
       },
       "curtain": {
         "medium": "verdant_deep:spray",
         "margin": 1.5,
-        "rate": 0.714
+        "rate": 0.214
       }
     },
     "springs": {
@@ -3838,7 +3838,7 @@
         "type": "sphere",
         "radius": 1.5
       },
-      "rate": 2.667
+      "rate": 2.4
     },
     "cavern": [
       {
