@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** What a level's ravines do to the world around them, as seen by noise fill, biome assignment, disc materials, roots, growth and structures. */
 public interface RavineFootprint {
@@ -256,6 +257,16 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** The falls of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#fallsAt}). */
+    default List<FallSummary> fallsAt(int x, int z) {
+        return List.of();
+    }
+
+    /** The buildings of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#buildingsAt}). */
+    default List<BoundingBox> buildingsAt(int x, int z) {
+        return List.of();
+    }
+
     /** The gas of one hole, and the column of the hole's middle, which its pulls draw gas towards. */
     record HoleGasAt(double x, double z, HoleGas gas) {}
 
@@ -290,6 +301,28 @@ public interface RavineFootprint {
                     List<DiscSummary> discs = region.carve().discsAt(x, z);
                     if (!discs.isEmpty()) {
                         return discs;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public List<FallSummary> fallsAt(int x, int z) {
+                for (Region region : copy) {
+                    List<FallSummary> falls = region.carve().fallsAt(x, z);
+                    if (!falls.isEmpty()) {
+                        return falls;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public List<BoundingBox> buildingsAt(int x, int z) {
+                for (Region region : copy) {
+                    List<BoundingBox> buildings = region.carve().buildingsAt(x, z);
+                    if (!buildings.isEmpty()) {
+                        return buildings;
                     }
                 }
                 return List.of();

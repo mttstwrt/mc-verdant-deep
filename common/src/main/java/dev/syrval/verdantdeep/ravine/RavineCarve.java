@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * Density function {@code verdant_deep:ravine_carve}: -1 inside the ravine volume, 1 outside, ramping across
@@ -123,6 +124,11 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         sites.furnishRuins(pieces);
     }
 
+    /** Falls keep out of {@code buildings}; until then there are none. Called once, before any chunk is built. */
+    public void keepClearOf(HoleBuildings buildings) {
+        sites.keepClearOf(buildings);
+    }
+
     /**
      * The heights the cell's hole lies between in this level, or empty if it holds none: the hash may place one, but not over
      * an ocean, nor where the ground is too near sea level for a top that follows it.
@@ -200,6 +206,27 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
             }
             return List.copyOf(summaries);
         }).orElse(List.of());
+    }
+
+    /** The falls of the hole whose cell holds {@code (x, z)}, each cascade's from its first down, or none outside a hole. */
+    public List<FallSummary> fallsAt(int x, int z) {
+        return holeAt(x, z).map(hole -> {
+            List<DiscFalls.Fall> falls = discsOf(hole).falls().falls();
+            List<FallSummary> summaries = new ArrayList<>(falls.size());
+            for (int i = 0; i < falls.size(); i++) {
+                DiscFalls.Fall fall = falls.get(i);
+                // A cascade is listed as it is made, each fall straight after the one it is led on from.
+                boolean goesOn = i + 1 < falls.size() && falls.get(i + 1).step() == fall.step() + 1;
+                summaries.add(new FallSummary(hole.cell().centreX(), hole.cell().centreZ(), i, fall.from(), fall.onto(), fall.step(), fall.x(), fall.z(),
+                        fall.level(), fall.level() - fall.drop() - 1, fall.width(), goesOn ? OptionalInt.of(i + 1) : OptionalInt.empty()));
+            }
+            return List.copyOf(summaries);
+        }).orElse(List.of());
+    }
+
+    /** The boxes of the buildings the falls of the hole whose cell holds {@code (x, z)} keep out of, or none outside a hole. */
+    public List<BoundingBox> buildingsAt(int x, int z) {
+        return holeAt(x, z).map(hole -> sites.buildingsOf(hole.cell())).orElse(List.of());
     }
 
     private Optional<Hole> holeAt(int x, int z) {

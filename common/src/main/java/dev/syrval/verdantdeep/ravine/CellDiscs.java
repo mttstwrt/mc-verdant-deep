@@ -1,11 +1,14 @@
 package dev.syrval.verdantdeep.ravine;
 
+import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import org.slf4j.Logger;
 
 /**
  * The discs of one cell, the theme of each, the ruins and the troves that stand on them, the terraces some are stepped into, and the roots that wind among them.
@@ -15,6 +18,7 @@ import java.util.TreeSet;
 record CellDiscs(
         DiscLayout layout, List<Optional<DiscTheme>> themes, List<RuinSite> ruins, List<RuinSite> troves, List<DiscGround> grounds, RootLayout roots,
         DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces) {
+    private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
     private static final double FROM_A_TERRACE = 3;
 
@@ -30,23 +34,26 @@ record CellDiscs(
         return of(settings, bounds, cell, SurfaceProbe.SOLID, RuinPieces.NONE);
     }
 
-    /** The discs of a hole in a level whose natural biomes are not known, so that no theme is ruled out by them. */
+    /** The discs of a hole without buildings, in a level whose natural biomes are not known, so that no theme is ruled out by them. */
     static CellDiscs of(RavineSettings settings, RavineBounds bounds, RavineCell cell, SurfaceProbe ground, RuinPieces pieces) {
-        return of(settings, bounds, cell, ground, pieces, NaturalBiomes.UNKNOWN);
+        return of(settings, bounds, cell, ground, pieces, NaturalBiomes.UNKNOWN, HoleBuildings.NONE);
     }
 
-    static CellDiscs of(RavineSettings settings, RavineBounds bounds, RavineCell cell, SurfaceProbe ground, RuinPieces pieces, NaturalBiomes biomes) {
+    static CellDiscs of(
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, SurfaceProbe ground, RuinPieces pieces, NaturalBiomes biomes,
+            HoleBuildings buildings) {
         DiscLayout layout = DiscLayouts.of(settings, bounds, cell, ground);
         List<DiscTraits> traits = DiscTraits.of(settings, cell, layout.discs());
         List<Optional<DiscTheme>> themes = DiscThemes.assign(settings, bounds, cell, traits, layout, biomes);
         RootLayout roots = RootLayout.of(settings, bounds, cell, layout, ground);
+        List<BoundingBox> built = settings.falls().isEmpty() ? List.of() : buildings.in(cell);
         while (true) {
             List<Optional<DiscTerraces.Plan>> terraces = DiscTerraces.of(settings, bounds, cell, layout, themes);
             List<List<DiscGround.Flat>> kept = keptFor(terraces);
             DiscRuinSites.Stood stood = DiscRuinSites.onDiscs(settings, bounds, cell, layout, themes, traits, pieces, roots, kept);
             List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), stood.all());
-            // Falls keep clear of ruins, troves, roots and terraces, and the ground lies level round all but the terraces.
-            DiscFalls falls = DiscFalls.of(settings, bounds, cell, layout, themes, traits, joined(rounds, kept), roots, terraces);
+            // Falls keep clear of ruins, troves, roots, terraces and buildings, and the ground lies level round all but the terraces.
+            DiscFalls falls = DiscFalls.of(settings, bounds, cell, layout, themes, traits, joined(rounds, kept), roots, terraces, built);
             // A disc whose theme needs a fall and found none is given another theme, and everything that depends on the
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
             Set<Integer> dry = withoutTheirFall(themes, falls);
@@ -55,7 +62,13 @@ record CellDiscs(
                         layout, themes, sitesOf(stood.ruins()), sitesOf(stood.troves()),
                         DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces);
             }
+            List<Optional<DiscTheme>> wet = themes;
             themes = DiscThemes.reassign(settings, bounds, cell, traits, layout, biomes, themes, dry);
+            for (int i : dry) {
+                Disc disc = layout.discs().get(i);
+                LOGGER.debug("Disc {} at ({}, {}, {}) needs a fall and has none that ends in a pool on a disc clear of buildings, ruins and roots: {} becomes {}",
+                        i, Math.round(disc.x()), Math.round(disc.floor()), Math.round(disc.z()), nameOf(wet.get(i)), nameOf(themes.get(i)));
+            }
         }
     }
 
@@ -76,6 +89,10 @@ record CellDiscs(
             joined.add(List.copyOf(both));
         }
         return List.copyOf(joined);
+    }
+
+    private static String nameOf(Optional<DiscTheme> theme) {
+        return theme.flatMap(DiscTheme::biome).map(biome -> biome.location().toString()).orElse("no biome");
     }
 
     // The discs whose theme needs a fall that has none starting from it.
