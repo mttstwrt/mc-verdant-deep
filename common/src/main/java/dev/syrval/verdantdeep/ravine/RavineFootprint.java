@@ -256,6 +256,11 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** The falls of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#fallsAt}). */
+    default List<FallSummary> fallsAt(int x, int z) {
+        return List.of();
+    }
+
     /** The gas of one hole, and the column of the hole's middle, which its pulls draw gas towards. */
     record HoleGasAt(double x, double z, HoleGas gas) {}
 
@@ -290,6 +295,17 @@ public interface RavineFootprint {
                     List<DiscSummary> discs = region.carve().discsAt(x, z);
                     if (!discs.isEmpty()) {
                         return discs;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public List<FallSummary> fallsAt(int x, int z) {
+                for (Region region : copy) {
+                    List<FallSummary> falls = region.carve().fallsAt(x, z);
+                    if (!falls.isEmpty()) {
+                        return falls;
                     }
                 }
                 return List.of();

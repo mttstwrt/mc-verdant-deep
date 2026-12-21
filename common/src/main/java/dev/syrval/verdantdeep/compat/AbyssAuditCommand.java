@@ -9,6 +9,7 @@ import dev.syrval.verdantdeep.ravine.DiscBlockSink;
 import dev.syrval.verdantdeep.ravine.DiscFallSink;
 import dev.syrval.verdantdeep.ravine.DiscSpringSink;
 import dev.syrval.verdantdeep.ravine.DiscSummary;
+import dev.syrval.verdantdeep.ravine.FallSummary;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import java.io.IOException;
 import java.io.Writer;
@@ -34,7 +35,7 @@ import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
  * {@code /abyss audit <x1> <z1> <x2> <z2>}: writes what generation planned for the discs of the chunks those columns touch to
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
  * material, the ground over platforms, each column of disc water, each fall's still and falling water, and the places tried
- * for the hole's springs; with the discs of each hole met. It reads the footprint alone, so it needs no chunk loaded and
+ * for the hole's springs; with the discs and the falls of each hole met. It reads the footprint alone, so it needs no chunk loaded and
  * generates none, and it runs on a background thread, since a hole is a few hundred chunks of planning.
  */
 public final class AbyssAuditCommand {
@@ -99,11 +100,15 @@ public final class AbyssAuditCommand {
                 json.name("min_y").value(area.minY());
                 json.name("max_y").value(area.maxY());
                 Map<String, DiscSummary> discs = new LinkedHashMap<>();
+                Map<String, FallSummary> falls = new LinkedHashMap<>();
                 json.name("chunks").beginArray();
                 for (int cx = area.minCx(); cx <= area.maxCx(); cx++) {
                     for (int cz = area.minCz(); cz <= area.maxCz(); cz++) {
                         for (DiscSummary disc : footprint.discsAt(cx << 4, cz << 4)) {
                             discs.putIfAbsent(disc.holeX() + "," + disc.holeZ() + "#" + disc.index(), disc);
+                        }
+                        for (FallSummary fall : footprint.fallsAt(cx << 4, cz << 4)) {
+                            falls.putIfAbsent(fall.holeX() + "," + fall.holeZ() + "#" + fall.index(), fall);
                         }
                         chunk(footprint, area, cx, cz, json);
                     }
@@ -133,11 +138,37 @@ public final class AbyssAuditCommand {
                     json.endObject();
                 }
                 json.endArray();
+                json.name("falls").beginArray();
+                for (FallSummary fall : falls.values()) {
+                    fall(fall, json);
+                }
+                json.endArray();
                 json.endObject();
             }
         } catch (IOException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
+    }
+
+    // A fall that lands on no disc has no "onto", and the last of a cascade no "next".
+    private static void fall(FallSummary fall, JsonWriter json) throws IOException {
+        json.beginObject();
+        json.name("hole").beginArray().value(fall.holeX()).value(fall.holeZ()).endArray();
+        json.name("index").value(fall.index());
+        json.name("from").value(fall.from());
+        if (fall.onto().isPresent()) {
+            json.name("onto").value(fall.onto().getAsInt());
+        }
+        json.name("step").value(fall.step());
+        json.name("x").value(fall.x());
+        json.name("z").value(fall.z());
+        json.name("lip").value(fall.lip());
+        json.name("landing").value(fall.landing());
+        json.name("width").value(fall.width());
+        if (fall.next().isPresent()) {
+            json.name("next").value(fall.next().getAsInt());
+        }
+        json.endObject();
     }
 
     private static void chunk(RavineFootprint footprint, Area area, int cx, int cz, JsonWriter json) throws IOException {

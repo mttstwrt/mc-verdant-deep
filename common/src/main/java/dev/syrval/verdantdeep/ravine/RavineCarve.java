@@ -202,6 +202,22 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }).orElse(List.of());
     }
 
+    /** The falls of the hole whose cell holds {@code (x, z)}, each cascade's from its first down, or none outside a hole. */
+    public List<FallSummary> fallsAt(int x, int z) {
+        return holeAt(x, z).map(hole -> {
+            List<DiscFalls.Fall> falls = discsOf(hole).falls().falls();
+            List<FallSummary> summaries = new ArrayList<>(falls.size());
+            for (int i = 0; i < falls.size(); i++) {
+                DiscFalls.Fall fall = falls.get(i);
+                // A cascade is listed as it is made, each fall straight after the one it is led on from.
+                boolean goesOn = i + 1 < falls.size() && falls.get(i + 1).step() == fall.step() + 1;
+                summaries.add(new FallSummary(hole.cell().centreX(), hole.cell().centreZ(), i, fall.from(), fall.onto(), fall.step(), fall.x(), fall.z(),
+                        fall.level(), fall.level() - fall.drop() - 1, fall.width(), goesOn ? OptionalInt.of(i + 1) : OptionalInt.empty()));
+            }
+            return List.copyOf(summaries);
+        }).orElse(List.of());
+    }
+
     private Optional<Hole> holeAt(int x, int z) {
         return RavineCells.containing(seed, settings, x, z).flatMap(cell -> boundsOf(cell).map(own -> new Hole(cell, own)));
     }
