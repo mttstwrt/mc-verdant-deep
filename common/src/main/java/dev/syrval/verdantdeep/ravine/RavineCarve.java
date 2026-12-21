@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * Density function {@code verdant_deep:ravine_carve}: -1 inside the ravine volume, 1 outside, ramping across
@@ -221,6 +222,11 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
             }
             return List.copyOf(summaries);
         }).orElse(List.of());
+    }
+
+    /** The boxes of the buildings the falls of the hole whose cell holds {@code (x, z)} keep out of, or none outside a hole. */
+    public List<BoundingBox> buildingsAt(int x, int z) {
+        return holeAt(x, z).map(hole -> sites.buildingsOf(hole.cell())).orElse(List.of());
     }
 
     private Optional<Hole> holeAt(int x, int z) {

@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * What each cell holds in one level: whether it has a hole at all, between which heights, and the hole's discs. A cell has no
@@ -82,6 +83,11 @@ final class RavineSites {
     /** The discs of a cell that holds a hole between {@code bounds}, which is what {@link #boundsOf} gave for it. */
     CellDiscs discsOf(RavineCell cell, RavineBounds bounds) {
         return discs.computeIfAbsent(cell, c -> CellDiscs.of(settings, bounds, c, ground.probe(), ruinPieces, biomes, buildings));
+    }
+
+    /** The boxes of the buildings that a cell's falls keep out of, worked out again each time. */
+    List<BoundingBox> buildingsOf(RavineCell cell) {
+        return buildings.in(cell);
     }
 
     /** The gas of a cell's hole, which lies between {@code bounds} as {@link #boundsOf} gave for it. */

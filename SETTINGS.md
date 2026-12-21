@@ -33,7 +33,7 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 | Command | Does |
 |---|---|
 | `/abyss stats` | what the hole you are in holds |
-| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with a list of each hole's falls, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
+| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with a list of each hole's falls and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |

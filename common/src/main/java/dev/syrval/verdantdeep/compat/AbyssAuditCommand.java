@@ -18,9 +18,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
@@ -30,12 +32,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * {@code /abyss audit <x1> <z1> <x2> <z2>}: writes what generation planned for the discs of the chunks those columns touch to
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
  * material, the ground over platforms, each column of disc water, each fall's still and falling water, and the places tried
- * for the hole's springs; with the discs and the falls of each hole met. It reads the footprint alone, so it needs no chunk loaded and
+ * for the hole's springs; with the discs, the falls and the boxes of the buildings of each hole met. It reads the footprint alone, so it needs no chunk loaded and
  * generates none, and it runs on a background thread, since a hole is a few hundred chunks of planning.
  */
 public final class AbyssAuditCommand {
@@ -101,11 +104,17 @@ public final class AbyssAuditCommand {
                 json.name("max_y").value(area.maxY());
                 Map<String, DiscSummary> discs = new LinkedHashMap<>();
                 Map<String, FallSummary> falls = new LinkedHashMap<>();
+                Set<BoundingBox> buildings = new LinkedHashSet<>();
                 json.name("chunks").beginArray();
                 for (int cx = area.minCx(); cx <= area.maxCx(); cx++) {
                     for (int cz = area.minCz(); cz <= area.maxCz(); cz++) {
+                        boolean met = false;
                         for (DiscSummary disc : footprint.discsAt(cx << 4, cz << 4)) {
-                            discs.putIfAbsent(disc.holeX() + "," + disc.holeZ() + "#" + disc.index(), disc);
+                            met |= discs.putIfAbsent(disc.holeX() + "," + disc.holeZ() + "#" + disc.index(), disc) == null;
+                        }
+                        // Working out where a hole's city stands takes a while, so it is asked once for a hole.
+                        if (met) {
+                            buildings.addAll(footprint.buildingsAt(cx << 4, cz << 4));
                         }
                         for (FallSummary fall : footprint.fallsAt(cx << 4, cz << 4)) {
                             falls.putIfAbsent(fall.holeX() + "," + fall.holeZ() + "#" + fall.index(), fall);
@@ -141,6 +150,11 @@ public final class AbyssAuditCommand {
                 json.name("falls").beginArray();
                 for (FallSummary fall : falls.values()) {
                     fall(fall, json);
+                }
+                json.endArray();
+                json.name("buildings").beginArray();
+                for (BoundingBox box : buildings) {
+                    json.beginArray().value(box.minX()).value(box.minY()).value(box.minZ()).value(box.maxX()).value(box.maxY()).value(box.maxZ()).endArray();
                 }
                 json.endArray();
                 json.endObject();
