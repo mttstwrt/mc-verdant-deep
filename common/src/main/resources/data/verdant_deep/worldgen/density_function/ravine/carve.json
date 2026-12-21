@@ -780,7 +780,7 @@
       ],
       "gas": [
         {
-          "medium": "verdant_deep:mist",
+          "medium": "verdant_deep:steam",
           "every": 200,
           "patches": {
             "size": 30,
@@ -794,7 +794,7 @@
           "rate": 1.667
         },
         {
-          "medium": "verdant_deep:mist",
+          "medium": "verdant_deep:steam",
           "on": "water",
           "every": 40,
           "shape": {

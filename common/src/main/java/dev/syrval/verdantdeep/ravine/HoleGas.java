@@ -14,9 +14,6 @@ import net.minecraft.resources.ResourceLocation;
  * shapes as the rest of the hole, not from the world's blocks, so a source may stand where a player has since built; the gas
  * library only feeds the open cells it finds.
  *
- * <p>Each medium has sources of its own. TODO(VOL-082 step 3): once the gas library converts one medium into another, warm
- * discs can give off steam that cools into their mist instead of giving off the mist itself.
- *
  * @param sources the hole's sources, at most {@link #MAX_SOURCES}
  * @param fogs    the hole's fogs, at most {@link #MAX_FOGS}
  * @param flows   where the gas on the hole's discs drifts toward its axis, one per disc with theme gas or a simulated bank, at most

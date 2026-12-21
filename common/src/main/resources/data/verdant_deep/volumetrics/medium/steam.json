@@ -1,0 +1,23 @@
+{
+  "motion": {
+    "diffusion": 0.8,
+    "decay": 0.04,
+    "drift": { "y": 2.0 },
+    "response": { "wind": 0.3 }
+  },
+  "converts": [
+    { "into": "verdant_deep:mist", "rate": 2.0 }
+  ],
+  "optics": {
+    "extinction": 0.22,
+    "albedo": "#FFF9EE",
+    "phase": { "forward": 0.5, "back": -0.25, "blend": 0.25 },
+    "emission": { "strength": 0.06 },
+    "ambient": 1.0,
+    "lamps": 0.8
+  },
+  "detail": {
+    "wisps": { "scale": 0.2, "speed": 0.9, "strength": 0.7 },
+    "flow": { "strength": 0.6 }
+  }
+}
