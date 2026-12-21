@@ -38,6 +38,12 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
 
+## Jungle steam
+
+The ground and water of jungle discs, which only grow inside the hole, give off `verdant_deep:steam`. It rises at 2 blocks per second and turns into `verdant_deep:mist` at `converts.0.rate`, 2.0 by default. On a seed-11 disc, steam was about half of the plume at the ground, a sixth of it 8 blocks up and gone 16 blocks up. It turns more slowly near the ground, where the air is already full of mist. The transition follows each disc's ground because it depends on time, not on a world height as the library's `above` setting would.
+
+For a taller column of steam, try `/volumetrics tune medium verdant_deep:steam converts.0.rate 1.2`. At 0.55 steam never fully turned into mist. Use `/volumetrics tune medium verdant_deep:steam save` to keep the change or `/volumetrics tune medium verdant_deep:steam reset` to restore the defaults.
+
 ## The basilisk
 
 Values in `config/verdant_deep_basilisk.json`, written when a server first starts. Times are in seconds. Combat distances are for the smallest basilisk; bigger ones multiply them by their reach, up to 1.25.

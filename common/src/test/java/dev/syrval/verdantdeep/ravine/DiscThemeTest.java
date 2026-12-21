@@ -1,6 +1,7 @@
 package dev.syrval.verdantdeep.ravine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -70,6 +71,50 @@ class DiscThemeTest {
             json.remove("type");
             json.addProperty("chance", 1);
             return RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+        }
+    }
+
+    @Test
+    void shippedDiscTemperaturesMatchTheirBiomes() throws Exception {
+        for (DiscTheme theme : shipped().discThemes()) {
+            var disc = theme.biome().orElseThrow().location();
+            boolean interior = theme.only().allowWhere(false);
+            float expected = switch (disc.getPath()) {
+                case "disc_crystal" -> 0.8F;
+                case "disc_lava" -> 2F;
+                default -> temperature(theme.inherits().orElseThrow().biome().location());
+            };
+            float actual = temperature(disc);
+            assertEquals(interior ? Math.max(0.5F, expected) : expected, actual, disc.toString());
+        }
+    }
+
+    @Test
+    void onlyWarmInteriorJungleReplacesMistWithSteam() throws Exception {
+        var steam = ResourceLocation.parse("verdant_deep:steam");
+        var mist = ResourceLocation.parse("verdant_deep:mist");
+        for (DiscTheme theme : shipped().discThemes()) {
+            var disc = theme.biome().orElseThrow().location();
+            Set<ResourceLocation> media = new HashSet<>();
+            theme.gas().forEach(gas -> media.add(gas.medium()));
+            if (disc.getPath().equals("disc_jungle")) {
+                assertTrue(temperature(disc) > 0.5F);
+                assertEquals(Optional.of(DiscTheme.Where.UNDERGROUND), theme.only().where());
+                assertTrue(theme.gas().stream().anyMatch(gas -> gas.on() == DiscTheme.Surface.TOP));
+                assertEquals(Set.of(steam), media);
+            } else if (disc.getPath().equals("disc_lush") || (theme.only().allowWhere(true) && !media.isEmpty())) {
+                assertEquals(Set.of(mist), media, disc.toString());
+            } else {
+                assertFalse(media.contains(steam) || media.contains(mist), disc.toString());
+            }
+        }
+    }
+
+    private static float temperature(ResourceLocation biome) throws Exception {
+        String path = "/data/" + biome.getNamespace() + "/worldgen/biome/" + biome.getPath() + ".json";
+        try (var in = DiscThemeTest.class.getResourceAsStream(path)) {
+            var json = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return json.getAsJsonObject().get("temperature").getAsFloat();
         }
     }
 
