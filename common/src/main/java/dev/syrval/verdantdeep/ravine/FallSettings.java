@@ -9,9 +9,9 @@ import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 
 /**
- * The falls of a cone: water that leaves a disc over its rim, lands in a pool on a disc below, and may go on from there. A
- * hole has a number of them, not each disc a chance of one, so that they stay something to come upon. Each hole finds its own
- * from its hash (see {@link DiscFalls}), and the game runs the water.
+ * The falls of a cone: water that leaves a disc over its rim, lands in a pool on a disc below, and may go on from there. None
+ * falls to the hole's floor. A hole has a number of them, not each disc a chance of one, so that they stay something to come
+ * upon. Each hole finds its own from its hash (see {@link DiscFalls}), and the game runs the water.
  *
  * @param count      how many falls a hole starts; each may go on down by {@code chain}
  * @param byHeight   how much more or less likely a fall is to start on a disc with the disc's height in the hole

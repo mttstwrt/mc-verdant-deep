@@ -150,15 +150,13 @@ public final class AbyssAuditCommand {
         }
     }
 
-    // A fall that lands on no disc has no "onto", and the last of a cascade no "next".
+    // The last fall of a cascade has no "next".
     private static void fall(FallSummary fall, JsonWriter json) throws IOException {
         json.beginObject();
         json.name("hole").beginArray().value(fall.holeX()).value(fall.holeZ()).endArray();
         json.name("index").value(fall.index());
         json.name("from").value(fall.from());
-        if (fall.onto().isPresent()) {
-            json.name("onto").value(fall.onto().getAsInt());
-        }
+        json.name("onto").value(fall.onto());
         json.name("step").value(fall.step());
         json.name("x").value(fall.x());
         json.name("z").value(fall.z());

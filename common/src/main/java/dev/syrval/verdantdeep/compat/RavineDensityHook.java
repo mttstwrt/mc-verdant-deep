@@ -118,7 +118,7 @@ public final class RavineDensityHook {
         SurfaceProbe ground = seeded.stream().anyMatch(ravine -> rimOf(ravine).isPresent())
                 ? TerrainSurface.of(settings.noiseSettings(), factory.apply(settings).router().finalDensity())
                 : SurfaceProbe.SOLID;
-        installLevelBindings(registries, generator, templates, settings, state, ground, seeded);
+        installLevelBindings(registries, generator, level, templates, settings, state, ground, seeded);
         return state;
     }
 
@@ -163,11 +163,12 @@ public final class RavineDensityHook {
         return carve.settings().cone().flatMap(ConeSettings::rim);
     }
 
-    // The land check and the biomes need the finished RandomState (climate sampler) and the level's registries; the ruins need
-    // its templates as well.
+    // The land check and the biomes need the finished RandomState (climate sampler) and the level's registries; the ruins and
+    // the city need its templates as well.
     private static void installLevelBindings(
             RegistryAccess registries,
             ChunkGenerator generator,
+            LevelHeightAccessor level,
             StructureTemplateManager templates,
             NoiseGeneratorSettings settings,
             RandomState state,
@@ -185,6 +186,7 @@ public final class RavineDensityHook {
             warnOfMissingGrowth(features, carve.settings().discThemes());
             carve.furnishRuins(DiscRuinPieces.of(
                     registries, id -> templates.get(id).map(template -> template.save(new CompoundTag())), carve.settings().discThemes()));
+            carve.keepClearOf(new CityPlan(registries, generator, state, templates, carve.seed(), level));
             bindInheritance(biomes, carve.settings().discThemes());
             logSettings(carve.settings());
             logRavinesNearOrigin(carve, settings.seaLevel());

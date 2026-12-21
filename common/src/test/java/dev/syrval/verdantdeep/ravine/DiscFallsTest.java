@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 /** A hole's falls: how many, where their still water lies and that it cannot leave, and what each comes down on. */
@@ -43,8 +44,12 @@ class DiscFallsTest {
     private record Hole(RavineCell cell, CellDiscs discs) {}
 
     private static List<Hole> holes(RavineSettings settings) {
+        return holes(settings, 6);
+    }
+
+    private static List<Hole> holes(RavineSettings settings, int count) {
         var holes = new ArrayList<Hole>();
-        for (int cz = 0; cz < 6; cz++) {
+        for (int cz = 0; cz < count; cz++) {
             RavineCell cell = RavineCells.at(11L, settings, 0, cz).orElseThrow();
             holes.add(new Hole(cell, CellDiscs.of(settings, DiscThemeTest.LEVEL, cell)));
         }
@@ -71,7 +76,6 @@ class DiscFallsTest {
         RavineSettings settings = with(Optional.of(MANY));
         int started = 0;
         int wentOn = 0;
-        int ontoDiscs = 0;
         int curtains = 0;
         for (Hole hole : holes(settings)) {
             List<DiscFalls.Fall> falls = hole.discs().falls().falls();
@@ -85,7 +89,6 @@ class DiscFallsTest {
                     // A disc whose theme needs a fall has one besides the hole's count.
                     first += hole.discs().themes().get(fall.from()).filter(DiscTheme::needsFall).isPresent() ? 0 : 1;
                     assertTrue(startedOn.merge(fall.from(), 1, Integer::sum) <= MANY.maxPerDisc(), "two falls start on disc " + fall.from());
-                    ontoDiscs += fall.onto().isPresent() ? 1 : 0;
                 } else {
                     wentOn++;
                 }
@@ -101,7 +104,6 @@ class DiscFallsTest {
             assertEquals(falls, CellDiscs.of(settings, DiscThemeTest.LEVEL, hole.cell()).falls().falls(), "the same falls every time");
         }
         assertTrue(started >= 12, started + " falls started in six holes that may each have four");
-        assertTrue(ontoDiscs >= 3, ontoDiscs + " of them land on a disc");
         assertTrue(wentOn >= 1, "with a chain of 1 none went on from its pool");
         assertTrue(curtains >= 1, "no curtain among them");
         for (Hole hole : holes(with(Optional.empty()))) {
@@ -165,7 +167,7 @@ class DiscFallsTest {
     }
 
     @Test
-    void aFallComesDownInAPoolOnADiscsTopOrOnTheFloor() throws Exception {
+    void aFallComesDownInAPoolOnALowerDisc() throws Exception {
         RavineSettings settings = with(Optional.of(MANY));
         for (Hole hole : holes(settings)) {
             List<Disc> discs = hole.discs().layout().discs();
@@ -194,11 +196,8 @@ class DiscFallsTest {
                                 fall + " comes down on a root at " + knot);
                     }
                 }
-                if (fall.onto().isEmpty()) {
-                    assertEquals(DiscThemeTest.LEVEL.floorY() - 1, landsOn, "a fall that lands on no disc goes to the floor");
-                    continue;
-                }
-                int onto = fall.onto().getAsInt();
+                assertTrue(landsOn > DiscThemeTest.LEVEL.floorY(), fall + " goes down to the floor");
+                int onto = fall.onto();
                 Disc under = discs.get(onto);
                 double fromAxis = Math.hypot(fall.x() - under.x(), fall.z() - under.z());
                 // A lip lets its water go down each open column beside it. Where those lie either side of a step of the bowl
@@ -218,6 +217,82 @@ class DiscFallsTest {
                 }
             }
         }
+    }
+
+    // Every block of a hole's falls, still and falling, as upright boxes one block wide.
+    private static List<BoundingBox> waterOf(DiscFalls falls) {
+        var water = new ArrayList<BoundingBox>();
+        falls.columns().forEach(column -> water.add(new BoundingBox(column.x(), column.level() - column.depth() + 1, column.z(), column.x(), column.level(), column.z())));
+        water.addAll(dropsOf(falls));
+        return water;
+    }
+
+    private static List<BoundingBox> dropsOf(DiscFalls falls) {
+        var chunks = new HashSet<List<Integer>>();
+        // A drop runs beside its lip, so it is in the lip's chunk or the next.
+        falls.columns().forEach(column -> {
+            for (int[] step : BESIDE) {
+                chunks.add(List.of(Math.floorDiv(column.x() + step[0], 16) * 16, Math.floorDiv(column.z() + step[1], 16) * 16));
+            }
+        });
+        var drops = new ArrayList<BoundingBox>();
+        chunks.forEach(chunk -> falls.forEachFlow(chunk.get(0), chunk.get(1), flow -> drops.add(new BoundingBox(flow.x(), flow.bottom(), flow.z(), flow.x(), flow.top(), flow.z()))));
+        return drops;
+    }
+
+    private static CellDiscs among(List<BoundingBox> buildings, RavineSettings settings, RavineCell cell) {
+        return CellDiscs.of(settings, DiscThemeTest.LEVEL, cell, SurfaceProbe.SOLID, RuinPieces.NONE, NaturalBiomes.UNKNOWN, asked -> asked.equals(cell) ? buildings : List.of());
+    }
+
+    @Test
+    void aFallsWaterKeepsOutOfBuildingsAndMayRunPastThem() throws Exception {
+        RavineSettings settings = with(Optional.of(MANY));
+        int moved = 0;
+        for (Hole hole : holes(settings, 2)) {
+            DiscFalls open = hole.discs().falls();
+            // A block in the way half way down every drop, and one in every plunge pool's bed.
+            var inTheWay = new ArrayList<BoundingBox>();
+            dropsOf(open).forEach(drop -> inTheWay.add(new BoundingBox(drop.getCenter())));
+            open.columns().stream().filter(column -> column.depth() == 2)
+                    .forEach(column -> inTheWay.add(new BoundingBox(column.x(), column.level() - 1, column.z(), column.x(), column.level() - 1, column.z())));
+            DiscFalls round = among(inTheWay, settings, hole.cell()).falls();
+            for (BoundingBox water : waterOf(round)) {
+                assertTrue(inTheWay.stream().noneMatch(water::intersects), "a fall's water in a building at " + water);
+            }
+            moved += round.falls().size();
+            // Buildings that touch a drop on every side, but do not reach into any water.
+            Set<BoundingBox> beside = new HashSet<>();
+            List<BoundingBox> water = waterOf(open);
+            for (BoundingBox drop : dropsOf(open)) {
+                for (int[] step : BESIDE) {
+                    BoundingBox wall = drop.moved(step[0], 0, step[1]);
+                    // The lip and the ground its water is cut into are beside the head and the foot of a drop.
+                    var clear = new BoundingBox(wall.minX(), wall.minY() + 3, wall.minZ(), wall.maxX(), wall.maxY() - 4, wall.maxZ());
+                    if (water.stream().noneMatch(clear::intersects)) {
+                        beside.add(clear);
+                    }
+                }
+            }
+            assertTrue(!beside.isEmpty(), "no drop to build beside");
+            assertEquals(open.falls(), among(List.copyOf(beside), settings, hole.cell()).falls().falls(), "buildings beside the water change nothing");
+        }
+        assertTrue(moved > 0, "no fall finds a way round a building");
+    }
+
+    @Test
+    void aDiscThatNeedsAFallIsGivenAnotherThemeWhereABuildingLeavesItNone() throws Exception {
+        RavineSettings settings = with(Optional.of(MANY));
+        int lakes = 0;
+        for (Hole hole : holes(settings, 2)) {
+            lakes += (int) hole.discs().themes().stream().flatMap(Optional::stream).filter(DiscTheme::needsFall).count();
+            int x = (int) hole.cell().centreX();
+            int z = (int) hole.cell().centreZ();
+            var everywhere = new BoundingBox(x - 512, -64, z - 512, x + 512, 320, z + 512);
+            CellDiscs built = among(List.of(everywhere), settings, hole.cell());
+            assertTrue(built.falls().falls().isEmpty(), "a fall in a building");
+            assertTrue(built.themes().stream().allMatch(theme -> theme.filter(each -> !each.needsFall()).isPresent()), "a disc that needs a fall has none, or no theme");
+        }
+        assertTrue(lakes > 0, "no disc among them needs a fall");
     }
 
     @Test
@@ -367,7 +442,7 @@ class DiscFallsTest {
             DiscFalls made = hole.discs().falls();
             for (DiscFalls.Fall fall : made.falls()) {
                 assertTrue(!themes.get(fall.from()).orElseThrow().holdsLava(), "a fall starts on a lava disc: " + fall);
-                assertTrue(fall.onto().isEmpty() || !themes.get(fall.onto().getAsInt()).orElseThrow().holdsLava(), "a fall lands on a lava disc: " + fall);
+                assertTrue(!themes.get(fall.onto()).orElseThrow().holdsLava(), "a fall lands on a lava disc: " + fall);
             }
             for (DiscFalls.Column column : made.columns()) {
                 assertTrue(!themes.get(column.disc()).orElseThrow().holdsLava(), "a fall's water on a lava disc: " + column);
