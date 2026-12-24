@@ -2,6 +2,7 @@ package dev.syrval.verdantdeep.basilisk.entity;
 
 import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.basilisk.BasiliskEntities;
+import dev.syrval.verdantdeep.basilisk.BasiliskSpawning;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
 import dev.syrval.verdantdeep.basilisk.MobGriefing;
@@ -102,6 +103,9 @@ public class Basilisk extends Monster {
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_SCALE =
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.FLOAT);
+    /** BasiliskVariant ordinal, or -1 until one is chosen where the basilisk first is (see {@link #getVariant}). */
+    private static final EntityDataAccessor<Integer> DATA_VARIANT =
+        SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.INT);
     /** Ticks a strike takes to bring the head down from its wind-up pose; set with the STRIKE phase (strike). */
     private static final EntityDataAccessor<Integer> DATA_STRIKE_TICKS =
         SynchedEntityData.defineId(Basilisk.class, EntityDataSerializers.INT);
@@ -179,6 +183,7 @@ public class Basilisk extends Monster {
         builder.define(DATA_PHASE, BasiliskPhase.IDLE.ordinal());
         builder.define(DATA_SLEEPING, false);
         builder.define(DATA_SCALE, BasiliskSize.MIN_SCALE);
+        builder.define(DATA_VARIANT, -1);
         builder.define(DATA_STRIKE_TICKS, 3);
     }
 
@@ -219,6 +224,23 @@ public class Basilisk extends Monster {
     }
 
     // ---------------------------------------------------------------- size
+
+    /** This individual's look. Until the server has chosen one (the first tick, for a summon with data), the cobra's. */
+    public BasiliskVariant getVariant() {
+        return BasiliskVariant.byId(this.entityData.get(DATA_VARIANT)).orElse(BasiliskVariant.COBRA);
+    }
+
+    public void setVariant(BasiliskVariant variant) {
+        this.entityData.set(DATA_VARIANT, variant.ordinal());
+    }
+
+    /**
+     * Chooses the look from where it is, once. finalizeSpawn does it for natural spawns, eggs and plain summons; a summon with
+     * data skips finalizeSpawn, and a save from before variants has none, so those choose on their first tick.
+     */
+    private void chooseVariantIfUnset(ServerLevelAccessor level) {
+        if (this.entityData.get(DATA_VARIANT) < 0) setVariant(BasiliskSpawning.variantAt(level, blockPosition(), this.random));
+    }
 
     /** This individual's size, BasiliskSize.MIN_SCALE..MAX_SCALE. */
     public float getBasiliskScale() {
@@ -284,6 +306,7 @@ public class Basilisk extends Monster {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Sleeping", isAsleep());
         tag.putFloat("Scale", getBasiliskScale());
+        BasiliskVariant.byId(this.entityData.get(DATA_VARIANT)).ifPresent(variant -> tag.putString("Variant", variant.serializedName()));
         tag.putInt("AwakeTicks", awakeTicks);
         tag.putInt("RestTicks", restTicks);
         if (den != null) tag.put("Den", NbtUtils.writeBlockPos(den));
@@ -293,6 +316,7 @@ public class Basilisk extends Monster {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setAsleep(tag.getBoolean("Sleeping"));
+        BasiliskVariant.byName(tag.getString("Variant")).ifPresent(this::setVariant);
         awakeTicks = tag.contains("AwakeTicks") ? tag.getInt("AwakeTicks") : -1;
         restTicks = tag.contains("RestTicks") ? tag.getInt("RestTicks") : -1;
         den = NbtUtils.readBlockPos(tag, "Den").orElse(null);
@@ -315,6 +339,7 @@ public class Basilisk extends Monster {
         if (natural && this.random.nextDouble() < BasiliskTuning.get().get(Dial.SPAWN_ASLEEP)) setAsleep(true);
         spawnCoiled = natural;
         den = blockPosition();
+        chooseVariantIfUnset(level);
         if (!sizeFitted) applyScale(BasiliskSize.roll(this.random.nextDouble(), natural ? spawnDepth(level) : 0.0D), true);
         return data;
     }
@@ -645,6 +670,7 @@ public class Basilisk extends Monster {
         if (this.level().isClientSide) {
             clientEffects();
         } else {
+            if (this.level() instanceof ServerLevel server) chooseVariantIfUnset(server);
             if (this.tickCount % 40 == 0) setLeafMalus(canChew());
             chewFoliage();
             trail.tick((ServerLevel) level(), this);

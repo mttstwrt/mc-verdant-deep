@@ -17,6 +17,11 @@ interface DiscLayout {
         return false;
     }
 
+    /** In the hole's lowest layer of discs, or a rider standing on such a disc (or on such a rider). */
+    default boolean isLowest(Disc disc) {
+        return false;
+    }
+
     /**
      * How much of the sun reaches a column of a disc, from 0 in shade to 1 (see {@link SunSettings}). A layout that knows of no
      * sun has it everywhere: growth marked {@code sun} grows as if unmarked, and growth marked {@code shade} not at all. A surface

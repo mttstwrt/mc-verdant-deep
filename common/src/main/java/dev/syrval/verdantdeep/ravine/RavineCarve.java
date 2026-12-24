@@ -285,6 +285,27 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         return OptionalDouble.of(Math.clamp((edge - y) / (edge - floor), 0, 1));
     }
 
+    /**
+     * Whether a point in a hole is at the bottom: in the cavern or the city on its floor (under halfway up from the lowest layer
+     * of discs to the next), or in the space of a disc of the lowest layer or of a rider standing on one. False outside every
+     * hole and in holes without a cone.
+     */
+    public boolean atOrBelowLowestLayer(int x, int y, int z) {
+        if (settings.cone().isEmpty()) {
+            return false;
+        }
+        Optional<Hole> found = holeAt(x, z);
+        if (found.isEmpty()) {
+            return false;
+        }
+        if (y <= ConeDiscLayout.lowestLayerTop(settings, settings.cone().get(), found.get().bounds())) {
+            return true;
+        }
+        CellDiscs discs = discsOf(found.get());
+        OptionalInt owner = discs.ownerAt(settings.discs(), x, y, z, DISC_BIOME_MARGIN);
+        return owner.isPresent() && discs.layout().isLowest(discs.layout().discs().get(owner.getAsInt()));
+    }
+
     /** Whether a point is in the cavern's biome volume: the dome plus a margin around its surfaces. */
     public boolean isCavern(int x, int y, int z) {
         return holeAt(x, z)

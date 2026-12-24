@@ -47,6 +47,11 @@ public interface RavineFootprint {
         }
 
         @Override
+        public boolean atOrBelowLowestLayer(int x, int y, int z) {
+            return false;
+        }
+
+        @Override
         public void forEachDiscBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
 
         @Override
@@ -120,6 +125,12 @@ public interface RavineFootprint {
      * {@code below} blocks under that edge, outside every hole by more than {@code margin}, or on a surface shelf.
      */
     OptionalDouble interiorRimDepthShareIn(int x, int y, int z, double below, double margin);
+
+    /**
+     * Whether a point in a hole is no higher than the hole's lowest layer of discs: its cavern, the city on the cavern floor and
+     * the lowest discs. False outside every hole.
+     */
+    boolean atOrBelowLowestLayer(int x, int y, int z);
 
     /**
      * Calls {@code sink} with every block that takes a disc's material in the chunk whose lowest corner is {@code (minX, minZ)},
@@ -450,6 +461,16 @@ public interface RavineFootprint {
                     }
                 }
                 return OptionalDouble.empty();
+            }
+
+            @Override
+            public boolean atOrBelowLowestLayer(int x, int y, int z) {
+                for (Region region : copy) {
+                    if (region.carve().atOrBelowLowestLayer(x, y, z)) {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             @Override

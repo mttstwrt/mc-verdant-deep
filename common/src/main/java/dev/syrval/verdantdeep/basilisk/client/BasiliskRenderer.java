@@ -3,14 +3,21 @@ package dev.syrval.verdantdeep.basilisk.client;
 import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.basilisk.entity.Basilisk;
 import dev.syrval.verdantdeep.basilisk.entity.BasiliskSegmentChain;
+import dev.syrval.verdantdeep.basilisk.entity.BasiliskVariant;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
 
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -24,26 +31,46 @@ import net.minecraft.world.phys.Vec3;
  * submit-style drawing), as TF's own 1.21.x NagaRenderer shows. The chain, goals and entity do not change.
  */
 public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
-    private static final ResourceLocation TEXTURE = VerdantDeep.id("textures/entity/basilisk.png");
-    private static final ResourceLocation ALERT_TEXTURE = VerdantDeep.id("textures/entity/basilisk_alert.png");
-    private static final ResourceLocation SEGMENT_TEXTURE = VerdantDeep.id("textures/entity/basilisk_segment.png");
     /** Length of the segment model's body, blocks at scale 1 (BasiliskSegmentModel: 14 px). */
     private static final float SEGMENT_LENGTH = 14.0F / 16.0F;
-    /** Height of the segment model's body, blocks at scale 1 (BasiliskSegmentModel: 14 px). */
-    private static final float SEGMENT_HEIGHT = 14.0F / 16.0F;
+    /** Height of the segment model's body, blocks at scale 1 (BasiliskLayers: 12 px for every look). */
+    private static final float SEGMENT_HEIGHT = 12.0F / 16.0F;
     /** How far each segment reaches into the next, blocks x scale: enough to hide the wedge on the outside of a bend. */
     private static final float SEGMENT_OVERLAP = 0.15F;
 
-    private final BasiliskSegmentModel segmentModel;
+    private final Map<BasiliskVariant, Look> looks = new EnumMap<>(BasiliskVariant.class);
 
     public BasiliskRenderer(EntityRendererProvider.Context context) {
-        super(context, new BasiliskModel(context.bakeLayer(BasiliskModels.HEAD)), 0.6F);
-        this.segmentModel = new BasiliskSegmentModel(context.bakeLayer(BasiliskModels.SEGMENT));
+        super(context, new BasiliskModel(context.bakeLayer(BasiliskModels.head(BasiliskVariant.COBRA))), 0.6F);
+        for (BasiliskVariant variant : BasiliskVariant.values()) looks.put(variant, Look.bake(context, variant));
+        addLayer(new BasiliskGlowLayer(this));
+    }
+
+    /** The models and textures of one look. The glow textures are drawn full-bright over the others; only the lantern has them. */
+    record Look(BasiliskModel head, BasiliskSegmentModel segment, ResourceLocation texture, ResourceLocation alertTexture,
+                ResourceLocation segmentTexture, Optional<Glow> glow) {
+        static Look bake(EntityRendererProvider.Context context, BasiliskVariant variant) {
+            String base = "textures/entity/basilisk/" + variant.serializedName();
+            Optional<Glow> glow = variant == BasiliskVariant.LANTERN
+                ? Optional.of(new Glow(RenderType.eyes(VerdantDeep.id(base + "_glow.png")), RenderType.eyes(VerdantDeep.id(base + "_alert_glow.png")),
+                    RenderType.eyes(VerdantDeep.id(base + "_segment_glow.png"))))
+                : Optional.empty();
+            return new Look(new BasiliskModel(context.bakeLayer(BasiliskModels.head(variant))),
+                new BasiliskSegmentModel(context.bakeLayer(BasiliskModels.segment(variant))), VerdantDeep.id(base + ".png"),
+                VerdantDeep.id(base + "_alert.png"), VerdantDeep.id(base + "_segment.png"), glow);
+        }
+    }
+
+    record Glow(RenderType head, RenderType alertHead, RenderType segment) {}
+
+    Look lookOf(Basilisk entity) {
+        return looks.get(entity.getVariant());
     }
 
     @Override
     public ResourceLocation getTextureLocation(Basilisk entity) {
-        return entity.getPhase().isAlert() ? ALERT_TEXTURE : TEXTURE;
+        Look look = lookOf(entity);
+        return entity.getPhase().isAlert() ? look.alertTexture() : look.texture();
     }
 
     @Override
@@ -59,19 +86,29 @@ public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
         stack.pushPose();
         stack.translate(head.x - Mth.lerp(partialTick, entity.xo, entity.getX()), head.y - Mth.lerp(partialTick, entity.yo, entity.getY()),
             head.z - Mth.lerp(partialTick, entity.zo, entity.getZ()));
+        // Swap in this look's head model for the draw, as vanilla's TropicalFishRenderer does for its two body shapes.
+        this.model = lookOf(entity).head();
         super.render(entity, entityYaw, partialTick, stack, buffers, light);
         stack.popPose();
         renderBody(entity, partialTick, stack, buffers, light);
     }
 
     private void renderBody(Basilisk entity, float partialTick, PoseStack stack, MultiBufferSource buffers, int light) {
+        Look look = lookOf(entity);
+        BasiliskSegmentModel segmentModel = look.segment();
+        drawSegments(entity, segmentModel, partialTick, stack, buffers.getBuffer(segmentModel.renderType(look.segmentTexture())), light,
+            LivingEntityRenderer.getOverlayCoords(entity, 0.0F));
+        // A second pass rather than interleaved: asking the buffer source for the glow type ends the cutout batch.
+        look.glow().ifPresent(glow -> drawSegments(entity, segmentModel, partialTick, stack, buffers.getBuffer(glow.segment()),
+            LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY));
+    }
+
+    private static void drawSegments(Basilisk entity, BasiliskSegmentModel segmentModel, float partialTick, PoseStack stack,
+                                     VertexConsumer consumer, int light, int overlay) {
         BasiliskSegmentChain c = entity.getChain();
         double hx = Mth.lerp(partialTick, entity.xo, entity.getX());
         double hy = Mth.lerp(partialTick, entity.yo, entity.getY());
         double hz = Mth.lerp(partialTick, entity.zo, entity.getZ());
-
-        VertexConsumer consumer = buffers.getBuffer(segmentModel.renderType(SEGMENT_TEXTURE));
-        int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
 
         for (int i = 0; i < c.count; i++) {
             double sx = Mth.lerp(partialTick, c.px[i], c.x[i]) - hx;

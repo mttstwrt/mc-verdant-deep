@@ -6,17 +6,12 @@ import dev.syrval.verdantdeep.basilisk.entity.BasiliskPose;
 
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
 
 /**
- * Head only (the body is drawn by BasiliskRenderer from the chain). Model space is vanilla's: y grows downward,
- * feet at y = 24, the front faces -Z. Parts: a wedge head, a hinged jaw, and two hood plates that fold
- * back along the neck and flare outward while rearing.
+ * Head only (the body is drawn by BasiliskRenderer from the chain). One instance per look, each baked from that look's layer
+ * (BasiliskLayers); all share the animated parts: the head, a hinged jaw, and two hood plates that fold back along the neck and
+ * flare outward while rearing.
  *
  * VERSION-SENSITIVE: HierarchicalModel / setupAnim signature changed in 1.21.2+ (render states).
  */
@@ -33,29 +28,6 @@ public class BasiliskModel extends HierarchicalModel<Basilisk> {
         this.jaw = head.getChild("jaw");
         this.hoodLeft = head.getChild("hood_left");
         this.hoodRight = head.getChild("hood_right");
-    }
-
-    public static LayerDefinition createLayer() {
-        MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-
-        // Pivot at the neck joint so nodding rotates about the base of the head.
-        PartDefinition head = root.addOrReplaceChild("head",
-            CubeListBuilder.create().texOffs(0, 0).addBox(-5.0F, -6.0F, -12.0F, 10.0F, 8.0F, 12.0F),
-            PartPose.offset(0.0F, 16.0F, 3.0F));
-
-        head.addOrReplaceChild("jaw",
-            CubeListBuilder.create().texOffs(0, 20).addBox(-4.0F, 0.0F, -8.0F, 8.0F, 2.0F, 10.0F),
-            PartPose.offset(0.0F, 2.0F, -4.0F));
-
-        head.addOrReplaceChild("hood_left",
-            CubeListBuilder.create().texOffs(32, 0).addBox(-0.5F, -6.0F, 0.0F, 1.0F, 12.0F, 9.0F),
-            PartPose.offset(5.0F, -2.0F, -6.0F));
-        head.addOrReplaceChild("hood_right",
-            CubeListBuilder.create().texOffs(32, 0).mirror().addBox(-0.5F, -6.0F, 0.0F, 1.0F, 12.0F, 9.0F),
-            PartPose.offset(-5.0F, -2.0F, -6.0F));
-
-        return LayerDefinition.create(mesh, 64, 32);
     }
 
     @Override

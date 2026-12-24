@@ -4,9 +4,11 @@ import java.util.OptionalDouble;
 
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
 import dev.syrval.verdantdeep.basilisk.entity.Basilisk;
+import dev.syrval.verdantdeep.basilisk.entity.BasiliskVariant;
 import dev.syrval.verdantdeep.compat.RavineFootprintHolder;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -47,6 +49,36 @@ public final class BasiliskSpawning {
         }
         double spacing = tuning.get(Dial.SPAWN_SPACING);
         return spacing <= 0 || level.getEntitiesOfClass(Basilisk.class, new AABB(pos).inflate(spacing)).isEmpty();
+    }
+
+    /**
+     * The look of a basilisk first appearing here (owner, 2026-12-24). In the city's cavern and on the hole's lowest layer of discs
+     * it is the lantern. Above that, most take the main look of the disc's theme (cobra for jungle, lush and anything else,
+     * viper for mangrove, crowned for lava and crystal) and the rest take one of the other two at even odds. The biome is read
+     * through {@code accessor}, which during chunk generation is the generating region, not the level.
+     */
+    public static BasiliskVariant variantAt(ServerLevelAccessor accessor, BlockPos pos, RandomSource random) {
+        if (RavineFootprintHolder.of(accessor.getLevel()).atOrBelowLowestLayer(pos.getX(), pos.getY(), pos.getZ())) {
+            return BasiliskVariant.LANTERN;
+        }
+        BasiliskVariant main = accessor.getBiome(pos).unwrapKey().map(key -> mainVariant(key.location())).orElse(BasiliskVariant.COBRA);
+        if (random.nextDouble() < BasiliskTuning.get().get(Dial.VARIANT_MAIN_SHARE)) {
+            return main;
+        }
+        BasiliskVariant[] others = switch (main) {
+            case VIPER -> new BasiliskVariant[] {BasiliskVariant.COBRA, BasiliskVariant.CROWNED};
+            case CROWNED -> new BasiliskVariant[] {BasiliskVariant.COBRA, BasiliskVariant.VIPER};
+            default -> new BasiliskVariant[] {BasiliskVariant.CROWNED, BasiliskVariant.VIPER};
+        };
+        return others[random.nextInt(others.length)];
+    }
+
+    private static BasiliskVariant mainVariant(ResourceLocation biome) {
+        return switch (biome.toString()) {
+            case "verdant_deep:disc_mangrove" -> BasiliskVariant.VIPER;
+            case "verdant_deep:disc_lava", "verdant_deep:disc_crystal" -> BasiliskVariant.CROWNED;
+            default -> BasiliskVariant.COBRA;
+        };
     }
 
     /**
