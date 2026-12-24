@@ -3,7 +3,7 @@
 The kit's `AGENTS.md` (the `mc-dev-kit` root) takes precedence over this file: its rules on design priorities,
 performance, verification, tests, branches and approvals apply wherever this file differs. This file adds code
 standards for the owner's mods. A project may add its own rules; they must not contradict either file.
-The project backlog (the kit's `mc-kit-planning/projects/verdant-deep/backlog.md`) says *what* to build.
+The project backlog (the kit's `agent-workspace/projects/verdant-deep/backlog.md`) says *what* to build.
 
 ## 1. Guiding principles
 

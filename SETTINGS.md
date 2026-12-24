@@ -1,6 +1,6 @@
 # Verdant Deep settings
 
-How to tune the holes, the basilisk and the curse. Words follow the [project glossary](https://github.com/mttstwrt/mc-kit-planning/blob/main/projects/verdant-deep/glossary.md). Each setting's exact meaning and limits are in the Javadoc of the record that reads it (`ravine/*Settings.java`, `DiscTheme`, `Dials`, `BasiliskTuning`).
+How to tune the holes, the basilisk and the curse. Words follow the [project glossary](https://github.com/mttstwrt/agent-workspace/blob/main/projects/verdant-deep/glossary.md). Each setting's exact meaning and limits are in the Javadoc of the record that reads it (`ravine/*Settings.java`, `DiscTheme`, `Dials`, `BasiliskTuning`).
 
 ## Where the settings are
 
