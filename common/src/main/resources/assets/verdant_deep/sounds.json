@@ -21,6 +21,10 @@
   },
   "entity.basilisk.slither": {
     "subtitle": "subtitles.entity.basilisk.slither",
-    "sounds": [ "verdant_deep:entity/basilisk/slither" ]
+    "sounds": [
+      "verdant_deep:entity/basilisk/slither",
+      "verdant_deep:entity/basilisk/slither2",
+      "verdant_deep:entity/basilisk/slither3"
+    ]
   }
 }
