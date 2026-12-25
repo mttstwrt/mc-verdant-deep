@@ -248,11 +248,14 @@ public record Dials(
             at(theme, "ground").ifPresent(ground -> {
                 ground.remove("mounds");
                 ground.remove("outcrops");
+                ground.remove("sculptures");
             });
             return;
         }
         at(theme, "ground", "mounds").ifPresent(mounds -> times(mounds, "cover", roughGround, DiscRelief.Mounds.LEAST_COVER, 1));
         at(theme, "ground", "outcrops").ifPresent(outcrops -> times(outcrops, "cover", roughGround, DiscRelief.Outcrops.LEAST_COVER, 1));
+        at(theme, "ground", "sculptures").ifPresent(
+                sculptures -> every(sculptures, roughGround, DiscSculptures.LEAST_EVERY, DiscSculptures.MOST_EVERY));
     }
 
     // A theme's growth and the roots' are lists of the same kind: a feature, and how many blocks there are to each one grown.

@@ -17,10 +17,14 @@ import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvi
  * something was stood on the platform itself or let into it: a ruin, a trove, or the water of a fall. Away from each of those it may rise by a block for each block
  * further, so a mound that one of them cuts into ends in a slope and not a wall.
  *
- * @param index the disc's place in its hole's layout, which its patches are drawn by
+ * <p>What stands on that ground and overhangs it is not part of any column's height: see {@code sculptures}.
+ *
+ * @param index      the disc's place in its hole's layout, which its patches are drawn by
+ * @param sculptures the tall rocks on it (see {@link DiscSculptures})
  */
 record DiscGround(
-        Disc disc, long hash, int index, DiscRelief relief, Optional<DiscWater> water, List<Flat> flats, Optional<DiscTerraces.Plan> terraces) {
+        Disc disc, long hash, int index, DiscRelief relief, Optional<DiscWater> water, List<Flat> flats, Optional<DiscTerraces.Plan> terraces,
+        List<DiscSculptures.Sculpture> sculptures) {
     // Blocks inside the rim where the ground stays on the rock.
     static final double RIM_FLAT = 4;
 
@@ -31,9 +35,14 @@ record DiscGround(
         flats = List.copyOf(flats);
     }
 
-    /** Ground without terraces. */
+    /** Ground without terraces or sculptures. */
     DiscGround(Disc disc, long hash, int index, DiscRelief relief, Optional<DiscWater> water, List<Flat> flats) {
-        this(disc, hash, index, relief, water, flats, Optional.empty());
+        this(disc, hash, index, relief, water, flats, Optional.empty(), List.of());
+    }
+
+    /** The same ground with these standing on it. */
+    DiscGround with(List<DiscSculptures.Sculpture> standing) {
+        return new DiscGround(disc, hash, index, relief, water, flats, terraces, standing);
     }
 
     /** The round of ground each ruin and trove stands on with the margin it keeps, for each of a layout's {@code discs} in their order. */
@@ -63,7 +72,7 @@ record DiscGround(
             flats.addAll(falls.clearOf(i));
             grounds.add(new DiscGround(
                     discs.get(i), cell.hash(), i, theme.map(DiscTheme::ground).orElse(DiscRelief.FLAT), theme.flatMap(DiscTheme::water), flats,
-                    terraces.get(i)));
+                    terraces.get(i), List.of()));
         }
         return List.copyOf(grounds);
     }
@@ -94,6 +103,16 @@ record DiscGround(
             rise = water.get().dryRoomAt(hash, index, x, z, rise);
         }
         return rise < 1 ? 0 : (int) Math.floor(rise);
+    }
+
+    /** Whether a block is part of a sculpture. */
+    boolean isSculptureAt(int x, int y, int z) {
+        for (DiscSculptures.Sculpture sculpture : sculptures) {
+            if (sculpture.holds(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether the ground over a column is an outcrop's material and not the theme's own: where an outcrop stands higher than any mound or slope. */

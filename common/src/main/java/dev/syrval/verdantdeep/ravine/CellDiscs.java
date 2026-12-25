@@ -60,7 +60,8 @@ record CellDiscs(
             if (dry.isEmpty()) {
                 return new CellDiscs(
                         layout, themes, sitesOf(stood.ruins()), sitesOf(stood.troves()),
-                        DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces);
+                        DiscSculptures.on(settings, bounds, cell, layout, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces)), roots,
+                        falls, terraces);
             }
             List<Optional<DiscTheme>> wet = themes;
             themes = DiscThemes.reassign(settings, bounds, cell, traits, layout, biomes, themes, dry);

@@ -21,7 +21,7 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 | `falls`, `springs` | how many falls and springs a hole has |
 | `ruins`, `troves` | first more discs get them, then each disc gets more. 0 removes them |
 | `hoards`, `nests` | the weight of trove kinds in those groups |
-| `rough_ground` | how much of a disc's top has mounds and outcrops. Terrace pools stay |
+| `rough_ground` | how much of a disc's top has mounds and outcrops, and how many sculptures a Deep Dark disc has. Terrace pools stay |
 | `sun` | how far out from under the hole's mouth sun-fed growth reaches. On a surface shelf sun-fed growth (its trees) grows wherever the sky is open over the ground instead |
 | `growth.lights`, `growth.giants`, `growth.rim` | how often the plants in the tag `#verdant_deep:dial/<name>` grow |
 | `themes.<biome id>` | that theme's weight |
@@ -128,6 +128,8 @@ A `ravine` block in place of `cone` still gives the old long ravine, which is no
 | A disc is too dark, or too lit for monsters | `every` of the lights | up for darker, down for lighter |
 | The ground looks flat | `ground.mounds` | `size` first, then `height` and `cover` |
 | Outcrops are in the way | `ground.outcrops.cover` | down, or remove `outcrops` |
+| Deep Dark sculptures are too crowded, too low or too much alike | `ground.sculptures` | `every` up for fewer and `gap` up for wider lanes; `height` up, though a low roof still keeps them down; `kinds` for the mix of fins, spires and balanced rocks |
+| Deep Dark sculptures have the wrong colours | `ground.sculptures.strata`, `ground.sculptures.crust` | `strata` lists the bands' blocks, and one listed twice is twice as common; `crust` lies on the upper faces |
 | Too many or too few falls | `falls.count`, `falls.min_drop` | the range; a smaller drop lets more places have one |
 | Cascades run on too far | `falls.chain`, `falls.max_steps` | down |
 | Wide falls too common, or never seen | `falls.curtain.chance`, `min_radius` | chance down or up; a smaller radius lets smaller discs have one |

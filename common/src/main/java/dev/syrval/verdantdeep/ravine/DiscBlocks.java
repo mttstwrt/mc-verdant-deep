@@ -214,7 +214,7 @@ final class DiscBlocks {
     /**
      * The blocks of ground that stand over the platforms of the chunk whose lowest corner is {@code (minX, minZ)}, between
      * {@code minY} and {@code maxY} (exclusive): see {@link DiscGround}. A mound takes the palette's material for its depth
-     * under the mound's own top, an outcrop its own block all the way down. They are meant for open air: where a stem comes
+     * under the mound's own top, an outcrop its own block all the way down, and a sculpture its own beds. They are meant for open air: where a stem comes
      * down on the platform, or the hole's wall lies on it, that stays, which is for whoever writes them to see to.
      */
     static void forEachMound(CellDiscs cellDiscs, int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
@@ -257,6 +257,9 @@ final class DiscBlocks {
                         }
                     }
                 }
+            }
+            for (DiscSculptures.Sculpture sculpture : ground.sculptures()) {
+                sculpture.forEachBlock(minX, minZ, minY, maxY, wanted, sink);
             }
         }
     }

@@ -3811,38 +3811,74 @@
       ],
       "ground": {
         "mounds": {
-          "height": 2,
-          "size": 18,
-          "cover": 0.25
+          "height": 4,
+          "size": 24,
+          "cover": 0.5
         },
-        "outcrops": {
-          "height": 5,
-          "size": 7,
-          "cover": 0.06,
-          "block": {
-            "type": "minecraft:weighted_state_provider",
-            "entries": [
-              {
-                "data": {"Name": "minecraft:cobbled_deepslate"},
-                "weight": 3
-              },
-              {
-                "data": {"Name": "minecraft:deepslate"},
-                "weight": 3
-              },
-              {
-                "data": {"Name": "minecraft:cracked_deepslate_tiles"},
-                "weight": 1
-              },
-              {
-                "data": {"Name": "minecraft:cracked_deepslate_bricks"},
-                "weight": 1
-              },
-              {
-                "data": {"Name": "minecraft:sculk"},
-                "weight": 2
-              }
-            ]
+        "sculptures": {
+          "every": 180,
+          "gap": 4,
+          "height": {
+            "min_inclusive": 10,
+            "max_inclusive": 20
+          },
+          "length": {
+            "min_inclusive": 12,
+            "max_inclusive": 28
+          },
+          "lean": {
+            "min_inclusive": 10,
+            "max_inclusive": 26
+          },
+          "kinds": {
+            "fins": 5,
+            "spires": 3,
+            "balanced": 2
+          },
+          "strata": [
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:cobbled_deepslate"}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:cobbled_deepslate"}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:tuff"}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:tuff"}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:dripstone_block"}
+            },
+            {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:dripstone_block"}
+            }
+          ],
+          "crust": {
+            "block": {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:sculk"}
+            },
+            "cover": 0.25
           }
         }
       },

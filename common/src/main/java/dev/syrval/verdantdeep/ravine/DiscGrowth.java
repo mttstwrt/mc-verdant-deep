@@ -117,7 +117,10 @@ final class DiscGrowth {
             DiscTheme.Surface on, DiscTheme theme, Disc disc, DiscGround ground, DiscShape shape, DiscLava lava, long hash, int index, int x, int z,
             double fromAxis) {
         return switch (on) {
-            case TOP -> OptionalInt.of(ground.topBlockAt(x, z) + 1);
+            case TOP -> {
+                int open = ground.topBlockAt(x, z) + 1;
+                yield ground.isSculptureAt(x, open, z) ? OptionalInt.empty() : OptionalInt.of(open);
+            }
             case UNDERSIDE -> disc.hangBlockAt(shape, x, z);
             case WATER -> {
                 Optional<DiscTerraces.Water> pool = ground.terraces().flatMap(plan -> plan.waterAt(x, z));
