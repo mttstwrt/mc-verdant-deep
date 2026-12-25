@@ -14,7 +14,10 @@ public final class BasiliskHuntGoal extends NearestAttackableTargetGoal<Player> 
     private int restUntil;
 
     public BasiliskHuntGoal(Basilisk basilisk) {
+        //? if <26.1 {
         super(basilisk, Player.class, true, player -> inTerritory(basilisk, player));
+        //?} else
+        /*super(basilisk, Player.class, true, (player, level) -> inTerritory(basilisk, player));*/
         this.basilisk = basilisk;
     }
 

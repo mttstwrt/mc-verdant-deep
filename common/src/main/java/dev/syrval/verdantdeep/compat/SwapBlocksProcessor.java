@@ -26,10 +26,11 @@ import org.jetbrains.annotations.Nullable;
  * whole state, which would reset all of those. The pick is seeded from the block position, so a structure placed twice
  * at the same spot looks the same.
  */
-public final class SwapBlocksProcessor extends StructureProcessor {
+public final class SwapBlocksProcessor /*? if <26.1 {*/ extends /*?} else {*/ /*implements *//*?}*/ StructureProcessor {
     public static final MapCodec<SwapBlocksProcessor> CODEC = RecordCodecBuilder.<SwapBlocksProcessor>mapCodec(i -> i.group(
             Swap.CODEC.listOf().fieldOf("swaps").forGetter(processor -> processor.swaps)
     ).apply(i, SwapBlocksProcessor::new)).validate(SwapBlocksProcessor::validate);
+    //? if <26.1
     public static final StructureProcessorType<SwapBlocksProcessor> TYPE = () -> CODEC;
 
     private final List<Swap> swaps;
@@ -52,7 +53,7 @@ public final class SwapBlocksProcessor extends StructureProcessor {
             LevelReader level,
             BlockPos offset,
             BlockPos pos,
-            StructureBlockInfo original,
+            /*? if <26.1 {*/ StructureBlockInfo /*?} else {*/ /*BlockPos *//*?}*/ original,
             StructureBlockInfo current,
             StructurePlaceSettings settings) {
         Swap swap = byBlock.get(current.state().getBlock());
@@ -77,9 +78,15 @@ public final class SwapBlocksProcessor extends StructureProcessor {
     }
 
     @Override
+    //? if <26.1 {
     protected StructureProcessorType<?> getType() {
         return TYPE;
     }
+    //?} else {
+    /*public MapCodec<SwapBlocksProcessor> codec() {
+        return CODEC;
+    }
+    *///?}
 
     private record Output(Block block, int weight) {
         static final Codec<Output> CODEC = RecordCodecBuilder.create(i -> i.group(

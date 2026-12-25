@@ -43,7 +43,10 @@ final class TreeAttempts {
 
     // A random selector of trees is a tree as much as one tree is.
     private static boolean isTree(ConfiguredFeature<?, ?> feature) {
+        //? if <26.1 {
         return feature.getFeatures().anyMatch(each -> each.feature() instanceof TreeFeature);
+        //?} else
+        //return feature instanceof TreeFeature || feature.getSubFeatures().anyMatch(each -> isTree(each.value()));
     }
 
     // The blocks straight up that a trunk may grow into, as vanilla's tree feature judges them.

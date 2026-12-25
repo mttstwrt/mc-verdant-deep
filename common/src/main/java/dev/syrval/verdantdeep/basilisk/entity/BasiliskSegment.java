@@ -1,18 +1,31 @@
 package dev.syrval.verdantdeep.basilisk.entity;
 
+//? if <26.1
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+//? if >=26.1
+/*import net.minecraft.server.level.ServerLevel;*/
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+//? if >=26.1 {
+/*import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.PositionPath;
+*///?}
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+//? if >=26.1 {
+/*import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+*///?}
 
 /**
  * Invisible hitbox for one body segment (or, at index -1, for the raised head). It draws nothing: the
@@ -38,6 +51,7 @@ public class BasiliskSegment extends Entity {
     public BasiliskSegment(EntityType<? extends BasiliskSegment> type, Level level) {
         super(type, level);
         this.noPhysics = true;
+        //? if <26.1
         this.noCulling = true;
     }
 
@@ -61,7 +75,7 @@ public class BasiliskSegment extends Entity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) { // VERSION-SENSITIVE
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_PARENT, -1);
         builder.define(DATA_INDEX, 0);
     }
@@ -96,11 +110,16 @@ public class BasiliskSegment extends Entity {
         return getIndex() >= 0 || p.getRearAnim(1.0F) > 0.3F || p.getCurlAnim(1.0F) > 0.3F;
     }
 
+    private float shareOf(float amount) {
+        return getIndex() < 0 ? amount : amount * BODY_DAMAGE_SHARE;
+    }
+
+    //? if <26.1 {
     @Override
-    public boolean hurt(DamageSource source, float amount) { // VERSION-SENSITIVE (1.21.5+: hurtServer)
+    public boolean hurt(DamageSource source, float amount) {
         Basilisk p = getParent();
         if (p == null || this.level().isClientSide) return false;
-        return p.hurt(source, getIndex() < 0 ? amount : amount * BODY_DAMAGE_SHARE);
+        return p.hurt(source, shareOf(amount));
     }
 
     @Override
@@ -114,8 +133,7 @@ public class BasiliskSegment extends Entity {
         return other == this || other == getParent();
     }
 
-    /** VERSION-SENSITIVE (1.21.2+ replaced lerpTo with an interpolation handler). Ignore server position packets:
-     *  both sides compute the same chain, and applying packets on top would make the hitboxes jitter. */
+    /** Ignore server position packets: both sides compute the same chain, and packets on top would make the hitboxes jitter. */
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
         // intentionally empty
@@ -125,6 +143,47 @@ public class BasiliskSegment extends Entity {
     public boolean canBeCollidedWith() {
         return false;
     }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {}
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {}
+    //?} else {
+    /*@Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        Basilisk p = getParent();
+        return p != null && p.hurtServer(level, source, shareOf(amount));
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+        Basilisk p = getParent();
+        return p != null ? p.interact(player, hand, location) : InteractionResult.PASS;
+    }
+
+    // Ignore server position packets: both sides compute the same chain, and packets on top would make the hitboxes jitter.
+    @Override
+    protected InterpolationHandler createInterpolationHandler() {
+        return new InterpolationHandler.NoOpInterpolationHandler() {
+            @Override
+            public boolean interpolateTo(@Nullable PositionPath position, float yRot, float xRot, boolean hasRotation) {
+                return true; // taken care of, so the entity does not jump to the position either
+            }
+        };
+    }
+
+    @Override
+    public boolean canBeCollidedWith(@Nullable Entity other) {
+        return false;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {}
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {}
+    *///?}
 
     @Override
     public boolean isPushable() {
@@ -140,10 +199,4 @@ public class BasiliskSegment extends Entity {
     public boolean canUsePortal(boolean force) {
         return false;
     }
-
-    @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {}
-
-    @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {}
 }

@@ -15,12 +15,12 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.20.0",
-    "minecraft": "1.21.1",
-    "java": ">=21",
-    "architectury": ">=13.0.0",
-    "fabric-api": "*",
-    "volumetrics": "~0.1.0"
+    "fabricloader": "${fabric_loader_range}",
+    "minecraft": "${fabric_minecraft_range}",
+    "java": ">=${java_version}",
+    "architectury": ">=${architectury_minimum}",
+    "volumetrics": "~0.1.0",
+    "fabric-api": "*"
   },
   "accessWidener": "verdant_deep.classtweaker",
   "mixins": [

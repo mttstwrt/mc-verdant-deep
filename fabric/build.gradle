@@ -2,7 +2,7 @@ plugins {
     id 'com.gradleup.shadow'
 }
 
-version = "${rootProject.mod_version}+mc${rootProject.minecraft_version}-fabric"
+version = "${rootProject.mod_version}+mc${project.minecraft_version}-fabric"
 
 architectury {
     platformSetupLoomIde()
@@ -10,6 +10,7 @@ architectury {
 }
 
 // The class tweaker adds the basilisk's mob category (RoamingBossCategory). Loom applies it in dev and remaps it with the jar.
+// Each version has its own: the names it is written in are called `named` up to 1.21.11 and `official` from 26.1 on.
 loom {
     accessWidenerPath = file('src/main/resources/verdant_deep.classtweaker')
 }
@@ -30,29 +31,65 @@ configurations {
 }
 
 dependencies {
-    modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
-    modImplementation "dev.architectury:architectury-fabric:$rootProject.architectury_api_version"
-    // The gas library, a required dependency: its jar as it ships, for the dev runs (libs/volumetrics/API.md).
-    modLocalRuntime "dev.syrval.volumetrics:volumetrics-fabric:$rootProject.volumetrics_version"
+    def mod = obfuscated ? 'modImplementation' : 'implementation'
+    "$mod" "net.fabricmc:fabric-loader:$project.fabric_loader_version"
+    "$mod" "net.fabricmc.fabric-api:fabric-api:$project.fabric_api_version"
+    "$mod" "dev.architectury:architectury-fabric:$project.architectury_api_version"
+    // The gas library, a required dependency where it is built for the Minecraft version: its jar as it ships, for the dev
+    // runs (libs/volumetrics/API.md).
+    if (project.hasProperty('volumetrics_version')) {
+        modLocalRuntime "dev.syrval.volumetrics:volumetrics-fabric:$project.volumetrics_version"
+    }
 
-    common(project(path: ':common', configuration: 'namedElements')) { transitive = false }
-    shadowBundle project(path: ':common', configuration: 'transformProductionFabric')
+    // The same Minecraft version's node of the common branch.
+    def commonNode = ":common:$project.name"
+    common(project(path: commonNode, configuration: obfuscated ? 'namedElements' : 'default')) { transitive = false }
+    shadowBundle(project(path: commonNode, configuration: 'transformProductionFabric')) { transitive = false }
 }
 
 processResources {
-    inputs.property 'version', project.version
+    def props = [version: project.version, java_version: project.java_version, fabric_loader_range: project.fabric_loader_range,
+                 fabric_minecraft_range: project.fabric_minecraft_range, architectury_minimum: project.architectury_minimum]
+    def hasGas = project.hasProperty('volumetrics_version')
+    inputs.properties props
+    inputs.property 'hasGas', hasGas
 
+    filesMatching('*.mixins.json') {
+        expand props
+    }
     filesMatching('fabric.mod.json') {
-        expand version: inputs.properties.version
+        expand props
+        if (!hasGas) {
+            filter { line -> line.contains('"volumetrics"') ? null : line }
+        }
     }
 }
 
-shadowJar {
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = 'dev-shadow'
-}
+if (obfuscated) {
+    shadowJar {
+        configurations = [project.configurations.shadowBundle]
+        archiveClassifier = 'dev-shadow'
+    }
 
-remapJar {
-    inputFile.set shadowJar.archiveFile
+    // Obfuscated versions: the shipped jar is the shadow jar remapped to the names the loader runs on.
+    remapJar {
+        inputFile.set shadowJar.archiveFile
+    }
+} else {
+    // The game is not obfuscated from 26.1 on, so there is no remapJar: the shipped jar is the shadow jar.
+    jar {
+        archiveClassifier = 'raw'
+    }
+
+    shadowJar {
+        exclude 'architectury.common.json'
+
+        dependsOn jar
+        mainSpec.sourcePaths.clear()
+        from(zipTree(jar.archiveFile))
+        configurations = [project.configurations.shadowBundle]
+        archiveClassifier = null
+    }
+
+    assemble.dependsOn shadowJar
 }

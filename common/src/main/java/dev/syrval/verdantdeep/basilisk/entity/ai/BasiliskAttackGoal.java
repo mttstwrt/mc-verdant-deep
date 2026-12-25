@@ -222,11 +222,18 @@ public class BasiliskAttackGoal extends Goal {
         basilisk.swing(InteractionHand.MAIN_HAND);
         basilisk.playSound(BasiliskEntities.SND_STRIKE.get(), 1.2F, 1.1F + basilisk.getRandom().nextFloat() * 0.2F);
         if (basilisk.distanceTo(t) <= biteRange() + BITE_HIT_LENIENCY && basilisk.hasLineOfSight(t)
-            && basilisk.doHurtTarget(t)) { // a shield-blocked bite returns false, so blocking also blocks the poison
+            && hits(t)) { // a shield-blocked bite returns false, so blocking also blocks the poison
             basilisk.applyVenom(t);
         }
         basilisk.tactics().struck();
         beginRetreat();
+    }
+
+    private boolean hits(LivingEntity t) {
+        //? if <26.1 {
+        return basilisk.doHurtTarget(t);
+        //?} else
+        /*return basilisk.level() instanceof net.minecraft.server.level.ServerLevel level && basilisk.doHurtTarget(level, t);*/
     }
 
     // ---------------------------------------------------------------- lunge

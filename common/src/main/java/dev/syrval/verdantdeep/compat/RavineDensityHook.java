@@ -29,10 +29,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.QuartPos;
-import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -45,15 +47,25 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+//? if <26.1 {
 import net.minecraft.world.level.biome.Climate;
+//?} else
+//import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+//? if <26.1
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
+//? if <26.1 {
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
+//?} else {
+/*import net.minecraft.world.level.levelgen.VerticalAnchor;
+import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
+*///?}
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
@@ -72,31 +84,35 @@ public final class RavineDensityHook {
 
     private RavineDensityHook() {}
 
-    public static RandomState createRandomState(
+    /**
+     * A level's {@link RandomState} with the ravines in it, or empty for a level that has none.
+     *
+     * @param factory the game's own way to make one from noise settings
+     */
+    public static Optional<RandomState> createRandomState(
             RegistryAccess registries,
             ChunkGenerator generator,
             LevelHeightAccessor level,
             StructureTemplateManager templates,
-            NoiseGeneratorSettings settings,
             long seed,
             Function<NoiseGeneratorSettings, RandomState> factory) {
         if (!(generator instanceof NoiseBasedChunkGenerator noise) || !noise.generatorSettings().is(CARVED)) {
-            return factory.apply(settings);
+            return Optional.empty();
         }
-        var carve = registries.registryOrThrow(Registries.DENSITY_FUNCTION).getHolder(CARVE).map(Holder::value);
+        var carve = registries.lookupOrThrow(Registries.DENSITY_FUNCTION).get(CARVE).map(Holder::value);
         if (carve.isEmpty()) {
             VerdantDeep.LOGGER.error("Density function {} is missing; ravines are disabled", CARVE.location());
-            return factory.apply(settings);
+            return Optional.empty();
         }
+        NoiseGeneratorSettings settings = noise.generatorSettings().value();
         List<RavineCarve> seeded = new ArrayList<>();
-        var context = new WorldGenerationContext(generator, level);
         boolean[] invalid = {false};
-        DensityFunction seededCarve = carve.get().mapAll(function -> {
+        DensityFunction seededCarve = replaceAll(carve.get(), function -> {
             if (!(function instanceof RavineCarve loaded)) {
                 return function;
             }
             RavineCarve ravine = turnedByDials(registries, loaded);
-            Optional<RavineBounds> bounds = ravine.settings().resolveBounds(context);
+            Optional<RavineBounds> bounds = boundsIn(ravine.settings(), generator, level);
             if (bounds.isEmpty()) {
                 invalid[0] = true;
                 return function;
@@ -107,19 +123,53 @@ public final class RavineDensityHook {
         });
         if (invalid[0]) {
             VerdantDeep.LOGGER.error("Ravine top is not above its floor in this level's height range; ravines are disabled");
-            return factory.apply(settings);
+            return Optional.empty();
         }
         DensityFunction carved = DensityFunctions.min(settings.noiseRouter().finalDensity(), seededCarve);
         // The discs' platforms and stems are rock the terrain may not have (a cave, or above the surface), so they are added with max.
         DensityFunction finalDensity = seededCarve instanceof RavineCarve single ? DensityFunctions.max(carved, single.rock()) : carved;
+        //? if <26.1 {
         RandomState state = factory.apply(withFinalDensity(settings, finalDensity));
         // A top that follows the ground needs the ground as it is without the carve: the level's own settings, wired once more
         // with the same seed, give exactly that.
+        Supplier<RandomState> uncarved = () -> factory.apply(settings);
+        //?} else {
+        /*// Here the state samples whatever function it is asked for, and the noise fill asks for the final density the level's
+        // settings name; NoiseBasedChunkGeneratorMixin has it ask for this one. The settings' own is still the ground as it is
+        // without the carve.
+        RandomState state = factory.apply(settings);
+        ((RavineFootprintHolder) (Object) state).verdantDeep$setFinalDensity(finalDensity);
+        Supplier<RandomState> uncarved = () -> state;
+        *///?}
         SurfaceProbe ground = seeded.stream().anyMatch(ravine -> rimOf(ravine).isPresent())
-                ? TerrainSurface.of(settings.noiseSettings(), factory.apply(settings).router().finalDensity())
+                ? TerrainSurface.of(settings, uncarved.get())
                 : SurfaceProbe.SOLID;
         installLevelBindings(registries, generator, level, templates, settings, state, ground, seeded);
-        return state;
+        return Optional.of(state);
+    }
+
+    /** The bounds these settings give a level with this generator; empty when the level is too short to hold a hole. */
+    static Optional<RavineBounds> boundsIn(RavineSettings settings, ChunkGenerator generator, LevelHeightAccessor level) {
+        //? if <26.1 {
+        var context = new WorldGenerationContext(generator, level);
+        //?} else
+        //var context = VerticalAnchor.Context.from(generator, level);
+        return settings.resolveBounds(anchor -> anchor.resolveY(context));
+    }
+
+    // A function with each function in it put through `change`, those it is made of first.
+    private static DensityFunction replaceAll(DensityFunction function, UnaryOperator<DensityFunction> change) {
+        //? if <26.1 {
+        return function.mapAll(change::apply);
+        //?} else {
+        /*var rule = new DfRewriteRule() {
+            @Override
+            public DensityFunction rewrite(DensityFunction each) {
+                return change.apply(INLINE_REFERENCE.rewrite(each).rewriteChildren(this));
+            }
+        };
+        return rule.rewrite(function);
+        *///?}
     }
 
     /**
@@ -128,7 +178,7 @@ public final class RavineDensityHook {
      * that the settings' own rules refuse is not used at all, rather than in part.
      */
     private static RavineCarve turnedByDials(RegistryAccess registries, RavineCarve ravine) {
-        Map<String, Set<String>> groups = growthGroups(registries.registryOrThrow(Registries.CONFIGURED_FEATURE));
+        Map<String, Set<String>> groups = growthGroups(registries.lookupOrThrow(Registries.CONFIGURED_FEATURE));
         Dials dials = DialsFile.read(Platform.getConfigFolder(), groups.keySet(), Dials.themeNames(ravine.settings()));
         if (dials.isNeutral()) {
             VerdantDeep.LOGGER.info("Dials: all at 1");
@@ -145,12 +195,12 @@ public final class RavineDensityHook {
         return RavineCarve.of(turned.getOrThrow());
     }
 
-    private static Map<String, Set<String>> growthGroups(Registry<ConfiguredFeature<?, ?>> features) {
+    private static Map<String, Set<String>> growthGroups(HolderLookup.RegistryLookup<ConfiguredFeature<?, ?>> features) {
         Map<String, Set<String>> groups = new HashMap<>();
-        features.getTags().forEach(tag -> {
-            ResourceLocation id = tag.getFirst().location();
+        features.listTags().forEach(tag -> {
+            ResourceLocation id = tag.key().location();
             if (id.getNamespace().equals(VerdantDeep.MOD_ID) && id.getPath().startsWith(DIAL_TAGS)) {
-                groups.put(id.getPath().substring(DIAL_TAGS.length()), tag.getSecond().stream()
+                groups.put(id.getPath().substring(DIAL_TAGS.length()), tag.stream()
                         .flatMap(feature -> feature.unwrapKey().stream())
                         .map(key -> key.location().toString())
                         .collect(Collectors.toUnmodifiableSet()));
@@ -174,14 +224,15 @@ public final class RavineDensityHook {
             RandomState state,
             SurfaceProbe ground,
             List<RavineCarve> carves) {
-        Registry<Biome> biomes = registries.registryOrThrow(Registries.BIOME);
-        Registry<ConfiguredFeature<?, ?>> features = registries.registryOrThrow(Registries.CONFIGURED_FEATURE);
+        HolderLookup.RegistryLookup<Biome> biomes = registries.lookupOrThrow(Registries.BIOME);
+        HolderLookup.RegistryLookup<ConfiguredFeature<?, ?>> features = registries.lookupOrThrow(Registries.CONFIGURED_FEATURE);
         List<RavineFootprint.Region> regions = new ArrayList<>();
+        NaturalBiomes natural = naturalBiomes(generator.getBiomeSource(), state);
         for (RavineCarve carve : carves) {
             RavineEnvironment environment = carve.settings().environment();
-            carve.restrictToLand(landCheck(generator.getBiomeSource(), state.sampler(), settings.seaLevel(), environment.forbiddenBiomes()));
+            carve.restrictToLand(landCheck(natural, settings.seaLevel(), environment.forbiddenBiomes()));
             carve.followGround(ground, settings.seaLevel());
-            carve.readBiomes(naturalBiomes(generator.getBiomeSource(), state.sampler()));
+            carve.readBiomes(natural);
             regions.add(new RavineFootprint.Region(carve, cavernBiome(biomes, environment), discBiomes(biomes, carve.settings().discThemes())));
             warnOfMissingGrowth(features, carve.settings().discThemes());
             carve.furnishRuins(DiscRuinPieces.of(
@@ -195,18 +246,25 @@ public final class RavineDensityHook {
     }
 
     // Sampled at sea level: over ocean that is an ocean biome, over land it is a surface or cave biome.
-    private static LandCheck landCheck(BiomeSource source, Climate.Sampler sampler, int sampleY, TagKey<Biome> forbidden) {
-        return (x, z) -> !source.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sampleY), QuartPos.fromBlock(z), sampler).is(forbidden);
+    private static LandCheck landCheck(NaturalBiomes natural, int sampleY, TagKey<Biome> forbidden) {
+        return (x, z) -> natural.at(x, sampleY, z).filter(biome -> biome.is(forbidden)).isEmpty();
     }
 
     // The biome source itself, which the footprint's biomes are painted over only as chunks fill theirs.
-    private static NaturalBiomes naturalBiomes(BiomeSource source, Climate.Sampler sampler) {
+    private static NaturalBiomes naturalBiomes(BiomeSource source, RandomState state) {
+        //? if <26.1 {
+        Climate.Sampler sampler = state.sampler();
         return (x, y, z) -> Optional.of(source.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z), sampler));
+        //?} else {
+        /*// Uncached, since every worker thread reads this one.
+        NoiseBiomeResolver resolver = source.createUncachedResolver(state);
+        return (x, y, z) -> Optional.of(resolver.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z)));
+        *///?}
     }
 
-    private static Optional<Holder<Biome>> cavernBiome(Registry<Biome> biomes, RavineEnvironment environment) {
+    private static Optional<Holder<Biome>> cavernBiome(HolderLookup.RegistryLookup<Biome> biomes, RavineEnvironment environment) {
         return environment.cavernBiome().flatMap(key -> {
-            Optional<Holder<Biome>> biome = biomes.getHolder(key).map(holder -> holder);
+            Optional<Holder<Biome>> biome = biomes.get(key).map(holder -> holder);
             if (biome.isEmpty()) {
                 VerdantDeep.LOGGER.warn("Cavern biome {} does not exist; the cavern keeps its natural biome", key.location());
             }
@@ -215,10 +273,10 @@ public final class RavineDensityHook {
     }
 
     // A theme whose biome is missing still gives its discs their material and growth; they keep the biome they lie in.
-    private static Map<ResourceKey<Biome>, Holder<Biome>> discBiomes(Registry<Biome> biomes, List<DiscTheme> themes) {
+    private static Map<ResourceKey<Biome>, Holder<Biome>> discBiomes(HolderLookup.RegistryLookup<Biome> biomes, List<DiscTheme> themes) {
         Map<ResourceKey<Biome>, Holder<Biome>> found = new HashMap<>();
         for (DiscTheme theme : themes) {
-            theme.biome().ifPresent(key -> biomes.getHolder(key).ifPresentOrElse(
+            theme.biome().ifPresent(key -> biomes.get(key).ifPresentOrElse(
                     holder -> found.put(key, holder),
                     () -> VerdantDeep.LOGGER.warn("Disc biome {} does not exist; discs of that theme keep the biome they lie in", key.location())));
         }
@@ -229,14 +287,14 @@ public final class RavineDensityHook {
      * Points each inheriting disc biome at its parent. Only vanilla-style biomes are parents: a disc biome is never one, which
      * also rules out two of them inheriting from each other.
      */
-    private static void bindInheritance(Registry<Biome> biomes, List<DiscTheme> themes) {
+    private static void bindInheritance(HolderLookup.RegistryLookup<Biome> biomes, List<DiscTheme> themes) {
         for (DiscTheme theme : themes) {
             if (theme.inherits().isEmpty() || theme.biome().isEmpty()) {
                 continue;
             }
             DiscTheme.Inherits inherits = theme.inherits().get();
-            Optional<Holder.Reference<Biome>> child = biomes.getHolder(theme.biome().get());
-            Optional<Holder.Reference<Biome>> parent = biomes.getHolder(inherits.biome());
+            Optional<Holder.Reference<Biome>> child = biomes.get(theme.biome().get());
+            Optional<Holder.Reference<Biome>> parent = biomes.get(inherits.biome());
             boolean parentIsADiscBiome = themes.stream().anyMatch(other -> other.biome().filter(inherits.biome()::equals).isPresent());
             if (child.isEmpty() || parent.isEmpty() || parentIsADiscBiome) {
                 VerdantDeep.LOGGER.warn(
@@ -265,19 +323,26 @@ public final class RavineDensityHook {
     }
 
     private static long spawnEntries(Biome biome) {
-        return Arrays.stream(MobCategory.values()).mapToLong(category -> biome.getMobSettings().getMobs(category).unwrap().size()).sum();
+        //? if <26.1 {
+        MobSpawnSettings spawns = biome.getMobSettings();
+        return Arrays.stream(MobCategory.values()).mapToLong(category -> spawns.getMobs(category).unwrap().size()).sum();
+        //?} else {
+        /*MobSpawnSettings spawns = InheritedSpawns.spawnsOf(biome.getAttributes());
+        return Arrays.stream(MobCategory.values()).mapToLong(category -> spawns.getMobsToSpawn(category).unwrap().size()).sum();
+        *///?}
     }
 
-    private static void warnOfMissingGrowth(Registry<ConfiguredFeature<?, ?>> features, List<DiscTheme> themes) {
+    private static void warnOfMissingGrowth(HolderLookup.RegistryLookup<ConfiguredFeature<?, ?>> features, List<DiscTheme> themes) {
         for (DiscTheme theme : themes) {
             for (DiscTheme.Growth growth : theme.growth()) {
-                if (features.getHolder(growth.feature()).isEmpty()) {
+                if (features.get(growth.feature()).isEmpty()) {
                     VerdantDeep.LOGGER.warn("Configured feature {} does not exist; a disc theme's growth of it is skipped", growth.feature().location());
                 }
             }
         }
     }
 
+    //? if <26.1 {
     // disableMobGeneration() is deprecated by Mojang but still a record component, so copying the record needs it.
     @SuppressWarnings("deprecation")
     private static NoiseGeneratorSettings withFinalDensity(NoiseGeneratorSettings settings, DensityFunction finalDensity) {
@@ -291,6 +356,7 @@ public final class RavineDensityHook {
                 settings.surfaceRule(), settings.spawnTarget(), settings.seaLevel(), settings.disableMobGeneration(),
                 settings.aquifersEnabled(), settings.oreVeinsEnabled(), settings.useLegacyRandomSource());
     }
+    //?}
 
     // Shows which values the world actually loaded: a datapack's carve.json replaces the mod's, and this is how to tell.
     private static void logSettings(RavineSettings s) {

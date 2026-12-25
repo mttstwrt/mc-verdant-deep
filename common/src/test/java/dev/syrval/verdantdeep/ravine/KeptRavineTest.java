@@ -19,7 +19,7 @@ class KeptRavineTest {
 
     @Test
     void theRavineKeptForLaterStillLoadsAndHasNoRavineShorterThanAHundred() throws Exception {
-        try (var in = KeptRavineTest.class.getResourceAsStream("/ravine-settings.json")) {
+        try (var in = KeptRavineTest.class.getResourceAsStream("/worldgen/ravine-settings.json")) {
             var json = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
             json.remove("type");
             RavineSettings ravine = RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();

@@ -10,7 +10,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** What a level's ravines do to the world around them, as seen by noise fill, biome assignment, disc materials, roots, growth and structures. */
@@ -22,7 +21,7 @@ public interface RavineFootprint {
         }
 
         @Override
-        public boolean isOpen(DensityFunction.FunctionContext context) {
+        public boolean isOpen(int x, int y, int z) {
             return false;
         }
 
@@ -106,7 +105,7 @@ public interface RavineFootprint {
     boolean contains(int x, int z);
 
     /** Whether the point lies in the carved volume itself, as opposed to natural terrain next to it. */
-    boolean isOpen(DensityFunction.FunctionContext context);
+    boolean isOpen(int x, int y, int z);
 
     /**
      * The biome a ravine gives this point in place of the level's own: that of the disc it belongs to, if the disc's theme has
@@ -224,11 +223,6 @@ public interface RavineFootprint {
     /** Whether a block belongs to a standing stem, which a city template must leave to it, air and all. */
     default boolean standingStemAt(int x, int y, int z) {
         return false;
-    }
-
-    /** Whether a block lies in the carved volume itself; see {@link #isOpen(DensityFunction.FunctionContext)}. */
-    default boolean isOpen(int x, int y, int z) {
-        return isOpen(new DensityFunction.SinglePointContext(x, y, z));
     }
 
     /**
@@ -350,9 +344,9 @@ public interface RavineFootprint {
             }
 
             @Override
-            public boolean isOpen(DensityFunction.FunctionContext context) {
+            public boolean isOpen(int x, int y, int z) {
                 for (Region region : copy) {
-                    if (region.carve().compute(context) <= 0) {
+                    if (region.carve().valueAt(x, y, z) <= 0) {
                         return true;
                     }
                 }
@@ -361,10 +355,9 @@ public interface RavineFootprint {
 
             @Override
             public boolean isNearOpen(int x, int y, int z) {
-                var context = new DensityFunction.SinglePointContext(x, y, z);
                 for (Region region : copy) {
                     // The carve rises from its open air to fully solid over the edge falloff.
-                    if (region.carve().compute(context) < 1) {
+                    if (region.carve().valueAt(x, y, z) < 1) {
                         return true;
                     }
                 }

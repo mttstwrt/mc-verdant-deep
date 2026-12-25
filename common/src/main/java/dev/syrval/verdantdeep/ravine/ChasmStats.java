@@ -8,8 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 
 /**
  * What one cell's hole holds: its discs, how many carry each theme, its troves, and the chests, barrels, spawners and decorated pots that the mod's
@@ -37,19 +35,15 @@ public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int 
 
         /**
          * The containers a template's saved form places, counted per block that uses a palette entry of that name: a palette
-         * entry that no block uses counts nothing, and one that many blocks use counts each. A template with several palettes
-         * has the same blocks in each, so the first is read.
+         * entry that no block uses counts nothing, and one that many blocks use counts each.
          */
         public static Containers ofTemplate(CompoundTag template) {
-            ListTag palette = template.contains("palettes", Tag.TAG_LIST)
-                    ? template.getList("palettes", Tag.TAG_LIST).getList(0)
-                    : template.getList("palette", Tag.TAG_COMPOUND);
             int chests = 0;
             int barrels = 0;
             int spawners = 0;
             int pots = 0;
-            for (Tag each : template.getList("blocks", Tag.TAG_COMPOUND)) {
-                switch (palette.getCompound(((CompoundTag) each).getInt("state")).getString("Name")) {
+            for (SavedTemplate.Block block : SavedTemplate.of(template).blocks()) {
+                switch (block.id()) {
                     case "minecraft:chest" -> chests++;
                     case "minecraft:barrel" -> barrels++;
                     case "minecraft:spawner" -> spawners++;

@@ -1,0 +1,193 @@
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+
+plugins {
+    id 'dev.kikugie.stonecutter'
+    // One artifact holds both plugin ids: `dev.architectury.loom` (obfuscated versions, 1.21.1) and
+    // `dev.architectury.loom-no-remap` (26.1 on). Each version node applies the one it needs.
+    id 'dev.architectury.loom' version '1.17.495' apply false
+    id 'architectury-plugin' version '3.5.170' apply false
+    id 'com.gradleup.shadow' version '9.4.3' apply false
+}
+
+// The version the sources are written for in git. Switching it rewrites the sources in place; building another
+// version does not (it compiles a processed copy under build/generated/stonecutter).
+stonecutter.active '1.21.1'
+
+// Renames between versions, for every node. Git holds the names of the active version; each node rewrites them
+// to its own, both ways, so they survive switching. One-off differences use //? comments in the source instead.
+stonecutter.parameters {
+    def obfuscated = eval(current.version, '<26.1')
+    def renamed = { String before, String after ->
+        replacements.string(obfuscated) {
+            replace(after, before)
+        }
+    }
+    // 26.1 renamed ResourceLocation to Identifier.
+    replacements.regex(obfuscated) {
+        replace('\\bIdentifier\\b', 'ResourceLocation')
+        reverse('\\bResourceLocation\\b', 'Identifier')
+    }
+    // ... and ResourceKey.location() with it; a TagKey, always called `tag` or `tag.key()` here, still has a location().
+    renamed('ResourceKey::location', 'ResourceKey::identifier')
+    replacements.regex(obfuscated) {
+        replace('\\.identifier\\(\\)', '.location()')
+        reverse('(?<!\\btag)(?<!\\btag\\.key\\(\\))\\.location\\(\\)', '.identifier()')
+    }
+    // 26.x has no configured features: a feature holds its own settings, and its registry and data folder are `feature`.
+    replacements.regex(obfuscated) {
+        replace('\\bFeature>', 'ConfiguredFeature<?, ?>>')
+        reverse('\\bConfiguredFeature<\\?, \\?>>', 'Feature>')
+    }
+    renamed('ConfiguredFeature<?, ?> feature', 'Feature feature')
+    renamed('feature.ConfiguredFeature;', 'feature.Feature;')
+    renamed('Registries.CONFIGURED_FEATURE', 'Registries.FEATURE')
+    renamed('worldgen/configured_feature', 'worldgen/feature')
+    renamed('levelgen.DensityFunction', 'levelgen.densityfunction.DensityFunction')
+    // The highest block a level may hold, where 1.21.1 gives the height over it.
+    renamed('getMinBuildHeight()', 'getMinY()')
+    renamed('getMaxBuildHeight()', 'getMaxY() + 1')
+    renamed('import net.minecraft.Util;', 'import net.minecraft.util.Util;')
+    renamed('.level().isClientSide)', '.level().isClientSide())')
+    renamed('.level().isClientSide ', '.level().isClientSide() ')
+    renamed('PathType.DAMAGE_FIRE', 'PathType.FIRE')
+    renamed('PathType.DANGER_FIRE', 'PathType.FIRE_IN_NEIGHBOR')
+    renamed('.requires(source -> source.hasPermission(2))', '.requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))')
+    renamed('markPosForPostprocessing', 'markPosForPostProcessing')
+    renamed('commands.SharedSuggestionProvider;', 'commands.suggestions.SuggestionContext;')
+    renamed('SharedSuggestionProvider.suggest(', 'SuggestionContext.suggest(')
+    // The game wraps Brigadier's own argument types, suggestions and requirements, and refuses bare ones when a server starts.
+    renamed('com.mojang.brigadier.arguments.', 'net.minecraft.commands.arguments.')
+    replacements.regex(obfuscated) {
+        replace('\\b(Integer|Double|String)Argument\\b', '$1ArgumentType')
+        reverse('\\b(Integer|Double|String)ArgumentType\\b', '$1Argument')
+    }
+    renamed('.getStructureManager()', '.getStructureTemplateManager()')
+    renamed('.blocksMotion()', '.is(net.minecraft.tags.BlockTags.BLOCKS_MOTION)')
+    renamed('.hasImpulse', '.needsSync')
+    renamed('.swing(InteractionHand.MAIN_HAND)', '.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT)')
+    renamed('player.serverLevel()', 'player.level()')
+    renamed('MobSpawnType', 'EntitySpawnReason')
+    renamed('SnowyDirtBlock', 'SnowyBlock')
+    // A block state provider is given the level too. DIRECT_CODEC is the one that reads a provider written in place.
+    renamed('.getState(draws, ', '.getState(level, draws, ')
+    renamed('BlockStateProvider.CODEC', 'BlockStateProvider.DIRECT_CODEC')
+    renamed('BlockStateProvider.simple(', 'BlockStateProvider.of(')
+    // A ChunkPos, always called `chunkPos` where its fields are read, became a record.
+    replacements.regex(obfuscated) {
+        replace('\\bchunkPos\\.([xz])\\(\\)', 'chunkPos.$1')
+        reverse('\\bchunkPos\\.([xz])\\b(?!\\()', 'chunkPos.$1()')
+    }
+}
+
+// Architectury's jar transformer keeps its classpath for the whole build, so two versions transformed at once read each other's
+// classes ("Type ... not present"). Only its own tasks wait for one another.
+abstract class OneTransformAtATime implements BuildService<BuildServiceParameters.None> {}
+def transforms = gradle.sharedServices.registerIfAbsent('oneTransformAtATime', OneTransformAtATime) {
+    maxParallelUsages = 1
+}
+
+allprojects {
+    group = rootProject.maven_group
+    version = rootProject.mod_version
+}
+
+// Version nodes are :<branch>:<mc>; the branch projects (:common, :neoforge, :fabric) only group them.
+configure(subprojects.findAll { it.parent != rootProject }) {
+    def pins = new Properties()
+    rootProject.file("versions/${name}.properties").withInputStream { pins.load(it) }
+    pins.each { k, v -> ext.set(k, v) }
+
+    // Minecraft is not obfuscated from 26.1 on.
+    def obfuscated = (name.tokenize('.')[0] as int) < 26
+    ext.obfuscated = obfuscated
+
+    apply plugin: obfuscated ? 'dev.architectury.loom' : 'dev.architectury.loom-no-remap'
+    apply plugin: 'architectury-plugin'
+
+    architectury {
+        minecraft = project.minecraft_version
+    }
+
+    base {
+        archivesName = "$rootProject.archives_name-${parent.name}"
+    }
+
+    repositories {
+        maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases/'
+        }
+        // Only the gas library, which is the owner's own and kept in this tree (libs/volumetrics/API.md).
+        maven {
+            name = 'Volumetrics'
+            url = rootProject.file('libs/volumetrics')
+            content {
+                includeGroup 'dev.syrval.volumetrics'
+            }
+        }
+    }
+
+    if (obfuscated) {
+        loom {
+            silentMojangMappingsLicense()
+        }
+    }
+
+    dependencies {
+        if (obfuscated) {
+            minecraft "net.minecraft:minecraft:$project.minecraft_version"
+            mappings loom.officialMojangMappings()
+        } else {
+            minecraft "com.mojang:minecraft:$project.minecraft_version"
+        }
+    }
+
+    java {
+        withSourcesJar()
+    }
+
+    // A dev client can go straight onto a running dev server: -PquickPlayServer=<host:port>.
+    loom.runs.named('client') {
+        if (rootProject.hasProperty('quickPlayServer')) {
+            programArgs '--quickPlayMultiplayer', rootProject.property('quickPlayServer').toString()
+        }
+    }
+
+    // Gradle runs on one JDK (25); the 1.21.1 game runs on Java 21, so its run tasks get their own launcher.
+    if (obfuscated) {
+        tasks.withType(JavaExec).configureEach {
+            javaLauncher = javaToolchains.launcherFor {
+                languageVersion = JavaLanguageVersion.of(project.java_version as int)
+            }
+        }
+    }
+
+    tasks.withType(dev.architectury.plugin.TransformingTask).configureEach {
+        usesService(transforms)
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        it.options.encoding = 'UTF-8'
+        it.options.release = project.java_version as int
+    }
+}
+
+// Portability rule (AGENTS.md section 3): `common` must not touch loader APIs.
+tasks.register('checkCommonPurity') {
+    group = 'verification'
+    description = 'Fails if common sources import Fabric or NeoForge APIs.'
+    def sources = fileTree('common') { include 'src/**/*.java', 'versions/*/src/**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def banned = ~/(?m)^\s*import\s+(static\s+)?net\.(fabricmc|neoforged)\./
+        def offenders = sources.files.findAll { it.text =~ banned }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("Loader imports in common:\n" + offenders.collect { "  " + it }.join('\n'))
+        }
+    }
+}
+
+subprojects {
+    tasks.matching { it.name == 'check' }.configureEach { dependsOn rootProject.tasks.named('checkCommonPurity') }
+}

@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import dev.syrval.verdantdeep.ravine.DiscRuins;
 import dev.syrval.verdantdeep.ravine.DiscTheme;
 import dev.syrval.verdantdeep.ravine.RuinPieces;
 import java.net.URISyntaxException;
@@ -17,26 +16,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.server.RegistryLayer;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.PathPackResources;
-import net.minecraft.server.packs.repository.PackSource;
-import net.minecraft.server.packs.repository.ServerPacksSource;
-import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
@@ -45,7 +33,6 @@ import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 import net.minecraft.world.level.levelgen.heightproviders.UniformHeight;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
-import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import org.junit.jupiter.api.Test;
@@ -67,12 +54,7 @@ class DiscRuinPiecesTest {
 
     private static RegistryAccess.Frozen vanilla() {
         try {
-            Path folder = Path.of(DiscRuinPiecesTest.class.getResource("/ruin-test-pack").toURI());
-            PackResources tests = new PathPackResources(new PackLocationInfo("tests", Component.literal("tests"), PackSource.BUILT_IN, Optional.empty()), folder);
-            try (var manager = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(ServerPacksSource.createVanillaPackSource(), tests))) {
-                return RegistryDataLoader.load(
-                        manager, RegistryLayer.createRegistryAccess().getAccessForLoading(RegistryLayer.WORLDGEN), RegistryDataLoader.WORLDGEN_REGISTRIES);
-            }
+            return WorldData.load(Path.of(DiscRuinPiecesTest.class.getResource("/ruin-test-pack").toURI()));
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }
@@ -83,11 +65,11 @@ class DiscRuinPiecesTest {
     }
 
     private static Holder.Reference<StructureTemplatePool> poolHolder(String id) {
-        return VANILLA.registryOrThrow(Registries.TEMPLATE_POOL).getHolderOrThrow(pool(id));
+        return VANILLA.lookupOrThrow(Registries.TEMPLATE_POOL).getOrThrow(pool(id));
     }
 
     private static Holder<Structure> structure(String id) {
-        return VANILLA.registryOrThrow(Registries.STRUCTURE).getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.parse(id)));
+        return VANILLA.lookupOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.parse(id)));
     }
 
     private static final Comparator<RuinPieces.Piece> BY_ROOM = Comparator.comparingInt(RuinPieces.Piece::weight)
@@ -158,7 +140,12 @@ class DiscRuinPiecesTest {
     private static Holder<Structure> jigsaw(HeightProvider startHeight, Optional<Heightmap.Types> startOn) {
         var settings = new Structure.StructureSettings(HolderSet.direct(), Map.of(), GenerationStep.Decoration.SURFACE_STRUCTURES, TerrainAdjustment.NONE);
         return Holder.direct(new JigsawStructure(
-                settings, poolHolder(CITY), Optional.empty(), 1, startHeight, false, startOn, 80, List.of(),
+                settings, poolHolder(CITY), Optional.empty(), 1, startHeight, false, startOn,
+                //? if <26.1 {
+                80,
+                //?} else
+                /*new JigsawStructure.MaxDistance(80),*/
+                List.of(),
                 JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS));
     }
 

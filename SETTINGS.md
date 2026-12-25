@@ -6,7 +6,7 @@ How to tune the holes, the basilisk and the curse. Words follow the [project glo
 
 - **Holes:** almost everything is in `common/src/main/resources/data/verdant_deep/worldgen/density_function/ravine/carve.json`. A datapack can replace it with a whole copy at the same path; it then has to keep up with the mod's changes.
 - **Single plants:** what one plant is made of (a vine's length, a cap's width) is its own file under `worldgen/configured_feature/disc/`.
-- **Gas:** each gas type is a file under `data/verdant_deep/volumetrics/medium/`. Where gas comes from is the `gas` block of `carve.json`.
+- **Gas:** only on Minecraft 1.21.1, as the Volumetrics library has no renderer for later versions; elsewhere the gas settings do nothing. Each gas type is a file under `data/verdant_deep/volumetrics/medium/`. Where gas comes from is the `gas` block of `carve.json`.
 - **Checking what is live:** the log lines `Ravine settings:`, `Roots:`, `Falls:`, `Dials:` and `Curse:` at world load show the values in use. A value outside its range fails the load with a message that names it.
 - **Only new chunks change.** In an explored world, new ground meets old at a seam.
 

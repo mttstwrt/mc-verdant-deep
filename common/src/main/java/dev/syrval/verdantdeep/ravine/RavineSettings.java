@@ -6,9 +6,9 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.ToIntFunction;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 
 /**
  * Datapack tunables for one hole in the ground and the city cavern at its floor. The hole is either a {@code ravine} (a long
@@ -121,8 +121,8 @@ public record RavineSettings(
     }
 
     /** Resolves the anchors for one level; empty when the level is too short to hold the ravine. */
-    public Optional<RavineBounds> resolveBounds(WorldGenerationContext context) {
-        return RavineBounds.of(floor.resolveY(context), top.resolveY(context));
+    public Optional<RavineBounds> resolveBounds(ToIntFunction<VerticalAnchor> level) {
+        return RavineBounds.of(level.applyAsInt(floor), level.applyAsInt(top));
     }
 
     // Height above the cavern floor of the underside of the lowest platform a cone can place.

@@ -36,6 +36,7 @@ abstract class ChunkMapMixin {
             @Local(argsOnly = true) StructureTemplateManager templates,
             @Local(argsOnly = true) ChunkGenerator generator) {
         return RavineDensityHook.createRandomState(
-                level.registryAccess(), generator, level, templates, settings, seed, wrapped -> original.call(wrapped, noises, seed));
+                level.registryAccess(), generator, level, templates, seed, wrapped -> original.call(wrapped, noises, seed))
+                .orElseGet(() -> original.call(settings, noises, seed));
     }
 }

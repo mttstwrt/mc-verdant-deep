@@ -6,16 +6,22 @@ import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /** Recent crossings, held only while the animal is loaded. */
 final class BasiliskTrail {
-    private static final DustParticleOptions FRESH = new DustParticleOptions(new Vector3f(0.58F, 0.76F, 0.13F), 0.8F);
-    private static final DustParticleOptions FADING = new DustParticleOptions(new Vector3f(0.32F, 0.43F, 0.12F), 0.5F);
+    private static final DustParticleOptions FRESH = dust(0x94C221, 0.8F);
+    private static final DustParticleOptions FADING = dust(0x526E1F, 0.5F);
     private final Vec3[] crossings = new Vec3[3];
     private final int[] markedAt = new int[crossings.length];
     private int nextMark;
     private double remainingDistance = 1;
+
+    private static DustParticleOptions dust(int rgb, float scale) {
+        //? if <26.1 {
+        return new DustParticleOptions(Vec3.fromRGB24(rgb).toVector3f(), scale);
+        //?} else
+        /*return new DustParticleOptions(rgb, scale);*/
+    }
 
     void tick(ServerLevel level, Basilisk basilisk) {
         if (!basilisk.isAsleep() && basilisk.onGround() && basilisk.getPhase() == BasiliskPhase.IDLE) {

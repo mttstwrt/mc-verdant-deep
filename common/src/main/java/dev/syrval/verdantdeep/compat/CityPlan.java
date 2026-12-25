@@ -3,6 +3,7 @@ package dev.syrval.verdantdeep.compat;
 import dev.syrval.verdantdeep.ravine.HoleBuildings;
 import dev.syrval.verdantdeep.ravine.RavineCell;
 import java.util.List;
+import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
@@ -29,11 +31,14 @@ record CityPlan(
     public List<BoundingBox> in(RavineCell cell) {
         var chunk = new ChunkPos(
                 SectionPos.blockToSectionCoord(Mth.floor(cell.centreX())), SectionPos.blockToSectionCoord(Mth.floor(cell.centreZ())));
-        return registries.registryOrThrow(Registries.STRUCTURE).stream()
+        return registries.lookupOrThrow(Registries.STRUCTURE).listElements().map(Holder::value)
                 .filter(RavineCityStructure.class::isInstance)
-                .map(city -> city.generate(
-                        registries, generator, generator.getBiomeSource(), state, templates, seed, chunk, 0, height, city.biomes()::contains))
-                .flatMap(start -> start.getPieces().stream())
+                .flatMap(city -> city.findValidGenerationPoint(new Structure.GenerationContext(
+                        registries, generator, generator.getBiomeSource(),
+                        //? if >=26.1
+                        /*state.createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED),*/
+                        state, templates, seed, chunk, height, city.biomes()::contains)).stream())
+                .flatMap(point -> point.getPiecesBuilder().build().pieces().stream())
                 .map(StructurePiece::getBoundingBox)
                 .toList();
     }

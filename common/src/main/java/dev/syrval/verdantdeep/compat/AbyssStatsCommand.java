@@ -11,6 +11,7 @@ import java.util.function.Function;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -51,7 +52,7 @@ public final class AbyssStatsCommand {
         DiscRuinPieces pieces = new DiscRuinPieces(level.registryAccess(), id -> level.getServer().getStructureManager().get(id).map(t -> t.save(new CompoundTag())));
         Map<String, ChasmStats.Containers> byElement = new HashMap<>();
         return site -> byElement.computeIfAbsent(site.pool().location() + "#" + site.element(), key -> {
-            Optional<StructureTemplatePool> pool = level.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).getOptional(site.pool());
+            Optional<StructureTemplatePool> pool = level.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL).get(site.pool()).map(Holder::value);
             if (pool.isEmpty()) {
                 return ChasmStats.Containers.NONE;
             }

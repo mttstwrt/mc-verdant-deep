@@ -11,8 +11,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import org.jetbrains.annotations.Nullable;
 
 /** Keeps city templates, including their room air, from writing into standing disc stems. */
-public final class KeepStemsProcessor extends StructureProcessor {
+public final class KeepStemsProcessor /*? if <26.1 {*/ extends /*?} else {*/ /*implements *//*?}*/ StructureProcessor {
     public static final MapCodec<KeepStemsProcessor> CODEC = MapCodec.unit(new KeepStemsProcessor());
+    //? if <26.1
     public static final StructureProcessorType<KeepStemsProcessor> TYPE = () -> CODEC;
 
     private KeepStemsProcessor() {}
@@ -23,7 +24,7 @@ public final class KeepStemsProcessor extends StructureProcessor {
             LevelReader level,
             BlockPos offset,
             BlockPos pos,
-            StructureBlockInfo original,
+            /*? if <26.1 {*/ StructureBlockInfo /*?} else {*/ /*BlockPos *//*?}*/ original,
             StructureBlockInfo current,
             StructurePlaceSettings settings) {
         BlockPos target = current.pos();
@@ -40,7 +41,13 @@ public final class KeepStemsProcessor extends StructureProcessor {
     }
 
     @Override
+    //? if <26.1 {
     protected StructureProcessorType<?> getType() {
         return TYPE;
     }
+    //?} else {
+    /*public MapCodec<KeepStemsProcessor> codec() {
+        return CODEC;
+    }
+    *///?}
 }

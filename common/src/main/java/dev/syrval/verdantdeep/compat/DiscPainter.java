@@ -4,6 +4,7 @@ import dev.syrval.verdantdeep.ravine.DiscFallSink;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,7 +28,12 @@ public final class DiscPainter {
 
     private DiscPainter() {}
 
-    public static void paint(RandomState random, ChunkAccess chunk, long seed) {
+    /** Writes a block straight into a chunk that is still being made. */
+    static void write(ChunkAccess chunk, BlockPos pos, BlockState state) {
+        chunk.setBlockState(pos, state/*? if <26.1 {*/, false/*?}*/);
+    }
+
+    public static void paint(LevelAccessor level, RandomState random, ChunkAccess chunk, long seed) {
         RavineFootprint footprint = ((RavineFootprintHolder) (Object) random).verdantDeep$footprint();
         if (footprint == RavineFootprint.NONE) {
             return;
@@ -39,17 +45,17 @@ public final class DiscPainter {
         var pos = new BlockPos.MutableBlockPos();
         footprint.forEachDiscBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),
-                (x, y, z, block) -> chunk.setBlockState(pos.set(x, y, z), block.getState(draws, pos), false));
+                (x, y, z, block) -> write(chunk, pos.set(x, y, z), block.getState(draws, pos)));
         // Before the ground and water over platforms, which a stem standing on a platform keeps off.
         var stemDraws = new WorldgenRandom(new XoroshiroRandomSource(seed ^ STEM_SALT));
         stemDraws.setDecorationSeed(seed ^ STEM_SALT, chunkPos.getMinBlockX(), chunkPos.getMinBlockZ());
-        StemFill.inChunk(footprint, chunk, stemDraws);
+        StemFill.inChunk(footprint, level, chunk, stemDraws);
         // Ground over a platform is for open air: a stem that comes down on the platform, or the wall where the disc lies in it, stays.
         footprint.forEachMoundBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),
                 (x, y, z, block) -> {
                     if (chunk.getBlockState(pos.set(x, y, z)).isAir()) {
-                        chunk.setBlockState(pos, block.getState(draws, pos), false);
+                        write(chunk, pos, block.getState(draws, pos));
                     }
                 });
         BlockState water = Blocks.WATER.defaultBlockState();
@@ -65,7 +71,7 @@ public final class DiscPainter {
                 case LAVA -> lava;
             };
             for (int below = 0; below < depth; below++) {
-                chunk.setBlockState(pos.set(x, surface - below, z), held, false);
+                write(chunk, pos.set(x, surface - below, z), held);
             }
         });
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -77,10 +83,10 @@ public final class DiscPainter {
                     return;
                 }
                 for (int up = cut; up > 0; up--) {
-                    chunk.setBlockState(pos.set(x, level + up, z), air, false);
+                    write(chunk, pos.set(x, level + up, z), air);
                 }
                 for (int below = 0; below < depth; below++) {
-                    chunk.setBlockState(pos.set(x, level - below, z), water, false);
+                    write(chunk, pos.set(x, level - below, z), water);
                 }
                 if (lip) {
                     chunk.markPosForPostprocessing(pos.set(x, level, z));
@@ -95,7 +101,7 @@ public final class DiscPainter {
                 for (int y = Math.min(top, chunk.getMaxBuildHeight() - 1); y >= Math.max(bottom, chunk.getMinBuildHeight()); y--) {
                     BlockState existing = chunk.getBlockState(pos.set(x, y, z));
                     if (existing.isAir() || existing.is(Blocks.WATER)) {
-                        chunk.setBlockState(pos, falling, false);
+                        write(chunk, pos, falling);
                         chunk.markPosForPostprocessing(pos);
                     }
                 }
@@ -103,6 +109,6 @@ public final class DiscPainter {
         });
         footprint.forEachRootBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),
-                (x, y, z, block) -> chunk.setBlockState(pos.set(x, y, z), block.getState(draws, pos), false));
+                (x, y, z, block) -> write(chunk, pos.set(x, y, z), block.getState(draws, pos)));
     }
 }

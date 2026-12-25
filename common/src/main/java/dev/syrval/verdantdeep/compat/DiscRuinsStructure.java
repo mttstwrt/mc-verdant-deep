@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -88,7 +88,7 @@ public final class DiscRuinsStructure extends Structure {
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        Registry<StructureTemplatePool> pools = context.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL);
+        HolderGetter<StructureTemplatePool> pools = context.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
         List<StructurePiece> pieces = found.stream()
                 .flatMap(site -> pieceAt(site, pools, context.structureTemplateManager()).stream())
                 .toList();
@@ -101,8 +101,8 @@ public final class DiscRuinsStructure extends Structure {
     }
 
     // A site names an element the level's pool was found to have when the level loaded (see DiscRuinPieces), so both are there.
-    private static Optional<StructurePiece> pieceAt(RuinSite site, Registry<StructureTemplatePool> pools, StructureTemplateManager templates) {
-        return pools.getHolder(site.pool()).flatMap(pool -> {
+    private static Optional<StructurePiece> pieceAt(RuinSite site, HolderGetter<StructureTemplatePool> pools, StructureTemplateManager templates) {
+        return pools.get(site.pool()).flatMap(pool -> {
             List<DiscRuinPieces.Weighted> elements = DiscRuinPieces.elementsOf(pool.value());
             if (site.element() >= elements.size()) {
                 return Optional.empty();
@@ -219,8 +219,8 @@ public final class DiscRuinsStructure extends Structure {
     }
 
     // The part of a ruin that lies in the chunk being built, which is all of the level that may be touched now.
-    private static void fill(WorldGenLevel level, PoolElementStructurePiece ruin, BoundingBox box, ChunkPos chunk, ResourceKey<LootTable> table, long seed) {
-        for (BlockPos pos : level.getChunk(chunk.x, chunk.z).getBlockEntitiesPos()) {
+    private static void fill(WorldGenLevel level, PoolElementStructurePiece ruin, BoundingBox box, ChunkPos chunkPos, ResourceKey<LootTable> table, long seed) {
+        for (BlockPos pos : level.getChunk(chunkPos.x, chunkPos.z).getBlockEntitiesPos()) {
             // One with no table was left empty on purpose by its template, and stays so.
             if (ruin.getBoundingBox().isInside(pos) && level.getBlockEntity(pos) instanceof RandomizableContainer container && container.getLootTable() != null) {
                 container.setLootTable(table);

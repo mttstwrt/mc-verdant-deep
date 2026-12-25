@@ -9,6 +9,7 @@ import dev.syrval.verdantdeep.ravine.DiscRuins;
 import dev.syrval.verdantdeep.ravine.DiscSites;
 import dev.syrval.verdantdeep.ravine.DiscTheme;
 import dev.syrval.verdantdeep.ravine.RuinPieces;
+import dev.syrval.verdantdeep.ravine.SavedTemplate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -16,15 +17,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
-import net.minecraft.core.Registry;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -74,27 +74,18 @@ final class DiscRuinPieces {
 
         /** Read from a template's saved form; empty for one that builds nothing. */
         static Optional<Measure> of(CompoundTag template) {
-            ListTag size = template.getList("size", Tag.TAG_INT);
-            if (size.size() != 3) {
-                return Optional.empty();
-            }
-            // A template with several palettes has the same blocks in the same places in each of them.
-            ListTag palette = template.contains("palettes", Tag.TAG_LIST)
-                    ? template.getList("palettes", Tag.TAG_LIST).getList(0)
-                    : template.getList("palette", Tag.TAG_COMPOUND);
+            SavedTemplate saved = SavedTemplate.of(template);
             int built = 0;
             int emptied = 0;
-            for (Tag each : template.getList("blocks", Tag.TAG_COMPOUND)) {
-                CompoundTag block = (CompoundTag) each;
-                String name = palette.getCompound(block.getInt("state")).getString("Name");
-                int layers = block.getList("pos", Tag.TAG_INT).getInt(1) + 1;
-                if (name.equals(AIR)) {
+            for (SavedTemplate.Block block : saved.blocks()) {
+                int layers = block.y() + 1;
+                if (block.id().equals(AIR)) {
                     emptied = Math.max(emptied, layers);
-                } else if (!NOT_PLACED.contains(name)) {
+                } else if (!NOT_PLACED.contains(block.id())) {
                     built = Math.max(built, layers);
                 }
             }
-            return built == 0 ? Optional.empty() : Optional.of(new Measure(size.getInt(0), size.getInt(2), built, emptied));
+            return built == 0 ? Optional.empty() : Optional.of(new Measure(saved.size().getX(), saved.size().getZ(), built, emptied));
         }
 
         // A piece is turned about its middle, so its furthest corner may come to lie anywhere on this round.
@@ -122,17 +113,25 @@ final class DiscRuinPieces {
         JsonObject file = processors.getAsJsonObject();
         if (string(file, "processor_type").filter("minecraft:block_ignore"::equals).isPresent() && file.has("blocks") && file.get("blocks").isJsonArray()) {
             return file.getAsJsonArray("blocks").asList().stream()
-                    .anyMatch(block -> block.isJsonObject() && string(block.getAsJsonObject(), "Name").filter(AIR::equals).isPresent());
+                    .anyMatch(DiscRuinPieces::isAir);
         }
         return file.entrySet().stream().anyMatch(entry -> leavesAirOut(entry.getValue()));
+    }
+
+    // A block state in a file is an object with the block's name, or from 26.1 the name alone.
+    private static boolean isAir(JsonElement state) {
+        if (state.isJsonObject()) {
+            return string(state.getAsJsonObject(), "Name").or(() -> string(state.getAsJsonObject(), "id")).filter(AIR::equals).isPresent();
+        }
+        return state.isJsonPrimitive() && state.getAsString().equals(AIR);
     }
 
     /** A pool to take pieces from and how many of their lowest layers lie in the ground. */
     record Source(ResourceKey<StructureTemplatePool> pool, int sink) {}
 
-    private final Registry<StructureTemplatePool> pools;
-    private final Registry<Structure> structures;
-    private final Registry<StructureProcessorList> processorLists;
+    private final HolderLookup.RegistryLookup<StructureTemplatePool> pools;
+    private final HolderLookup.RegistryLookup<Structure> structures;
+    private final HolderLookup.RegistryLookup<StructureProcessorList> processorLists;
     private final DynamicOps<JsonElement> ops;
     private final Templates templates;
     // Themes share pools, and a template is measured by saving it whole.
@@ -141,9 +140,9 @@ final class DiscRuinPieces {
     private final Map<String, Optional<Source>> starts = new HashMap<>();
 
     DiscRuinPieces(RegistryAccess registries, Templates templates) {
-        this.pools = registries.registryOrThrow(Registries.TEMPLATE_POOL);
-        this.structures = registries.registryOrThrow(Registries.STRUCTURE);
-        this.processorLists = registries.registryOrThrow(Registries.PROCESSOR_LIST);
+        this.pools = registries.lookupOrThrow(Registries.TEMPLATE_POOL);
+        this.structures = registries.lookupOrThrow(Registries.STRUCTURE);
+        this.processorLists = registries.lookupOrThrow(Registries.PROCESSOR_LIST);
         this.ops = registries.createSerializationContext(JsonOps.INSTANCE);
         this.templates = templates;
     }
@@ -204,7 +203,7 @@ final class DiscRuinPieces {
         }
         for (DiscRuins.Borrowed borrowed : ruins.structures()) {
             // By name, so that the kinds do not depend on the order in which packs added to the tag.
-            List<Holder<Structure>> tagged = structures.getTag(borrowed.tag()).stream().flatMap(HolderSet::stream)
+            List<Holder<Structure>> tagged = structures.get(borrowed.tag()).stream().flatMap(HolderSet::stream)
                     .sorted(Comparator.comparing(Holder::getRegisteredName)).toList();
             for (Holder<Structure> structure : tagged) {
                 starts.computeIfAbsent(structure.getRegisteredName(), name -> lentBy(structure, borrowed.tag()))
@@ -231,7 +230,7 @@ final class DiscRuinPieces {
     }
 
     private List<RuinPieces.Piece> piecesIn(Source source) {
-        Optional<Holder.Reference<StructureTemplatePool>> pool = pools.getHolder(source.pool());
+        Optional<Holder.Reference<StructureTemplatePool>> pool = pools.get(source.pool());
         if (pool.isEmpty()) {
             VerdantDeep.LOGGER.warn("Template pool {} does not exist; a disc theme's ruins of that kind are left out", source.pool().location());
             return List.of();
@@ -270,7 +269,7 @@ final class DiscRuinPieces {
     boolean placesAir(StructurePoolElement element) {
         Optional<JsonElement> processors = fileOf(element).map(file -> file.get("processors"));
         Optional<JsonElement> named = processors.filter(JsonElement::isJsonPrimitive).map(JsonElement::getAsString).map(ResourceLocation::tryParse)
-                .flatMap(id -> processorLists.getHolder(ResourceKey.create(Registries.PROCESSOR_LIST, id)))
+                .flatMap(id -> processorLists.get(ResourceKey.create(Registries.PROCESSOR_LIST, id)))
                 .flatMap(list -> StructureProcessorType.DIRECT_CODEC.encodeStart(ops, list.value()).result());
         return !named.or(() -> processors).map(DiscRuinPieces::leavesAirOut).orElse(false);
     }
@@ -291,14 +290,27 @@ final class DiscRuinPieces {
         if (!file.get().has("project_start_to_heightmap")) {
             return notLent(structure, "it does not start on the ground");
         }
-        Optional<HeightProvider> height = Optional.ofNullable(file.get().get("start_height")).flatMap(json -> HeightProvider.CODEC.parse(ops, json).result());
-        if (height.isEmpty() || !(height.get() instanceof ConstantHeight constant) || !(constant.getValue() instanceof VerticalAnchor.Absolute offset)) {
+        OptionalInt offset = Optional.ofNullable(file.get().get("start_height")).flatMap(json -> HeightProvider.CODEC.parse(ops, json).result())
+                .map(DiscRuinPieces::fixedHeight).orElse(OptionalInt.empty());
+        if (offset.isEmpty()) {
             return notLent(structure, "it does not start at one fixed depth");
         }
-        if (offset.y() > 1) {
+        if (offset.getAsInt() > 1) {
             return notLent(structure, "it starts above the ground");
         }
-        return Optional.of(new Source(ResourceKey.create(Registries.TEMPLATE_POOL, pool.get()), 1 - offset.y()));
+        return Optional.of(new Source(ResourceKey.create(Registries.TEMPLATE_POOL, pool.get()), 1 - offset.getAsInt()));
+    }
+
+    private static OptionalInt fixedHeight(HeightProvider height) {
+        if (!(height instanceof ConstantHeight constant)) {
+            return OptionalInt.empty();
+        }
+        //? if <26.1 {
+        return constant.getValue() instanceof VerticalAnchor.Absolute anchor ? OptionalInt.of(anchor.y()) : OptionalInt.empty();
+        //?} else {
+        /*VerticalAnchor anchor = constant.getValue();
+        return anchor.type() == VerticalAnchor.Type.ABSOLUTE ? OptionalInt.of(anchor.offset()) : OptionalInt.empty();
+        *///?}
     }
 
     private static Optional<Source> notLent(Holder<Structure> structure, String reason) {

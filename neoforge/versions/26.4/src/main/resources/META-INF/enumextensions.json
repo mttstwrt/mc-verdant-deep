@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/world/entity/MobCategory",
+      "name": "VERDANT_DEEP_ROAMING_BOSS",
+      "constructor": "(Ljava/lang/String;Ljava/lang/String;IZZI)V",
+      "parameters": [
+        "verdant_deep:roaming_boss",
+        "Roaming Bosses",
+        3,
+        false,
+        false,
+        256
+      ]
+    }
+  ]
+}

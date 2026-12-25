@@ -8,9 +8,19 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceKey;
+//? if <26.1 {
 import net.minecraft.util.KeyDispatchDataCodec;
+//?} else
+//import net.minecraft.util.Interval;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.DensityFunction;
+//? if >=26.1 {
+/*import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+*///?}
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
@@ -30,9 +40,13 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * ground (see {@link RimSettings}) has a top of its own in each cell, so everything here works with the cell's own bounds
  * ({@link #boundsOf}).
  */
-public final class RavineCarve implements DensityFunction.SimpleFunction {
+public final class RavineCarve implements /*? if <26.1 {*/ DensityFunction.SimpleFunction /*?} else {*/ /*DensityFunction *//*?}*/ {
     public static final MapCodec<RavineCarve> MAP_CODEC = RavineSettings.MAP_CODEC.xmap(RavineCarve::of, RavineCarve::settings);
+    //? if <26.1
     private static final KeyDispatchDataCodec<RavineCarve> CODEC = KeyDispatchDataCodec.of(MAP_CODEC);
+
+    private static final double MIN_VALUE = -1;
+    private static final double MAX_VALUE = 1;
 
     private static final double CAVERN_BIOME_MARGIN = 4;
     // One biome cell: enough for what stands on a disc's rim or hangs under it to be in the disc's biome.
@@ -429,7 +443,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     }
 
     private boolean isTerrainAt(int x, int y, int z, DiscClaim claim) {
-        if (compute(new DensityFunction.SinglePointContext(x, y, z)) <= 0) {
+        if (valueAt(x, y, z) <= 0) {
             return false;
         }
         Optional<Hole> found = holeAt(x, z);
@@ -610,40 +624,97 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         return sites.discsOf(hole.cell(), hole.bounds());
     }
 
-    @Override
-    public double compute(FunctionContext context) {
-        int x = context.blockX();
-        int y = context.blockY();
-        int z = context.blockZ();
-        Optional<Hole> found = holeAt(x, z);
-        if (found.isEmpty()) {
-            return nothing();
-        }
-        Hole hole = found.get();
-        DiscLayout layout = discsOf(hole).layout();
+    /** This function at a block: -1 to 1, open air where it is not above 0. */
+    public double valueAt(int x, int y, int z) {
+        Optional<Hole> hole = holeAt(x, z);
+        return hole.isEmpty() ? nothing() : valueIn(hole.get(), discsOf(hole.get()).layout(), x, y, z);
+    }
+
+    private double valueIn(Hole hole, DiscLayout layout, int x, int y, int z) {
         double distance = output == Output.ROCK
                 ? RavineShape.rockDistance(settings, hole.bounds(), hole.cell(), layout, x, y, z)
                 : RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), layout, x, y, z);
-        return Math.clamp((output == Output.ROCK ? -distance : distance) / settings.edgeFalloff(), minValue(), maxValue());
+        return Math.clamp((output == Output.ROCK ? -distance : distance) / settings.edgeFalloff(), MIN_VALUE, MAX_VALUE);
     }
 
     // The value where the function has no say: solid for the carve, no added rock for the rock function.
     private double nothing() {
-        return output == Output.ROCK ? minValue() : maxValue();
+        return output == Output.ROCK ? MIN_VALUE : MAX_VALUE;
+    }
+
+    //? if <26.1 {
+    @Override
+    public double compute(FunctionContext context) {
+        return valueAt(context.blockX(), context.blockY(), context.blockZ());
     }
 
     @Override
     public double minValue() {
-        return -1;
+        return MIN_VALUE;
     }
 
     @Override
     public double maxValue() {
-        return 1;
+        return MAX_VALUE;
     }
 
     @Override
     public KeyDispatchDataCodec<? extends DensityFunction> codec() {
         return CODEC;
     }
+    //?} else {
+    /*@Override
+    public DensitySampler compileSampler(DensityFunction.CompileContext context) {
+        return new Sampler();
+    }
+
+    @Override
+    public DensityFunction rewriteChildren(DfRewriteRule rule) {
+        return this;
+    }
+
+    @Override
+    public Interval range() {
+        return Interval.of((float) MIN_VALUE, (float) MAX_VALUE);
+    }
+
+    @Override
+    public int domainAxes() {
+        return ALL_AXES;
+    }
+
+    @Override
+    public MapCodec<RavineCarve> codec() {
+        return MAP_CODEC;
+    }
+
+    private final class Sampler implements DensitySampler {
+        // The noise fill asks for a chunk at once, a column after another, so a column's hole is looked up once for all of it.
+        @Override
+        public void sampleVolume(SamplerContext context, DensityBuffer output, DensityVolume volume) {
+            int index = 0;
+            for (int x = 0; x < volume.sizeX(); x++) {
+                for (int z = 0; z < volume.sizeZ(); z++) {
+                    int blockX = volume.blockX(x);
+                    int blockZ = volume.blockZ(z);
+                    Optional<Hole> hole = holeAt(blockX, blockZ);
+                    if (hole.isEmpty()) {
+                        output.setRange(index, volume.sizeY(), (float) nothing());
+                        index += volume.sizeY();
+                        continue;
+                    }
+                    DiscLayout layout = discsOf(hole.get()).layout();
+                    for (int y = 0; y < volume.sizeY(); y++) {
+                        output.set(index++, (float) valueIn(hole.get(), layout, blockX, volume.blockY(y), blockZ));
+                    }
+                }
+            }
+        }
+
+        @Override
+        public float sampleValue(SamplerContext context, int x, int y, int z) {
+            return (float) valueAt(x, y, z);
+        }
+    }
+    *///?}
 }

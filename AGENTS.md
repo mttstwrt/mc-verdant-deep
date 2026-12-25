@@ -20,8 +20,8 @@ The project backlog (the kit's `mc-kit-planning/projects/verdant-deep/backlog.md
 ## 2. Code standards
 
 **Language and style**
-- Java 21 for 1.21.x (check the pinned versions in `gradle.properties`; do not guess). Use modern features where they
-  simplify: `record`, `sealed` interfaces, pattern matching, `switch` expressions, text blocks, `var` for obvious
+- Java 21, the oldest supported version's (each version's pins are in `versions/<mc>.properties`; do not guess). Use modern
+  features where they simplify: `record`, `sealed` interfaces, pattern matching, `switch` expressions, text blocks, `var` for obvious
   types, `Optional` for return values (never fields or parameters).
 - Prefer immutability: `final` fields, records for data, unmodifiable collections. On hot paths the kit's
   performance rules come first, for example no per-call allocation in per-block or per-tick loops.
@@ -68,6 +68,8 @@ common/    all game logic, codecs, worldgen types, shared mixins, resources (dat
 fabric/    entrypoint + loader glue only
 neoforge/  entrypoint + loader glue only
 ```
+Each holds a Stonecutter branch: sources for every Minecraft version in `<module>/src`, those for one version in
+`<module>/versions/<mc>/src`. Projects are `:<module>:<mc>`, for example `:neoforge:26.4:assemble`. Git holds the 1.21.1 form.
 - Platform modules are thin: target ~100 lines or fewer each. If logic is creeping in, move it to `common`.
 - `common` must **never** import `net.fabricmc.*` or `net.neoforged.*`. Enforce this in the build
   (compile `common` without loader dependencies, so a violation fails to compile).
@@ -88,13 +90,17 @@ neoforge/  entrypoint + loader glue only
 - Isolate it. Put code that touches unstable Minecraft internals (`NoiseChunk`, `Aquifer`/fluid picker, `Structure`
   placement internals, rendering) in one clearly named package such as `…compat` or `…mc`, wrapped by a small
   project-owned interface. Business logic must call the interface, not the internals.
-- Datapack JSON formats change between versions (folder names, field names, registry formats). A class or data file
-  that depends on Minecraft internals says which in its own comment.
-- When a Minecraft update breaks something, fix it in the compat layer. Do not scatter version `if`s through logic.
-- Support several Minecraft versions with a multi-version tool (Stonecutter, see the kit's skill) rather than
-  copied branches or source trees.
-- Pin exact versions of Minecraft, loaders, mappings, Java and every library in `gradle.properties`. No `+` or
-  `latest` ranges.
+- Datapack JSON formats change between versions (folder names, field names, registry formats). Data is written once, in 1.21.1's
+  format, and `buildSrc`'s `DataFiles` converts it for a later version while building; teach it a format change rather than keeping
+  a second copy. A file, or an entry of `disc_themes`, with `"since": "<mc>"` is left out of builds for older versions, and an id
+  that only some versions have goes into a tag as `{"id": ..., "required": false}`.
+- A class that depends on Minecraft internals says which in its own comment.
+- When a Minecraft update breaks something, fix it in the compat layer. A plain rename goes in `stonecutter.gradle`, a small
+  difference in a `//?` comment, and a class that is mostly different in `versions/<mc>/src`. Do not scatter version `if`s
+  through logic.
+- Gas is 1.21.1 only: Volumetrics has no renderer for later versions. Code that uses it lives in `versions/1.21.1/src`.
+- Pin exact versions of Minecraft, loaders, mappings, Java and every library in `versions/<mc>.properties`. No `+`
+  or `latest` ranges.
 
 **Dependencies**
 - **Allowed:** widely used common libraries and APIs (for example Architectury API, Fabric API, Cloth Config,
@@ -103,7 +109,7 @@ neoforge/  entrypoint + loader glue only
 - **Forbidden as hard dependencies:** terrain, biome, or content mods (for example Larion, TerraBlender-based
   biome packs, Biomes O' Plenty) and sibling content mods. These may be *test targets* and may be supported
   through optional, soft integration, but the mod must load and work without them.
-- Record each library's purpose and why it was chosen over writing the code in a comment beside its version in
+- Record each library's purpose and why it was chosen over writing the code in a comment in
   `gradle.properties`.
   `common` may use a library only if it is available on both loaders for the pinned version.
 - Build-time-only tools (Gradle plugins, JUnit) are fine.
@@ -113,7 +119,7 @@ neoforge/  entrypoint + loader glue only
 
 ## 4. Working agreements
 
-- Read the backlog entry and `gradle.properties` before changing code. If the entry conflicts with these rules or the
+- Read the backlog entry and `versions/*.properties` before changing code. If the entry conflicts with these rules or the
   kit's, stop and ask; do not silently pick.
 - Items marked `[recall; verify]` are unverified memory. Verify against the pinned version's real
   files (use the game's data generator and decompiled sources) before building on them.

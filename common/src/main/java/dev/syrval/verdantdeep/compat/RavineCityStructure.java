@@ -15,7 +15,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.DensityFunction;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
@@ -35,7 +34,7 @@ public final class RavineCityStructure extends Structure {
 
     public static final MapCodec<RavineCityStructure> CODEC = RecordCodecBuilder.<RavineCityStructure>mapCodec(i -> i.group(
             settingsCodec(i),
-            DensityFunction.CODEC.fieldOf("ravine").forGetter(s -> s.ravine),
+            DensityFunction./*? if <26.1 {*/ CODEC /*?} else {*/ /*REFERENCE_CODEC *//*?}*/.fieldOf("ravine").forGetter(s -> s.ravine),
             StructureTemplatePool.CODEC.fieldOf("start_pool").forGetter(s -> s.startPool),
             ResourceLocation.CODEC.optionalFieldOf("start_jigsaw_name").forGetter(s -> s.startJigsawName),
             Codec.intRange(0, 20).fieldOf("size").forGetter(s -> s.maxDepth),
@@ -97,7 +96,7 @@ public final class RavineCityStructure extends Structure {
         if (!footprint.contains(x, z)) {
             return Optional.empty();
         }
-        Optional<RavineBounds> bounds = settings.resolveBounds(new WorldGenerationContext(context.chunkGenerator(), context.heightAccessor()));
+        Optional<RavineBounds> bounds = RavineDensityHook.boundsIn(settings, context.chunkGenerator(), context.heightAccessor());
         if (bounds.isEmpty()) {
             return Optional.empty();
         }
@@ -110,7 +109,10 @@ public final class RavineCityStructure extends Structure {
                 start,
                 false,
                 Optional.empty(),
+                //? if <26.1 {
                 maxDistanceFromCenter,
+                //?} else
+                /*new JigsawStructure.MaxDistance(maxDistanceFromCenter),*/
                 PoolAliasLookup.create(poolAliases, start, context.seed()),
                 JigsawStructure.DEFAULT_DIMENSION_PADDING,
                 JigsawStructure.DEFAULT_LIQUID_SETTINGS);

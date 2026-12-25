@@ -19,7 +19,11 @@ public final class VerdantDeepFabric implements ModInitializer {
         VerdantDeep.init();
         LootTableEvents.MODIFY.register((key, tableBuilder, source, registries) -> {
             if (BuiltInLootTables.JUNGLE_TEMPLE.equals(key)) {
-                tableBuilder.withPool(LootPool.lootPool().add(NestedLootTable.lootTableReference(GOLDEN_APPLES)));
+                //? if <26.1 {
+                var goldenApples = GOLDEN_APPLES;
+                //?} else
+                /*var goldenApples = registries.getOrThrow(GOLDEN_APPLES);*/
+                tableBuilder.withPool(LootPool.lootPool().add(NestedLootTable.lootTableReference(goldenApples)));
             }
         });
     }

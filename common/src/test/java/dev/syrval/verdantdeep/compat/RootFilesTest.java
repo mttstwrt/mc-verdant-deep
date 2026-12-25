@@ -40,13 +40,13 @@ class RootFilesTest {
         return values;
     }
 
-    // Every block named anywhere in a piece of JSON, as a block state's "Name".
+    // Every block named anywhere in a piece of JSON, as a block state's "Name", or "id" from 26.1 on.
     private static void blocksIn(JsonElement json, Set<String> found) {
         if (json.isJsonArray()) {
             json.getAsJsonArray().forEach(each -> blocksIn(each, found));
         } else if (json.isJsonObject()) {
             json.getAsJsonObject().entrySet().forEach(entry -> {
-                if (entry.getKey().equals("Name")) {
+                if (entry.getKey().equals("Name") || entry.getKey().equals("id")) {
                     found.add(entry.getValue().getAsString());
                 } else {
                     blocksIn(entry.getValue(), found);

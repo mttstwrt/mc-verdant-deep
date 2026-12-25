@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "dev.syrval.verdantdeep.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "minVersion": "0.8",
+  "mixins": [
+    "BiomeMixin",
+    "ChunkBiomesMixin",
+    "ChunkGeneratorMixin",
+    "ChunkMapMixin",
+    "NoiseBasedChunkGeneratorMixin",
+    "NoiseChunkMixin",
+    "PlacementContextMixin",
+    "RandomStateMixin",
+    "StructureCheckMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

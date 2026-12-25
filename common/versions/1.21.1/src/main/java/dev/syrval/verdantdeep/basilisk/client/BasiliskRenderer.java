@@ -2,11 +2,9 @@ package dev.syrval.verdantdeep.basilisk.client;
 
 import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.basilisk.entity.Basilisk;
-import dev.syrval.verdantdeep.basilisk.entity.BasiliskSegmentChain;
 import dev.syrval.verdantdeep.basilisk.entity.BasiliskVariant;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -26,18 +24,8 @@ import net.minecraft.world.phys.Vec3;
  * NAGA: NagaRenderer draws only the head; each NagaSegment has its own renderer registered through TF's
  * custom part-renderer system. Here the segments are hitboxes only, so this one renderer draws head AND
  * body from the chain, interpolated by partial tick. No second renderer, no part-render hooks.
- *
- * VERSION-SENSITIVE: the whole class. 1.21.2+ moved to render states (createRenderState/extractRenderState,
- * submit-style drawing), as TF's own 1.21.x NagaRenderer shows. The chain, goals and entity do not change.
  */
 public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
-    /** Length of the segment model's body, blocks at scale 1 (BasiliskSegmentModel: 14 px). */
-    private static final float SEGMENT_LENGTH = 14.0F / 16.0F;
-    /** Height of the segment model's body, blocks at scale 1 (BasiliskLayers: 12 px for every look). */
-    private static final float SEGMENT_HEIGHT = 12.0F / 16.0F;
-    /** How far each segment reaches into the next, blocks x scale: enough to hide the wedge on the outside of a bend. */
-    private static final float SEGMENT_OVERLAP = 0.15F;
-
     private final Map<BasiliskVariant, Look> looks = new EnumMap<>(BasiliskVariant.class);
 
     public BasiliskRenderer(EntityRendererProvider.Context context) {
@@ -105,47 +93,11 @@ public class BasiliskRenderer extends MobRenderer<Basilisk, BasiliskModel> {
 
     private static void drawSegments(Basilisk entity, BasiliskSegmentModel segmentModel, float partialTick, PoseStack stack,
                                      VertexConsumer consumer, int light, int overlay) {
-        BasiliskSegmentChain c = entity.getChain();
-        double hx = Mth.lerp(partialTick, entity.xo, entity.getX());
-        double hy = Mth.lerp(partialTick, entity.yo, entity.getY());
-        double hz = Mth.lerp(partialTick, entity.zo, entity.getZ());
-
-        for (int i = 0; i < c.count; i++) {
-            double sx = Mth.lerp(partialTick, c.px[i], c.x[i]) - hx;
-            double sy = Mth.lerp(partialTick, c.py[i], c.y[i]) - hy;
-            double sz = Mth.lerp(partialTick, c.pz[i], c.z[i]) - hz;
-            float yaw = Mth.rotLerp(partialTick, c.pyaw[i], c.yaw[i]);
-            float pitch = Mth.lerp(partialTick, c.ppitch[i], c.pitch[i]);
-            float taper = BasiliskSegmentChain.taper(i, c.count) * entity.getBasiliskScale();
-            float stretch = stretch(c, i, taper, entity.getBasiliskScale());
-
+        for (int i = 0; i < entity.getChain().count; i++) {
             stack.pushPose();
-            // Turn each cube about its middle, so a steep one (a raised neck, a wall climb) stays over its chain point
-            // instead of swinging off it; a level cube still rests on the point.
-            float half = 0.5F * SEGMENT_HEIGHT * taper;
-            stack.translate(sx, sy + half, sz);
-            stack.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
-            stack.mulPose(Axis.XP.rotationDegrees(-pitch)); // chain pitch: positive = nose down; model front is -Z
-            stack.translate(0.0F, -half, 0.0F);
-            // Lengthen the cube backwards only, so its front stays where it was and it reaches into the next segment.
-            stack.translate(0.0F, 0.0F, (stretch - 1.0F) * 0.5F * SEGMENT_LENGTH * taper);
-            stack.scale(taper, taper, taper * stretch);
-            stack.scale(-1.0F, -1.0F, 1.0F);
-            stack.translate(0.0F, -1.501F, 0.0F);
+            SegmentPlacement.of(entity, i, partialTick).apply(stack);
             segmentModel.renderToBuffer(stack, consumer, light, overlay, -1);
             stack.popPose();
         }
-    }
-
-    /**
-     * How many times its own length segment {@code i} is drawn so that it reaches past the front of the next one: tapered
-     * segments are shorter than the spacing between them, which left gaps that grew toward the tail.
-     */
-    private static float stretch(BasiliskSegmentChain c, int i, float taper, float scale) {
-        if (i + 1 >= c.count) return 1.0F;
-        float length = SEGMENT_LENGTH * taper;
-        float nextLength = SEGMENT_LENGTH * BasiliskSegmentChain.taper(i + 1, c.count) * scale;
-        float needed = (float) c.link(i + 1) + 0.5F * (length - nextLength) + SEGMENT_OVERLAP * scale;
-        return Math.max(1.0F, needed / length);
     }
 }

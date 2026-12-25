@@ -19,8 +19,10 @@ import dev.syrval.verdantdeep.compat.RavineFootprintHolder;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+//? if <26.1 {
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+//?}
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -49,12 +51,19 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+//? if <26.1 {
 import net.minecraft.world.level.GameRules;
+//?} else
+/*import net.minecraft.world.level.gamerules.GameRules;*/
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.PathType;
+//? if >=26.1 {
+/*import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+*///?}
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -64,8 +73,6 @@ import org.jetbrains.annotations.Nullable;
  * (leaf-chewing, lava-averse, drops and climbs) and a fast lunge-and-bite attack (see BasiliskAttackGoal).
  *
  * Loader-neutral: nothing here imports NeoForge or Fabric.
- * Lines tagged VERSION-SENSITIVE are the ones that changed between 1.21.1 and 1.21.5+ in the Twilight Forest
- * source (hurt -> hurtServer, doHurtTarget gaining a ServerLevel, and so on).
  */
 public class Basilisk extends Monster {
     /** Upper bound of the body length (per-individual count: {@link BasiliskSize#segmentCount}). */
@@ -151,6 +158,7 @@ public class Basilisk extends Monster {
     public Basilisk(EntityType<? extends Basilisk> type, Level level) {
         super(type, level);
         this.xpReward = BasiliskSize.MIN_XP;
+        //? if <26.1
         this.noCulling = true; // the body extends well beyond the head's own bounding box
         this.moveControl = new BasiliskMoveControl(this);
 
@@ -160,7 +168,10 @@ public class Basilisk extends Monster {
         this.setPathfindingMalus(PathType.DANGER_FIRE, 24.0F); // vanilla default 8: keep well away from lava edges
         // Chunk generation can construct a basilisk off the server thread, so only the game rule is read here; aiStep asks
         // MobGriefing, whose loader events belong on the server thread.
+        //? if <26.1 {
         this.setLeafMalus(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING));
+        //?} else
+        /*this.setLeafMalus(level instanceof ServerLevel server && server.getGameRules().get(GameRules.MOB_GRIEFING));*/
         applyScale(BasiliskSize.roll(this.random.nextDouble(), 0.0D), true); // old saves and summons keep this roll
     }
 
@@ -178,7 +189,7 @@ public class Basilisk extends Monster {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) { // VERSION-SENSITIVE (builder form is 1.21+)
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_PHASE, BasiliskPhase.IDLE.ordinal());
         builder.define(DATA_SLEEPING, false);
@@ -301,6 +312,7 @@ public class Basilisk extends Monster {
         return super.isImmobile() || isAsleep();
     }
 
+    //? if <26.1 {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
@@ -320,10 +332,38 @@ public class Basilisk extends Monster {
         awakeTicks = tag.contains("AwakeTicks") ? tag.getInt("AwakeTicks") : -1;
         restTicks = tag.contains("RestTicks") ? tag.getInt("RestTicks") : -1;
         den = NbtUtils.readBlockPos(tag, "Den").orElse(null);
-        // Saved attribute bases were just restored; re-derive them from the size. A save without "Scale"
-        // keeps the roll made at construction and starts at full health.
         boolean saved = tag.contains("Scale");
-        applyScale(saved ? Mth.clamp(tag.getFloat("Scale"), BasiliskSize.MIN_SCALE, BasiliskSize.MAX_SCALE) : getBasiliskScale(), !saved);
+        restoreScale(saved, tag.getFloat("Scale"));
+    }
+    //?} else {
+    /*@Override
+    public void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("Sleeping", isAsleep());
+        output.putFloat("Scale", getBasiliskScale());
+        BasiliskVariant.byId(this.entityData.get(DATA_VARIANT)).ifPresent(variant -> output.putString("Variant", variant.serializedName()));
+        output.putInt("AwakeTicks", awakeTicks);
+        output.putInt("RestTicks", restTicks);
+        output.storeNullable("Den", BlockPos.CODEC, den);
+    }
+
+    @Override
+    public void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        setAsleep(input.getBooleanOr("Sleeping", false));
+        input.getString("Variant").flatMap(BasiliskVariant::byName).ifPresent(this::setVariant);
+        awakeTicks = input.getIntOr("AwakeTicks", -1);
+        restTicks = input.getIntOr("RestTicks", -1);
+        den = input.read("Den", BlockPos.CODEC).orElse(null);
+        float scale = input.getFloatOr("Scale", Float.NaN);
+        restoreScale(!Float.isNaN(scale), scale);
+    }
+    *///?}
+
+    /** Saved attribute bases were just restored; re-derive them from the size. */
+    private void restoreScale(boolean saved, float scale) {
+        // A save without a size keeps the roll made at construction and starts at full health.
+        applyScale(saved ? Math.clamp(scale, BasiliskSize.MIN_SCALE, BasiliskSize.MAX_SCALE) : getBasiliskScale(), !saved);
     }
 
     /**
@@ -396,7 +436,7 @@ public class Basilisk extends Monster {
      * and tries again elsewhere.
      */
     public boolean settleToRest() {
-        if (!onGround() || isInWaterOrBubble() || isInLava()) return false;
+        if (!onGround() || isInWater() || isInLava()) return false;
         float yaw = BasiliskPlacement.coilYaw(this.level(), this);
         if (Float.isNaN(yaw)) return false;
         faceTo(yaw);
@@ -462,8 +502,9 @@ public class Basilisk extends Monster {
         return radius;
     }
 
+    //? if <26.1 {
     @Override
-    public boolean hurt(DamageSource source, float amount) { // VERSION-SENSITIVE (1.21.5+: hurtServer)
+    public boolean hurt(DamageSource source, float amount) {
         boolean wasAsleep = isAsleep();
         boolean hurt = super.hurt(source, amount);
         if (hurt && wasAsleep && !this.level().isClientSide) {
@@ -471,6 +512,17 @@ public class Basilisk extends Monster {
         }
         return hurt;
     }
+    //?} else {
+    /*@Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        boolean wasAsleep = isAsleep();
+        boolean hurt = super.hurtServer(level, source, amount);
+        if (hurt && wasAsleep) {
+            wake(true);
+        }
+        return hurt;
+    }
+    *///?}
 
     // ---------------------------------------------------------------- phase + animation state
 
@@ -560,13 +612,13 @@ public class Basilisk extends Monster {
             tickStrikePose();
         } else {
             strikeAge = -1;
-            rearAnim += Mth.clamp(phase.rearTarget() - rearAnim, -REAR_DROP, REAR_RISE);
+            rearAnim += Math.clamp(phase.rearTarget() - rearAnim, -REAR_DROP, REAR_RISE);
             // Rearing, the head draws back as it rises: one movement, not a pull back and then a rise.
             float curlRise = phase == BasiliskPhase.REAR ? REAR_RISE : CURL_RISE;
-            curlAnim += Mth.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, curlRise);
+            curlAnim += Math.clamp(phase.curlTarget() - curlAnim, -CURL_DROP, curlRise);
         }
         float jawDiff = (phase == BasiliskPhase.STRIKE ? 1.0F : 0.0F) - jawAnim;
-        jawAnim += Mth.clamp(jawDiff, -0.12F, 0.4F);
+        jawAnim += Math.clamp(jawDiff, -0.12F, 0.4F);
     }
 
     /**
@@ -633,8 +685,7 @@ public class Basilisk extends Monster {
                 continue;
             }
             if (part != null && !part.isRemoved()) continue;
-            BasiliskSegment fresh = BasiliskEntities.SEGMENT.get().create(this.level());
-            if (fresh == null) continue;
+            BasiliskSegment fresh = new BasiliskSegment(BasiliskEntities.SEGMENT.get(), this.level());
             fresh.bind(this, slot - 1); // slot 0 -> index -1 (head hitbox), slot n -> chain index n-1
             placePart(fresh);
             this.level().addFreshEntity(fresh);
@@ -744,8 +795,14 @@ public class Basilisk extends Monster {
     /** The lunge's hit: a multiple of attack_damage plus horizontal knockback along the dash. False if blocked. */
     public boolean lungeHit(LivingEntity target, float damageMultiplier, double knockback, Vec3 direction) {
         float damage = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * damageMultiplier;
-        if (!target.hurt(this.damageSources().mobAttack(this), damage)) return false;
+        DamageSource source = this.damageSources().mobAttack(this);
+        //? if <26.1 {
+        if (!target.hurt(source, damage)) return false;
         target.knockback(knockback, -direction.x, -direction.z);
+        //?} else {
+        /*if (!(this.level() instanceof ServerLevel server) || !target.hurtServer(server, source, damage)) return false;
+        target.knockback(knockback, -direction.x, -direction.z, source, damage);
+        *///?}
         applyVenom(target);
         return true;
     }

@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[4,)"
+loaderVersion = "[1,)"
 license = "All Rights Reserved"
 
 [[mods]]
@@ -16,31 +16,25 @@ A giant ravine leading down to a ruined jungle city
 [[dependencies.verdant_deep]]
 modId = "neoforge"
 type = "required"
-versionRange = "[21.1,)"
+versionRange = "${neoforge_range}"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.verdant_deep]]
 modId = "minecraft"
 type = "required"
-versionRange = "[1.21.1,1.21.2)"
+versionRange = "${minecraft_range}"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.verdant_deep]]
 modId = "architectury"
 type = "required"
-versionRange = "[13.0.0,)"
+versionRange = "[${architectury_minimum},)"
 ordering = "AFTER"
 side = "BOTH"
 
-# The holes' gas: placed by the server, sent and drawn by the library, so needed on both sides. 0.x breaks at each minor.
-[[dependencies.verdant_deep]]
-modId = "volumetrics"
-type = "required"
-versionRange = "[0.1.0,0.2)"
-ordering = "NONE"
-side = "BOTH"
-
+# The gas library, on the versions it is built for (neoforge/build.gradle).
+${gas_dependency}
 [[mixins]]
 config = "verdant_deep.mixins.json"

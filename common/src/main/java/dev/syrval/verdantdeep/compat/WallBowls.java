@@ -551,7 +551,7 @@ final class WallBowls {
 
     private static boolean holdsFluid(WorldGenLevel level, BlockPos pos) {
         BlockState there = level.getBlockState(pos);
-        return there.isSolidRender(level, pos) && there.getFluidState().isEmpty() && !there.hasBlockEntity()
+        return SolidBlocks.fills(there, level, pos) && there.getFluidState().isEmpty() && !there.hasBlockEntity()
                 && !(there.getBlock() instanceof FallingBlock);
     }
 
@@ -641,7 +641,7 @@ final class WallBowls {
         for (Leak leak : outflow) {
             for (Direction side : Direction.values()) {
                 BlockState there = level.getBlockState(pos.setWithOffset(leak.fluid(), side));
-                if (there.getFluidState().isEmpty() && there.isSolidRender(level, pos) && !there.hasBlockEntity()
+                if (there.getFluidState().isEmpty() && SolidBlocks.fills(there, level, pos) && !there.hasBlockEntity()
                         && !there.ignitedByLava() && !(there.getBlock() instanceof FallingBlock)) {
                     counts.merge(there, 1, Integer::sum);
                 }

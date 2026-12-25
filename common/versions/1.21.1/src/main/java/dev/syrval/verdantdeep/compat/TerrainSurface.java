@@ -2,7 +2,9 @@ package dev.syrval.verdantdeep.compat;
 
 import dev.syrval.verdantdeep.ravine.SurfaceProbe;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
+import net.minecraft.world.level.levelgen.RandomState;
 
 /**
  * The ground a level's terrain makes before any ravine is carved into it, read from the level's own final density: a block is
@@ -25,7 +27,11 @@ final class TerrainSurface implements SurfaceProbe {
         this.step = step;
     }
 
-    /** The ground of {@code density}, a final density wired for one level, over the heights {@code noise} covers. */
+    /** The ground of a level with these settings, as {@code uncarved}, wired from the settings alone, makes it. */
+    static SurfaceProbe of(NoiseGeneratorSettings settings, RandomState uncarved) {
+        return of(settings.noiseSettings(), uncarved.router().finalDensity());
+    }
+
     static SurfaceProbe of(NoiseSettings noise, DensityFunction density) {
         return new TerrainSurface(density, noise.minY(), noise.minY() + noise.height() - 1, noise.getCellHeight());
     }

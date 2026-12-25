@@ -4,10 +4,13 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import dev.architectury.platform.Platform;
 import dev.syrval.verdantdeep.basilisk.BasiliskTuning.Dial;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -30,10 +33,17 @@ public final class BasiliskTuningCommand {
                         .then(Commands.literal("reload").executes(context -> reload(context.getSource())))
                         .then(Commands.literal("reset").executes(context -> reset(context.getSource())))
                         .then(Commands.argument("name", StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(Arrays.stream(Dial.values()).map(dial -> dial.key), builder))
+                                //? if <26.1 {
+                                .suggests((context, builder) -> suggestNames(builder))
+                                //?} else
+                                /*.suggests(net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, context, builder) -> suggestNames(builder)))*/
                                 .executes(context -> show(context))
                                 .then(Commands.argument("value", DoubleArgumentType.doubleArg())
                                         .executes(context -> set(context))))));
+    }
+
+    private static CompletableFuture<Suggestions> suggestNames(SuggestionsBuilder builder) {
+        return SharedSuggestionProvider.suggest(Arrays.stream(Dial.values()).map(dial -> dial.key), builder);
     }
 
     private static int list(CommandSourceStack source) {

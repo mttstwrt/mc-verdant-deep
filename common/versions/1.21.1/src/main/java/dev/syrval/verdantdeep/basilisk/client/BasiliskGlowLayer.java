@@ -12,8 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
  * The head's glow for a look that has one (the lantern's photophores, feelers and fin veins), drawn full-bright over the head.
  * Vanilla's EyesLayer takes one fixed texture; this one follows the look and the alert texture, so the light changes colour when
  * the basilisk turns on a player.
- *
- * VERSION-SENSITIVE: RenderLayer's render signature changed in 1.21.2+ (render states).
  */
 final class BasiliskGlowLayer extends RenderLayer<Basilisk, BasiliskModel> {
     private final BasiliskRenderer renderer;

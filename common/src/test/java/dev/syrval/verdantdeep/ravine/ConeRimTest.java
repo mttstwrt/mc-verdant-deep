@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.world.level.levelgen.DensityFunction;
 import org.junit.jupiter.api.Test;
 
 /** A cone whose top follows the ground: its lip, its layers, its domes under the ground, the bowl above the lip, the opening. */
@@ -387,13 +386,13 @@ class ConeRimTest {
         assertTrue(carve.boundsOf(low).isEmpty());
         assertTrue(carve.isInFootprint((int) high.centreX(), (int) high.centreZ()));
         assertFalse(carve.isInFootprint((int) low.centreX(), (int) low.centreZ()), "no hole, so no city under it either");
-        assertEquals(-1, carve.compute(new DensityFunction.SinglePointContext((int) high.centreX(), 100, (int) high.centreZ())), 1e-9);
-        assertEquals(1, carve.compute(new DensityFunction.SinglePointContext((int) low.centreX(), 100, (int) low.centreZ())), 1e-9);
+        assertEquals(-1, carve.valueAt((int) high.centreX(), 100, (int) high.centreZ()), 1e-9);
+        assertEquals(1, carve.valueAt((int) low.centreX(), 100, (int) low.centreZ()), 1e-9);
         // 20 blocks out from the mouth the bowl is 15 over the lip: open at 30 over it, solid at 5.
         int outside = (int) high.centreX() + 65;
-        assertTrue(carve.compute(new DensityFunction.SinglePointContext(outside, 127 + 30, (int) high.centreZ())) < 0);
-        assertTrue(carve.compute(new DensityFunction.SinglePointContext(outside, 127 + 5, (int) high.centreZ())) > 0);
-        assertEquals(-1, carve.rock().compute(new DensityFunction.SinglePointContext((int) high.centreX(), 100, (int) high.centreZ())), 1e-9, "no rock in the clear air");
+        assertTrue(carve.valueAt(outside, 127 + 30, (int) high.centreZ()) < 0);
+        assertTrue(carve.valueAt(outside, 127 + 5, (int) high.centreZ()) > 0);
+        assertEquals(-1, carve.rock().valueAt((int) high.centreX(), 100, (int) high.centreZ()), 1e-9, "no rock in the clear air");
         assertTrue(carve.rock().isActive(high) && !carve.rock().isActive(low), "the rock shares what the carve knows of each cell");
     }
 }

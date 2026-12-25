@@ -13,10 +13,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import org.jetbrains.annotations.Nullable;
 
 /** Runs another processor list in place, so the city's reskin table is written once and shared by every piece list. */
-public final class NestedProcessorListProcessor extends StructureProcessor {
+public final class NestedProcessorListProcessor /*? if <26.1 {*/ extends /*?} else {*/ /*implements *//*?}*/ StructureProcessor {
     public static final MapCodec<NestedProcessorListProcessor> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             StructureProcessorType.LIST_CODEC.fieldOf("list").forGetter(processor -> processor.list)
     ).apply(i, NestedProcessorListProcessor::new));
+    //? if <26.1
     public static final StructureProcessorType<NestedProcessorListProcessor> TYPE = () -> CODEC;
 
     private final Holder<StructureProcessorList> list;
@@ -31,7 +32,7 @@ public final class NestedProcessorListProcessor extends StructureProcessor {
             LevelReader level,
             BlockPos offset,
             BlockPos pos,
-            StructureBlockInfo original,
+            /*? if <26.1 {*/ StructureBlockInfo /*?} else {*/ /*BlockPos *//*?}*/ original,
             StructureBlockInfo current,
             StructurePlaceSettings settings) {
         StructureBlockInfo result = current;
@@ -45,7 +46,13 @@ public final class NestedProcessorListProcessor extends StructureProcessor {
     }
 
     @Override
+    //? if <26.1 {
     protected StructureProcessorType<?> getType() {
         return TYPE;
     }
+    //?} else {
+    /*public MapCodec<NestedProcessorListProcessor> codec() {
+        return CODEC;
+    }
+    *///?}
 }

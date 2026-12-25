@@ -12,6 +12,7 @@ import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -23,6 +24,10 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(StructureCheck.class)
 abstract class StructureCheckMixin {
+    // The chunk once more, packed, which only the older method is given.
+    @Unique
+    private static final String LAST_ARGUMENT = /*? if <26.1 {*/ "J" /*?} else {*/ /*"" *//*?}*/;
+
     @Shadow
     @Final
     private RandomState randomState;
@@ -32,13 +37,13 @@ abstract class StructureCheckMixin {
             method = "checkStart",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/levelgen/structure/StructureCheck;tryLoadFromStorage(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/Structure;ZJ)Lnet/minecraft/world/level/levelgen/structure/StructureCheckResult;"))
+                    target = "Lnet/minecraft/world/level/levelgen/structure/StructureCheck;tryLoadFromStorage(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/Structure;Z" + LAST_ARGUMENT + ")Lnet/minecraft/world/level/levelgen/structure/StructureCheckResult;"))
     private StructureCheckResult verdantDeep$noCityWhereNoHole(
-            StructureCheck check, ChunkPos chunk, Structure structure, boolean skipKnown, long packedChunk, Operation<StructureCheckResult> original) {
+            StructureCheck check, ChunkPos chunk, Structure structure, boolean skipKnown/*? if <26.1 {*/, long packedChunk/*?}*/, Operation<StructureCheckResult> original) {
         if (structure instanceof RavineCityStructure
                 && !((RavineFootprintHolder) (Object) randomState).verdantDeep$footprint().contains(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ())) {
             return StructureCheckResult.START_NOT_PRESENT;
         }
-        return original.call(check, chunk, structure, skipKnown, packedChunk);
+        return original.call(check, chunk, structure, skipKnown/*? if <26.1 {*/, packedChunk/*?}*/);
     }
 }

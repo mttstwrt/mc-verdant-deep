@@ -53,7 +53,7 @@ final class WallBowlLip {
                 if (fillHeel && !space(level, footprint, chunk, heel, clearance)) {
                     continue;
                 }
-                if ((!fillHeel && (!support.isSolidRender(level, heel) || !support.getFluidState().isEmpty()))
+                if ((!fillHeel && (!SolidBlocks.fills(support, level, heel) || !support.getFluidState().isEmpty()))
                         || WallBowlSupport.mayCarryFall(level, chunk, fillHeel ? heel : bed)) {
                     continue;
                 }

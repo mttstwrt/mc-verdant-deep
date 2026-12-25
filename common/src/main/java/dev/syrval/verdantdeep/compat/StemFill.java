@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,9 +24,9 @@ final class StemFill {
     private StemFill() {}
 
     /** Fills a chunk that has been carved and not yet decorated. */
-    static void inChunk(RavineFootprint footprint, ChunkAccess chunk, RandomSource draws) {
+    static void inChunk(RavineFootprint footprint, LevelAccessor level, ChunkAccess chunk, RandomSource draws) {
         // The heightmap gives the highest solid block, and the city and features have not yet changed it.
-        fill(footprint, chunk.getPos(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(), draws, new Target() {
+        fill(footprint, level, chunk.getPos(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(), draws, new Target() {
             @Override
             public BlockGetter blocks() {
                 return chunk;
@@ -38,14 +39,14 @@ final class StemFill {
 
             @Override
             public void set(BlockPos pos, BlockState state) {
-                chunk.setBlockState(pos, state, false);
+                DiscPainter.write(chunk, pos, state);
             }
         });
     }
 
     /** Fills one chunk of a level after its decoration. */
     static void inLevel(RavineFootprint footprint, WorldGenLevel level, ChunkPos chunkPos, RandomSource draws) {
-        fill(footprint, chunkPos, level.getMinBuildHeight(), level.getMaxBuildHeight(), draws, new Target() {
+        fill(footprint, level, chunkPos, level.getMinBuildHeight(), level.getMaxBuildHeight(), draws, new Target() {
             @Override
             public BlockGetter blocks() {
                 return level;
@@ -73,7 +74,7 @@ final class StemFill {
         void set(BlockPos pos, BlockState state);
     }
 
-    private static void fill(RavineFootprint footprint, ChunkPos chunkPos, int minY, int maxY, RandomSource draws, Target target) {
+    private static void fill(RavineFootprint footprint, LevelAccessor level, ChunkPos chunkPos, int minY, int maxY, RandomSource draws, Target target) {
         var pos = new BlockPos.MutableBlockPos();
         BlockGetter blocks = target.blocks();
         footprint.forEachStemBlock(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), minY, maxY, (x, y, z, block) -> {

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.nio.charset.StandardCharsets;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
 import org.junit.jupiter.api.Test;
 
 /** A disc's theme: how it is written, which one a disc gets, where its biome reaches and where it grows things. */
@@ -321,12 +323,17 @@ class DiscThemeTest {
         assertEquals(expected, places[0], 0.25 * expected, "places on the top, one in 6 asked for where the patches are as thick as on average");
     }
 
+    /** One block as a settings file writes it, which differs between Minecraft versions. */
+    static JsonElement provider(Block block) {
+        return BlockStateProvider.CODEC.encodeStart(JsonOps.INSTANCE, BlockStateProvider.simple(block)).getOrThrow();
+    }
+
     @Test
     void aThemeWithWaterNeedsAPaletteForTheGroundThatHoldsIt() {
         String water = "\"water\": {\"ponds\": 0.3}";
-        String grass = "{\"thickness\": 1, \"block\": {\"type\": \"minecraft:simple_state_provider\", \"state\": {\"Name\": \"minecraft:grass_block\"}}}";
-        String dirt = "{\"thickness\": 2, \"block\": {\"type\": \"minecraft:simple_state_provider\", \"state\": {\"Name\": \"minecraft:dirt\"}}}";
-        String stone = "\"body\": {\"type\": \"minecraft:simple_state_provider\", \"state\": {\"Name\": \"minecraft:stone\"}}";
+        String grass = "{\"thickness\": 1, \"block\": " + provider(Blocks.GRASS_BLOCK) + "}";
+        String dirt = "{\"thickness\": 2, \"block\": " + provider(Blocks.DIRT) + "}";
+        String stone = "\"body\": " + provider(Blocks.STONE) + "";
         assertTrue(DiscTheme.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"weight\": 1, " + water + "}")).isError(),
                 "left as the terrain's rock, the ground round a pond may be a cave");
         assertTrue(DiscTheme.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"weight\": 1, \"palette\": {\"top\": [" + grass + "]}, " + water + "}")).isError(),

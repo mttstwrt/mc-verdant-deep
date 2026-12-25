@@ -29,7 +29,7 @@ public final class BasiliskEntities {
             .sized(0.9F, 0.9F)
             .clientTrackingRange(10)
             .updateInterval(1)
-            .build("basilisk"));
+            .build(key("basilisk")));
 
     // Segments are plain entities (hitboxes only), not NeoForge PartEntity, so Fabric works too.
     public static final RegistrySupplier<EntityType<BasiliskSegment>> SEGMENT = ENTITIES.register("basilisk_segment",
@@ -40,7 +40,7 @@ public final class BasiliskEntities {
             .noSave()
             .noSummon()
             .fireImmune()
-            .build("basilisk_segment"));
+            .build(key("basilisk_segment")));
 
     public static final Supplier<SoundEvent> SND_AMBIENT = sound("entity.basilisk.ambient");
     public static final Supplier<SoundEvent> SND_HURT = sound("entity.basilisk.hurt");
@@ -50,6 +50,17 @@ public final class BasiliskEntities {
     public static final Supplier<SoundEvent> SND_SLITHER = sound("entity.basilisk.slither");
 
     private BasiliskEntities() {}
+
+    // Before 26.1 an entity type is built with a name, which only its data fixers use.
+    //? if <26.1 {
+    private static String key(String id) {
+        return id;
+    }
+    //?} else {
+    /*private static net.minecraft.resources.ResourceKey<EntityType<?>> key(String id) {
+        return net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, VerdantDeep.id(id));
+    }
+    *///?}
 
     private static Supplier<SoundEvent> sound(String id) {
         return SOUNDS.register(id, () -> SoundEvent.createVariableRangeEvent(VerdantDeep.id(id)));

@@ -4,6 +4,7 @@ import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Aquifer;
+//? if <26.1
 import net.minecraft.world.level.levelgen.DensityFunction;
 
 /**
@@ -19,12 +20,18 @@ public record FootprintAquifer(Aquifer delegate, RavineFootprint footprint) impl
     }
 
     @Override
+    //? if <26.1 {
     public BlockState computeSubstance(DensityFunction.FunctionContext context, double density) {
+        int x = context.blockX();
+        int y = context.blockY();
+        int z = context.blockZ();
+    //?} else
+    //public BlockState computeSubstance(int x, int y, int z, double density) {
         // Vanilla treats density > 0 as solid and leaves it to the default block; only open blocks are ours.
-        if (density <= 0 && footprint.isOpen(context)) {
+        if (density <= 0 && footprint.isOpen(x, y, z)) {
             return AIR;
         }
-        return delegate.computeSubstance(context, density);
+        return delegate.computeSubstance(/*? if <26.1 {*/ context /*?} else {*/ /*x, y, z *//*?}*/, density);
     }
 
     // May be stale after we answered AIR, which is harmless: the generator only schedules ticks for fluid blocks.

@@ -58,6 +58,6 @@ abstract class NoiseBasedChunkGeneratorMixin {
             ChunkAccess chunk,
             GenerationStep.Carving step,
             CallbackInfo ci) {
-        DiscPainter.paint(random, chunk, seed);
+        DiscPainter.paint(region, random, chunk, seed);
     }
 }

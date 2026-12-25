@@ -1,0 +1,9 @@
+// Only DataFiles, which the nodes' processResources tasks run the mod's data files through.
+plugins {
+    id 'groovy'
+}
+
+dependencies {
+    implementation gradleApi()
+    implementation localGroovy()
+}

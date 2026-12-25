@@ -12,12 +12,11 @@ import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.HolderSet;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -37,10 +36,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
-import net.minecraft.world.level.levelgen.placement.BiomeFilter;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
-import net.minecraft.world.level.levelgen.placement.PlacementContext;
-import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 
 /**
  * Grows things on the discs of one chunk: what each disc's theme asks for itself, and then the features of the biome the
@@ -134,7 +130,7 @@ public final class DiscGrower {
 
     // The same feature vanilla froze the chunk with, which lays snow only where it is cold and finds none yet.
     private static void freezeAgain(WorldGenLevel level, ChunkGenerator generator, ChunkPos chunkPos, WorldgenRandom draws) {
-        level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getHolder(FREEZE_TOP_LAYER).ifPresent(freeze ->
+        level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE).get(FREEZE_TOP_LAYER).ifPresent(freeze ->
                 freeze.value().place(level, generator, draws, new BlockPos(chunkPos.getMinBlockX(), level.getMinBuildHeight(), chunkPos.getMinBlockZ())));
     }
 
@@ -203,14 +199,14 @@ public final class DiscGrower {
     // A spring is a feature given a block in the wall behind a disc. The wall is whatever the terrain left there, so the
     // feature is the judge of whether a place will do, and the places reckoned for it are tried until one does.
     private static void openSprings(WorldGenLevel level, ChunkGenerator generator, RavineFootprint footprint, ChunkPos chunkPos, WorldgenRandom draws) {
-        Registry<ConfiguredFeature<?, ?>> features = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
+        HolderLookup.RegistryLookup<ConfiguredFeature<?, ?>> features = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE);
         footprint.forEachSpring(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), new DiscSpringSink() {
             private Optional<Holder.Reference<ConfiguredFeature<?, ?>>> spring = Optional.empty();
             private boolean open;
 
             @Override
             public void begin(ResourceKey<ConfiguredFeature<?, ?>> feature) {
-                spring = features.getHolder(feature);
+                spring = features.get(feature);
                 open = false;
             }
 
@@ -227,13 +223,13 @@ public final class DiscGrower {
     // The parent biome's features, read now: the list is whatever the parent has after other mods have changed it.
     private static void growInherited(
             WorldGenLevel level, ChunkGenerator generator, RavineFootprint footprint, ChunkPos chunkPos, WorldgenRandom draws, long decorationSeed) {
-        Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        HolderLookup.RegistryLookup<Biome> biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
         // Vanilla starts every feature of a chunk from its lowest corner and lets the feature's own rules spread it out.
         BlockPos origin = new BlockPos(chunkPos.getMinBlockX(), level.getMinBuildHeight(), chunkPos.getMinBlockZ());
         int[] plots = {0};
         footprint.forEachInheritingDisc(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), (inherits, plot) -> {
             int plotIndex = plots[0]++;
-            Optional<Holder.Reference<Biome>> parent = biomes.getHolder(inherits.biome());
+            Optional<Holder.Reference<Biome>> parent = biomes.get(inherits.biome());
             if (parent.isEmpty()) {
                 return;
             }
@@ -264,23 +260,14 @@ public final class DiscGrower {
         });
     }
 
-    /**
-     * Runs a placed feature the way vanilla does, with two changes. Its placement rules ask a {@link DiscPlacementContext} for
-     * the ground, so they find the disc. And where a rule asks whether the biome at the place lists the feature, the answer
-     * is whether the place is this disc's: the disc's own biome lists nothing, which is what keeps other biomes' features off
-     * it, so the usual question would turn away the very features the disc inherits.
-     */
+    // Runs a placed feature with the disc as its ground (see DiscPlacement).
     private static void placeOnPlot(PlacedFeature placed, WorldGenLevel level, ChunkGenerator generator, WorldgenRandom draws, BlockPos origin, DiscPlot plot) {
-        PlacementContext context = new DiscPlacementContext(level, generator, placed, plot);
-        Stream<BlockPos> places = Stream.of(origin);
-        for (PlacementModifier rule : placed.placement()) {
-            places = rule instanceof BiomeFilter
-                    ? places.filter(pos -> plot.owns(pos.getX(), pos.getY(), pos.getZ()))
-                    : places.flatMap(pos -> rule.getPositions(context, draws, pos));
-        }
         ConfiguredFeature<?, ?> feature = placed.feature().value();
-        // Asked again at the end, since a feature with no biome rule of its own would otherwise land anywhere in the chunk.
-        places.filter(pos -> plot.owns(pos.getX(), pos.getY(), pos.getZ())).forEach(pos -> {
+        DiscPlacement.forEachPlace(placed, level, generator, draws, origin, plot, pos -> {
+            // Asked again at the end, since a feature with no biome rule of its own would otherwise land anywhere in the chunk.
+            if (!plot.owns(pos.getX(), pos.getY(), pos.getZ())) {
+                return;
+            }
             TreeAttempts attempt = TreeAttempts.before(level, feature, pos);
             boolean grew = feature.place(level, generator, draws, pos);
             if (attempt != null) {
@@ -292,13 +279,13 @@ public final class DiscGrower {
     // Places a feature where a disc's theme or a hole's roots grow one, if the place is still what it was reckoned to be.
     // What it grows for is named in the log of tree attempts.
     private static DiscGrowthSink placing(WorldGenLevel level, ChunkGenerator generator, WorldgenRandom draws, String from) {
-        Registry<ConfiguredFeature<?, ?>> features = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
+        HolderLookup.RegistryLookup<ConfiguredFeature<?, ?>> features = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE);
         return (x, y, z, feature, on) -> {
             BlockPos pos = new BlockPos(x, y, z);
             if (level.isOutsideBuildHeight(pos)) {
                 return;
             }
-            features.getHolder(feature).ifPresent(found -> {
+            features.get(feature).ifPresent(found -> {
                 TreeAttempts attempt = TreeAttempts.before(level, found.value(), pos);
                 if (!isOnItsSurface(level, pos, on)) {
                     if (attempt != null) {

@@ -10,7 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
-import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
+//? if <26.1
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 
 /**
@@ -24,16 +24,17 @@ public final class DiscRuinsPlacement extends RandomSpreadStructurePlacement {
     public static final MapCodec<DiscRuinsPlacement> CODEC = RecordCodecBuilder.mapCodec(i -> placementCodec(i)
             .and(DiscSites.CODEC.optionalFieldOf("sites", DiscSites.RUINS).forGetter(placement -> placement.sites))
             .apply(i, DiscRuinsPlacement::new));
+    //? if <26.1
     public static final StructurePlacementType<DiscRuinsPlacement> TYPE = () -> CODEC;
 
     private final DiscSites sites;
 
     private DiscRuinsPlacement(
             Vec3i locateOffset,
-            StructurePlacement.FrequencyReductionMethod frequencyReductionMethod,
+            FrequencyReductionMethod frequencyReductionMethod,
             float frequency,
             int salt,
-            Optional<StructurePlacement.ExclusionZone> exclusionZone,
+            Optional<ExclusionZone> exclusionZone,
             DiscSites sites) {
         super(locateOffset, frequencyReductionMethod, frequency, salt, exclusionZone, 1, 0, RandomSpreadType.LINEAR);
         this.sites = sites;
@@ -51,7 +52,15 @@ public final class DiscRuinsPlacement extends RandomSpreadStructurePlacement {
     }
 
     @Override
+    //? if <26.1 {
     public StructurePlacementType<?> type() {
         return TYPE;
     }
+    //?} else {
+    /*// Vanilla's class names its own type here, though all the game does with the codec is look it up and encode with it.
+    @SuppressWarnings("unchecked")
+    public MapCodec<RandomSpreadStructurePlacement> codec() {
+        return (MapCodec<RandomSpreadStructurePlacement>) (MapCodec<?>) CODEC;
+    }
+    *///?}
 }

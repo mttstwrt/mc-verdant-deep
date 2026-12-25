@@ -280,13 +280,13 @@ record WallBowlSupport(List<BlockPos> blocks, List<BlockPos> anchors, int reach,
     }
 
     static boolean wallRock(WorldGenLevel level, RavineFootprint footprint, BlockPos pos, BlockState state) {
-        return state.isSolidRender(level, pos) && state.getFluidState().isEmpty() && !state.hasBlockEntity()
+        return SolidBlocks.fills(state, level, pos) && state.getFluidState().isEmpty() && !state.hasBlockEntity()
                 && !(state.getBlock() instanceof FallingBlock) && footprint.isTerrainAt(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    static boolean inRegion(WorldGenLevel level, ChunkPos chunk, BlockPos pos) {
-        return !level.isOutsideBuildHeight(pos) && Math.abs((pos.getX() >> 4) - chunk.x) <= 1
-                && Math.abs((pos.getZ() >> 4) - chunk.z) <= 1;
+    static boolean inRegion(WorldGenLevel level, ChunkPos chunkPos, BlockPos pos) {
+        return !level.isOutsideBuildHeight(pos) && Math.abs((pos.getX() >> 4) - chunkPos.x) <= 1
+                && Math.abs((pos.getZ() >> 4) - chunkPos.z) <= 1;
     }
 
     static boolean canBuild(WorldGenLevel level, RavineFootprint footprint, BlockPos pos) {

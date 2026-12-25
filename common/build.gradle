@@ -1,16 +1,22 @@
+import dev.syrval.verdantdeep.build.DataFiles
+
 architectury {
     common rootProject.enabled_platforms.split(',')
 }
 
 dependencies {
     // Needed on the compile classpath for Architectury's annotations; the purity check bans loader imports in sources.
-    modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
-    modImplementation "dev.architectury:architectury:$rootProject.architectury_api_version"
+    def mod = obfuscated ? 'modImplementation' : 'implementation'
+    "$mod" "net.fabricmc:fabric-loader:$project.fabric_loader_version"
+    "$mod" "dev.architectury:architectury:$project.architectury_api_version"
     // The gas library is required at run time; this compiles against its API jar alone, which is in Mojang's names already,
     // so it is plain compileOnly and not a mod* configuration (which would remap it). Its classes ship in the library's jar.
-    compileOnly "dev.syrval.volumetrics:volumetrics-api:$rootProject.volumetrics_api_version"
-    // Tests that load a class naming an API type (VerdantDeep registers its placement rule) need the jar at run time too.
-    testRuntimeOnly "dev.syrval.volumetrics:volumetrics-api:$rootProject.volumetrics_api_version"
+    // Only the versions the library is built for have it; the others leave out the package `gas`.
+    if (project.hasProperty('volumetrics_api_version')) {
+        compileOnly "dev.syrval.volumetrics:volumetrics-api:$project.volumetrics_api_version"
+        // Tests that load a class naming an API type (VerdantDeep registers its placement rule) need the jar at run time too.
+        testRuntimeOnly "dev.syrval.volumetrics:volumetrics-api:$project.volumetrics_api_version"
+    }
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -19,6 +25,11 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // The hole's shape tests measure thousands of discs each, and every version runs them all.
+    maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors() - 1)
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(project.java_version as int)
+    }
 }
 
 // Stamps the jar with the commit it was built from, so the mod can log which build is running.
@@ -30,6 +41,31 @@ def gitDirty = providers.exec {
     commandLine 'git', 'status', '--porcelain', '--untracked-files=no'
     ignoreExitValue = true
 }.standardOutput.asText.map { !it.trim().isEmpty() }.orElse(false)
+
+// The data files as this Minecraft version reads them (DataFiles).
+def versionData = { SourceSet set, String taskName ->
+    def source = rootProject.file("common/src/$set.name/resources")
+    def to = layout.buildDirectory.dir("generated/data/$set.name")
+    def minecraft = project.minecraft_version
+    def written = tasks.register(taskName) {
+        inputs.dir(source)
+        inputs.property('minecraft', minecraft)
+        outputs.dir(to)
+        doLast {
+            new DataFiles(minecraft).write(source, to.get().asFile)
+        }
+    }
+    tasks.named(set.processResourcesTaskName) {
+        // In place of the shared folder, which Stonecutter copies for the versions that are not active. The version's own
+        // folder is a source of its own and stays.
+        def shared = [source.toPath(), layout.buildDirectory.dir("generated/stonecutter/$set.name/resources").get().asFile.toPath()]
+        exclude { file -> !file.directory && shared.any { file.file.toPath().startsWith(it) } }
+        from(written)
+        includeEmptyDirs = false
+    }
+}
+versionData(sourceSets.main, 'versionData')
+versionData(sourceSets.test, 'versionTestData')
 
 processResources {
     inputs.property('gitCommit', gitCommit)
