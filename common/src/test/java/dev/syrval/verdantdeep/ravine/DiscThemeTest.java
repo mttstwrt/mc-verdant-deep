@@ -82,7 +82,7 @@ class DiscThemeTest {
             var disc = theme.biome().orElseThrow().location();
             boolean interior = theme.only().allowWhere(false);
             float expected = switch (disc.getPath()) {
-                case "disc_crystal" -> 0.8F;
+                case "disc_crystal", "disc_deep_dark" -> 0.8F;
                 case "disc_lava" -> 2F;
                 default -> temperature(theme.inherits().orElseThrow().biome().location());
             };

@@ -3640,6 +3640,863 @@
           }
         ]
       }
+    },
+    {
+      "biome": "verdant_deep:disc_deep_dark",
+      "weight": 1,
+      "by_height": {
+        "bottom": 1.5,
+        "top": 0.3
+      },
+      "only": {
+        "where": "underground",
+        "height": {
+          "max": 0.7
+        }
+      },
+      "palette": {
+        "top": [
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861655,
+              "noise": {
+                "firstOctave": -5,
+                "amplitudes": [
+                  0.7,
+                  1.0,
+                  0.5,
+                  0.3
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:cobbled_deepslate"},
+                {"Name": "minecraft:cobbled_deepslate"},
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"}
+              ]
+            }
+          },
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861656,
+              "noise": {
+                "firstOctave": -5,
+                "amplitudes": [
+                  1.0,
+                  0.5
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:cobbled_deepslate"},
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:deepslate"}
+              ]
+            }
+          },
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}
+            }
+          }
+        ],
+        "underside": [
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861657,
+              "noise": {
+                "firstOctave": -5,
+                "amplitudes": [
+                  1.0,
+                  0.5
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:sculk"},
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:cobbled_deepslate"},
+                {"Name": "minecraft:deepslate"},
+                {"Name": "minecraft:sculk"}
+              ]
+            }
+          }
+        ],
+        "body": {
+          "type": "minecraft:simple_state_provider",
+          "state": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}
+        },
+        "stem": {
+          "surface": [
+            {
+              "thickness": 1,
+              "block": {
+                "type": "minecraft:weighted_state_provider",
+                "entries": [
+                  {
+                    "data": {"Name": "minecraft:deepslate"},
+                    "weight": 4
+                  },
+                  {
+                    "data": {"Name": "minecraft:cobbled_deepslate"},
+                    "weight": 2
+                  },
+                  {
+                    "data": {"Name": "minecraft:sculk"},
+                    "weight": 3
+                  }
+                ]
+              }
+            }
+          ],
+          "core": {
+            "type": "minecraft:simple_state_provider",
+            "state": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}
+          }
+        }
+      },
+      "water": {
+        "ponds": 0.12,
+        "pond_size": 14
+      },
+      "growth": [
+        {
+          "feature": "verdant_deep:disc/sculk_catalyst",
+          "every": 350,
+          "rim_fade": {
+            "width": 5,
+            "to": 8
+          }
+        },
+        {
+          "feature": "verdant_deep:disc/sculk_sensor",
+          "every": 450
+        },
+        {
+          "feature": "minecraft:sculk_vein",
+          "every": 20
+        },
+        {
+          "feature": "minecraft:sculk_vein",
+          "every": 20,
+          "on": "underside"
+        },
+        {
+          "feature": "minecraft:sculk_vein",
+          "every": 12,
+          "on": "rim"
+        }
+      ],
+      "ground": {
+        "mounds": {
+          "height": 2,
+          "size": 18,
+          "cover": 0.25
+        },
+        "outcrops": {
+          "height": 5,
+          "size": 7,
+          "cover": 0.06,
+          "block": {
+            "type": "minecraft:weighted_state_provider",
+            "entries": [
+              {
+                "data": {"Name": "minecraft:cobbled_deepslate"},
+                "weight": 3
+              },
+              {
+                "data": {"Name": "minecraft:deepslate"},
+                "weight": 3
+              },
+              {
+                "data": {"Name": "minecraft:cracked_deepslate_tiles"},
+                "weight": 1
+              },
+              {
+                "data": {"Name": "minecraft:cracked_deepslate_bricks"},
+                "weight": 1
+              },
+              {
+                "data": {"Name": "minecraft:sculk"},
+                "weight": 2
+              }
+            ]
+          }
+        }
+      },
+      "troves": {
+        "chance": 1,
+        "every": 3333,
+        "by_height": {
+          "bottom": 1.3,
+          "top": 1
+        },
+        "loot": {
+          "mix": [
+            {
+              "table": "minecraft:chests/abandoned_mineshaft",
+              "weight": 1,
+              "by_height": {
+                "bottom": 0,
+                "top": 2
+              }
+            },
+            {
+              "table": "minecraft:chests/end_city_treasure",
+              "weight": 1,
+              "by_height": {
+                "bottom": 2,
+                "top": 0
+              }
+            },
+            {
+              "table": "minecraft:chests/simple_dungeon",
+              "weight": 3,
+              "by_height": {
+                "bottom": 1,
+                "top": 1
+              }
+            },
+            {
+              "table": "minecraft:chests/stronghold_corridor",
+              "weight": 3,
+              "by_height": {
+                "bottom": 1,
+                "top": 1
+              }
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_troves/cairn",
+            "weight": 1
+          },
+          {
+            "pool": "verdant_deep:disc_troves/marker",
+            "weight": 1
+          },
+          {
+            "pool": "verdant_deep:disc_troves/hoard",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.5,
+              "top": 0
+            },
+            "groups": [
+              "hoard"
+            ]
+          },
+          {
+            "pool": "verdant_deep:disc_troves/nest",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.8,
+              "top": 0.1
+            },
+            "sink": 3,
+            "groups": [
+              "nest"
+            ]
+          },
+          {
+            "pool": "verdant_deep:disc_troves/hoard_nest",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.4,
+              "top": 0
+            },
+            "sink": 3,
+            "groups": [
+              "hoard",
+              "nest"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "biome": "verdant_deep:disc_pale_garden",
+      "since": "1.21.4",
+      "inherits": {
+        "biome": "minecraft:pale_garden",
+        "without_features": [
+          "minecraft:pale_garden_vegetation"
+        ]
+      },
+      "weight": 2,
+      "only": {
+        "where": "underground",
+        "height": {
+          "min": 0.35
+        }
+      },
+      "palette": {
+        "bowl_plants": [
+          {"Name": "minecraft:pale_moss_carpet"},
+          {"Name": "minecraft:short_grass"},
+          {"Name": "minecraft:closed_eyeblossom"}
+        ],
+        "top": [
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861658,
+              "noise": {
+                "firstOctave": -5,
+                "amplitudes": [
+                  1.0,
+                  0.5
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:grass_block"},
+                {"Name": "minecraft:grass_block"},
+                {"Name": "minecraft:grass_block"},
+                {"Name": "minecraft:pale_moss_block"},
+                {"Name": "minecraft:pale_moss_block"},
+                {"Name": "minecraft:grass_block"},
+                {"Name": "minecraft:grass_block"},
+                {"Name": "minecraft:coarse_dirt"}
+              ]
+            }
+          },
+          {
+            "thickness": 2,
+            "block": {
+              "type": "minecraft:simple_state_provider",
+              "state": {"Name": "minecraft:dirt"}
+            }
+          }
+        ],
+        "body": {
+          "type": "minecraft:simple_state_provider",
+          "state": {"Name": "minecraft:stone"}
+        }
+      },
+      "water": {
+        "ponds": 0.06,
+        "pond_size": 12
+      },
+      "growth": [
+        {
+          "feature": "minecraft:pale_oak_creaking",
+          "every": 150,
+          "rim_fade": {
+            "width": 10,
+            "to": 0.15,
+            "wander": 0.8,
+            "reach": 0.25
+          }
+        },
+        {
+          "feature": "minecraft:pale_oak",
+          "every": 30,
+          "patches": {
+            "size": 30,
+            "cover": 0.7
+          },
+          "rim_fade": {
+            "width": 10,
+            "to": 0.15,
+            "wander": 0.8,
+            "reach": 0.25
+          }
+        },
+        {
+          "feature": "minecraft:pale_moss_patch",
+          "every": 90
+        },
+        {
+          "feature": "verdant_deep:disc/eyeblossoms",
+          "every": 260
+        },
+        {
+          "feature": "verdant_deep:disc/glow_lichen_high",
+          "every": 72,
+          "patches": {
+            "size": 30,
+            "cover": 0.7
+          }
+        },
+        {
+          "feature": "verdant_deep:disc/pale_moss_hanging",
+          "every": 10,
+          "on": "underside"
+        },
+        {
+          "feature": "verdant_deep:disc/glow_lichen_high",
+          "every": 48,
+          "on": "underside"
+        },
+        {
+          "feature": "verdant_deep:disc/rim_bush_pale_oak",
+          "every": 12,
+          "on": "rim",
+          "patches": {
+            "size": 14,
+            "cover": 0.5
+          }
+        }
+      ],
+      "wildness": {
+        "min": 0.6,
+        "max": 1.3
+      },
+      "ground": {
+        "mounds": {
+          "height": 2,
+          "size": 18,
+          "cover": 0.25
+        }
+      },
+      "ruins": {
+        "chance": 0.6,
+        "every": 4000,
+        "by_height": {
+          "bottom": 1.8,
+          "top": 0.7
+        },
+        "loot": {
+          "depth": 2,
+          "distance": 1,
+          "tables": [
+            {
+              "table": "minecraft:chests/jungle_temple",
+              "from": 0
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_ruins/pillar",
+            "weight": 6
+          },
+          {
+            "pool": "verdant_deep:disc_ruins/chamber",
+            "weight": 4
+          },
+          {
+            "pool": "verdant_deep:disc_ruins/statue",
+            "weight": 3
+          },
+          {
+            "pool": "verdant_deep:disc_ruins/hut",
+            "weight": 3,
+            "by_height": {
+              "bottom": 0.6,
+              "top": 1.6
+            },
+            "sink": 1
+          },
+          {
+            "pool": "verdant_deep:disc_ruins/rubble",
+            "weight": 4,
+            "by_height": {
+              "bottom": 0.5,
+              "top": 2
+            }
+          }
+        ],
+        "structures": [
+          {
+            "tag": "#verdant_deep:on_discs/jungle",
+            "weight": 5
+          }
+        ]
+      },
+      "troves": {
+        "chance": 1,
+        "every": 3333,
+        "by_height": {
+          "bottom": 1.3,
+          "top": 1
+        },
+        "loot": {
+          "mix": [
+            {
+              "table": "minecraft:chests/abandoned_mineshaft",
+              "weight": 1,
+              "by_height": {
+                "bottom": 0,
+                "top": 2
+              }
+            },
+            {
+              "table": "minecraft:chests/end_city_treasure",
+              "weight": 1,
+              "by_height": {
+                "bottom": 2,
+                "top": 0
+              }
+            },
+            {
+              "table": "minecraft:chests/woodland_mansion",
+              "weight": 6,
+              "by_height": {
+                "bottom": 1,
+                "top": 1
+              }
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_troves/cairn",
+            "weight": 1
+          },
+          {
+            "pool": "verdant_deep:disc_troves/marker",
+            "weight": 1
+          },
+          {
+            "pool": "verdant_deep:disc_troves/hoard",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.5,
+              "top": 0
+            },
+            "groups": [
+              "hoard"
+            ]
+          },
+          {
+            "pool": "verdant_deep:disc_troves/nest",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.8,
+              "top": 0.1
+            },
+            "sink": 3,
+            "groups": [
+              "nest"
+            ]
+          },
+          {
+            "pool": "verdant_deep:disc_troves/hoard_nest",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.4,
+              "top": 0
+            },
+            "sink": 3,
+            "groups": [
+              "hoard",
+              "nest"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "biome": "verdant_deep:disc_sulfur_caves",
+      "since": "26.2",
+      "inherits": {
+        "biome": "minecraft:sulfur_caves"
+      },
+      "weight": 2,
+      "by_height": {
+        "bottom": 1.5,
+        "top": 0.5
+      },
+      "only": {
+        "where": "underground"
+      },
+      "palette": {
+        "top": [
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861659,
+              "noise": {
+                "firstOctave": -5,
+                "amplitudes": [
+                  1.0,
+                  0.5
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:cinnabar"},
+                {"Name": "minecraft:cinnabar"},
+                {"Name": "minecraft:cinnabar"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:tuff"}
+              ]
+            }
+          },
+          {
+            "thickness": 2,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861660,
+              "noise": {
+                "firstOctave": -4,
+                "amplitudes": [
+                  1.0,
+                  0.5
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:cinnabar"},
+                {"Name": "minecraft:sulfur"}
+              ]
+            }
+          }
+        ],
+        "underside": [
+          {
+            "thickness": 1,
+            "block": {
+              "type": "minecraft:noise_provider",
+              "seed": 1094861661,
+              "noise": {
+                "firstOctave": -5,
+                "amplitudes": [
+                  1.0,
+                  0.5
+                ]
+              },
+              "scale": 1.0,
+              "states": [
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:sulfur"},
+                {"Name": "minecraft:cinnabar"},
+                {"Name": "minecraft:sulfur"}
+              ]
+            }
+          }
+        ],
+        "body": {
+          "type": "minecraft:simple_state_provider",
+          "state": {"Name": "minecraft:sulfur"}
+        },
+        "stem": {
+          "surface": [
+            {
+              "thickness": 1,
+              "block": {
+                "type": "minecraft:noise_provider",
+                "seed": 1094861662,
+                "noise": {
+                  "firstOctave": -4,
+                  "amplitudes": [
+                    1.0,
+                    0.5
+                  ]
+                },
+                "scale": 1.0,
+                "states": [
+                  {"Name": "minecraft:sulfur"},
+                  {"Name": "minecraft:sulfur"},
+                  {"Name": "minecraft:cinnabar"},
+                  {"Name": "minecraft:cinnabar"},
+                  {"Name": "minecraft:sulfur"}
+                ]
+              }
+            }
+          ],
+          "core": {
+            "type": "minecraft:simple_state_provider",
+            "state": {"Name": "minecraft:cinnabar"}
+          }
+        }
+      },
+      "water": {
+        "ponds": 0.3,
+        "pond_size": 16
+      },
+      "growth": [
+        {
+          "feature": "minecraft:sulfur_spike_cluster",
+          "every": 350
+        },
+        {
+          "feature": "minecraft:sulfur_spike",
+          "every": 16
+        },
+        {
+          "feature": "verdant_deep:disc/sulfur_vent",
+          "every": 60,
+          "on": "water"
+        },
+        {
+          "feature": "verdant_deep:disc/glow_lichen_high",
+          "every": 48,
+          "patches": {
+            "size": 24,
+            "cover": 0.7
+          }
+        },
+        {
+          "feature": "minecraft:sulfur_spike_cluster",
+          "every": 350,
+          "on": "underside"
+        },
+        {
+          "feature": "minecraft:sulfur_spike",
+          "every": 10,
+          "on": "underside"
+        },
+        {
+          "feature": "verdant_deep:disc/glow_lichen_high",
+          "every": 24,
+          "on": "underside"
+        }
+      ],
+      "wildness": {
+        "min": 0.6,
+        "max": 1.4
+      },
+      "ground": {
+        "mounds": {
+          "height": 3,
+          "size": 18,
+          "cover": 0.3
+        },
+        "outcrops": {
+          "height": 5,
+          "size": 6,
+          "cover": 0.05,
+          "block": {
+            "type": "minecraft:weighted_state_provider",
+            "entries": [
+              {
+                "data": {"Name": "minecraft:sulfur"},
+                "weight": 3
+              },
+              {
+                "data": {"Name": "minecraft:cinnabar"},
+                "weight": 2
+              }
+            ]
+          }
+        }
+      },
+      "troves": {
+        "chance": 1,
+        "every": 3333,
+        "by_height": {
+          "bottom": 1.3,
+          "top": 1
+        },
+        "loot": {
+          "mix": [
+            {
+              "table": "minecraft:chests/abandoned_mineshaft",
+              "weight": 1,
+              "by_height": {
+                "bottom": 0,
+                "top": 2
+              }
+            },
+            {
+              "table": "minecraft:chests/end_city_treasure",
+              "weight": 1,
+              "by_height": {
+                "bottom": 2,
+                "top": 0
+              }
+            },
+            {
+              "table": "minecraft:chests/simple_dungeon",
+              "weight": 3,
+              "by_height": {
+                "bottom": 1,
+                "top": 1
+              }
+            },
+            {
+              "table": "minecraft:chests/stronghold_crossing",
+              "weight": 3,
+              "by_height": {
+                "bottom": 1,
+                "top": 1
+              }
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_troves/cairn",
+            "weight": 1
+          },
+          {
+            "pool": "verdant_deep:disc_troves/marker",
+            "weight": 1
+          },
+          {
+            "pool": "verdant_deep:disc_troves/hoard",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.5,
+              "top": 0
+            },
+            "groups": [
+              "hoard"
+            ]
+          },
+          {
+            "pool": "verdant_deep:disc_troves/nest",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.8,
+              "top": 0.1
+            },
+            "sink": 3,
+            "groups": [
+              "nest"
+            ]
+          },
+          {
+            "pool": "verdant_deep:disc_troves/hoard_nest",
+            "weight": 1,
+            "by_height": {
+              "bottom": 0.4,
+              "top": 0
+            },
+            "sink": 3,
+            "groups": [
+              "hoard",
+              "nest"
+            ]
+          }
+        ]
+      }
     }
   ],
   "environment": {

@@ -10,6 +10,10 @@
     "verdant_deep:disc/rim_leaves",
     "verdant_deep:disc/rim_roots",
     "verdant_deep:disc/rim_tree",
-    "verdant_deep:disc/rim_vines"
+    "verdant_deep:disc/rim_vines",
+    {
+      "id": "verdant_deep:disc/rim_bush_pale_oak",
+      "required": false
+    }
   ]
 }

@@ -326,7 +326,7 @@ class DiscRuinsTest {
     void troveKindsRampWithDepthInEveryThemeThatHasThem() throws Exception {
         List<DiscRuins> withTroves = DiscThemeTest.shipped().discThemes().stream().flatMap(theme -> theme.troves().stream())
                 .filter(troves -> troves.kinds().stream().anyMatch(kind -> kind.pool().location().getPath().matches("disc_troves/(crystal_|lava_)?hoard"))).toList();
-        assertEquals(10, withTroves.size(), "lush, jungle, mangrove, crystal, lava, birch, spruce, badlands, cherry and lake");
+        assertEquals(DiscThemeTest.shipped().discThemes().size(), withTroves.size(), "every theme has troves");
         for (DiscRuins troves : withTroves) {
             for (double height : new double[] {0, 1}) {
                 double total = troves.kinds().stream().mapToDouble(kind -> kind.weight() * kind.byHeight().at(height)).sum();
@@ -347,13 +347,9 @@ class DiscRuinsTest {
     @Test
     void troveLootMixesShiftWithDepthInTheDirectionIntended() throws Exception {
         var themes = DiscThemeTest.shipped().discThemes();
-        assertEquals(10, themes.stream().filter(theme -> theme.troves().isPresent()).count());
         for (DiscTheme theme : themes) {
-            if (theme.troves().isEmpty()) {
-                continue;
-            }
             String name = theme.biome().orElseThrow().location().getPath();
-            List<DiscRuins.Loot.Weighted> mix = theme.troves().get().loot().mix();
+            List<DiscRuins.Loot.Weighted> mix = theme.troves().orElseThrow().loot().mix();
             assertFalse(mix.isEmpty(), name + " has a mix");
             Map<String, double[]> shares = new HashMap<>();
             for (int end = 0; end < 2; end++) {

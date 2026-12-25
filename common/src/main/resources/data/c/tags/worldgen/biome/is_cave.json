@@ -1,6 +1,11 @@
 {
   "replace": false,
   "values": [
-    "verdant_deep:disc_lush"
+    "verdant_deep:disc_lush",
+    "verdant_deep:disc_deep_dark",
+    {
+      "id": "verdant_deep:disc_sulfur_caves",
+      "required": false
+    }
   ]
 }

@@ -12,6 +12,18 @@
     "minecraft:mangrove_wood",
     "#minecraft:terracotta",
     "minecraft:birch_wood",
-    "minecraft:spruce_wood"
+    "minecraft:spruce_wood",
+    {
+      "id": "minecraft:pale_oak_wood",
+      "required": false
+    },
+    {
+      "id": "minecraft:sulfur",
+      "required": false
+    },
+    {
+      "id": "minecraft:cinnabar",
+      "required": false
+    }
   ]
 }

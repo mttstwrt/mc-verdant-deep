@@ -54,8 +54,9 @@ public final class BasiliskSpawning {
     /**
      * The look of a basilisk first appearing here (owner, 2026-12-24). In the city's cavern and on the hole's lowest layer of discs
      * it is the lantern. Above that, most take the main look of the disc's theme (cobra for jungle, lush and anything else,
-     * viper for mangrove, crowned for lava and crystal) and the rest take one of the other two at even odds. The biome is read
-     * through {@code accessor}, which during chunk generation is the generating region, not the level.
+     * viper for mangrove, crowned for lava and crystal, lantern for Deep Dark) and the rest take one of the others at even odds,
+     * the lantern only where it is the main look. The biome is read through {@code accessor}, which during chunk generation is
+     * the generating region, not the level.
      */
     public static BasiliskVariant variantAt(ServerLevelAccessor accessor, BlockPos pos, RandomSource random) {
         if (RavineFootprintHolder.of(accessor.getLevel()).atOrBelowLowestLayer(pos.getX(), pos.getY(), pos.getZ())) {
@@ -68,6 +69,7 @@ public final class BasiliskSpawning {
         BasiliskVariant[] others = switch (main) {
             case VIPER -> new BasiliskVariant[] {BasiliskVariant.COBRA, BasiliskVariant.CROWNED};
             case CROWNED -> new BasiliskVariant[] {BasiliskVariant.COBRA, BasiliskVariant.VIPER};
+            case LANTERN -> new BasiliskVariant[] {BasiliskVariant.COBRA, BasiliskVariant.CROWNED, BasiliskVariant.VIPER};
             default -> new BasiliskVariant[] {BasiliskVariant.CROWNED, BasiliskVariant.VIPER};
         };
         return others[random.nextInt(others.length)];
@@ -77,6 +79,7 @@ public final class BasiliskSpawning {
         return switch (biome.toString()) {
             case "verdant_deep:disc_mangrove" -> BasiliskVariant.VIPER;
             case "verdant_deep:disc_lava", "verdant_deep:disc_crystal" -> BasiliskVariant.CROWNED;
+            case "verdant_deep:disc_deep_dark" -> BasiliskVariant.LANTERN;
             default -> BasiliskVariant.COBRA;
         };
     }

@@ -4,6 +4,10 @@
     "verdant_deep:disc_mangrove",
     "verdant_deep:disc_birch",
     "verdant_deep:disc_cherry",
-    "verdant_deep:disc_lake"
+    "verdant_deep:disc_lake",
+    {
+      "id": "verdant_deep:disc_pale_garden",
+      "required": false
+    }
   ]
 }

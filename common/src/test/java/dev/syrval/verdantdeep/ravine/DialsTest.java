@@ -46,7 +46,9 @@ class DialsTest {
         try (var files = Files.list(Path.of(DialsTest.class.getResource(TAGS).toURI()))) {
             for (Path file : files.toList()) {
                 var ids = new HashSet<String>();
-                JsonParser.parseString(Files.readString(file)).getAsJsonObject().getAsJsonArray("values").forEach(id -> ids.add(id.getAsString()));
+                JsonParser.parseString(Files.readString(file)).getAsJsonObject().getAsJsonArray("values")
+                        // An id only some versions have is an object, so that it can be marked as not required.
+                        .forEach(id -> ids.add(id.isJsonObject() ? id.getAsJsonObject().get("id").getAsString() : id.getAsString()));
                 groups.put(file.getFileName().toString().replaceFirst("\\.json$", ""), ids);
             }
         }

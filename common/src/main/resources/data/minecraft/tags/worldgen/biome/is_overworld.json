@@ -10,6 +10,15 @@
     "verdant_deep:disc_spruce",
     "verdant_deep:disc_badlands",
     "verdant_deep:disc_cherry",
-    "verdant_deep:disc_lake"
+    "verdant_deep:disc_lake",
+    "verdant_deep:disc_deep_dark",
+    {
+      "id": "verdant_deep:disc_pale_garden",
+      "required": false
+    },
+    {
+      "id": "verdant_deep:disc_sulfur_caves",
+      "required": false
+    }
   ]
 }

@@ -12,6 +12,15 @@
     "minecraft:shroomlight",
     "minecraft:ochre_froglight",
     "minecraft:verdant_froglight",
-    "minecraft:pearlescent_froglight"
+    "minecraft:pearlescent_froglight",
+    "minecraft:sculk_sensor",
+    {
+      "id": "minecraft:pale_hanging_moss",
+      "required": false
+    },
+    {
+      "id": "minecraft:sulfur_spike",
+      "required": false
+    }
   ]
 }
