@@ -38,6 +38,7 @@ public final class BasiliskTuning {
         SPAWN_BELOW_RIM(3, 0, 64, "blocks under the mouth's edge where spawning begins"),
         SPAWN_SPACING(32, 0, 128, "blocks around a spawn that must hold no other basilisk"),
         SPAWN_ASLEEP(0.3, 0, 1, "chance a natural spawn starts asleep"),
+        VARIANT_MAIN_SHARE(0.7, 0, 1, "share of basilisks above the lowest layer that take their disc theme's main look"),
         // Patrols and rest.
         PATROL_RADIUS(28, 4, 96, "blocks around its den that a basilisk patrols"),
         PATROL_LEG(16, 4, 48, "longest single walk between two patrol stops"),

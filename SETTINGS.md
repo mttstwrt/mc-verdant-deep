@@ -54,6 +54,7 @@ Values in `config/verdant_deep_basilisk.json`, written when a server first start
 | `spawn_below_rim` | 3 | 0 to 64 | blocks under the rim where spawning begins |
 | `spawn_spacing` | 32 | 0 to 128 | blocks round a spawn that must hold no other basilisk |
 | `spawn_asleep` | 0.3 | 0 to 1 | chance a natural spawn starts asleep |
+| `variant_main_share` | 0.7 | 0 to 1 | share of basilisks above the hole's lowest layer that take their disc theme's main look; the rest take one of the other two at even odds |
 | `patrol_radius` | 28 | 4 to 96 | radius round its den for patrols and picking a target |
 | `patrol_leg` | 16 | 4 to 48 | longest walk between two stops |
 | `patrol_pause_min`, `patrol_pause_max` | 2, 6 | 0 to 60 | pause at each stop |
@@ -79,6 +80,8 @@ Values in `config/verdant_deep_basilisk.json`, written when a server first start
 A lunge strikes from the wind-up: the body dashes along the ground while the head comes down from where the pose held it onto the target. It goes through blocks in the `verdant_deep:basilisk_foliage` block tag (leaves) and breaks the ones its body and head touch, where `mobGriefing` allows and, on NeoForge, no protection mod objects. The dash follows the ground: it steps up onto anything up to a block high, such as an incline or amethyst on the floor, and down onto lower ground. It stops before anything taller, any other block in its way, and a drop or lava. Where the raised head would meet a block on its way down, it coils low instead. Walking basilisks chew through the same blocks on the same terms.
 
 Basilisks spawn in a hole's open air on discs whose biome lists them, from `spawn_below_rim` down to the hole floor, and only where the whole body fits coiled. They have their own mob category, `verdant_deep:roaming_boss`: at most 3 round a player, so monsters never crowd them out.
+
+Each basilisk takes one of four looks where it first appears and keeps it when it roams. In the city's cavern and on the hole's lowest layer of discs it is the lantern, which glows. Above that, a disc theme's main look takes `variant_main_share` of them: the cobra on jungle and lush discs (and anywhere else), the viper on mangrove discs and the crowned on lava and crystal discs. The rest take one of the other two. `/summon verdant_deep:basilisk ~ ~ ~ {Variant:"lantern"}` picks one: `cobra`, `crowned`, `lantern` or `viper`.
 
 ## The curse of descent
 
