@@ -10,7 +10,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * The large shapes in one hole's wall (see {@link WallShapeSettings}), found once for its cell and then only read. They are
- * found last, round the discs, roots and falls as those already stand, so having them moves none of the rest. Where shapes
+ * found last, round the discs, roots and falls as those already stand and where the terrain's rock is whole, so having them moves none of the rest. Where shapes
  * share a place the rock of one stands before what another opens, so the wall still has one face along any line from the axis.
  */
 final class WallShapes {
@@ -23,12 +23,15 @@ final class WallShapes {
     private static final int HASH_BASE = 2_400_000;
     // Hash indices kept apart for each shape, and for each kind.
     private static final int DRAWS_A_TRY = 5;
-    private static final int TRIES = 1000;
+    private static final int TRIES = 2000;
     private static final int DRAWS_A_SHAPE = DRAWS_A_TRY * TRIES + 2;
     private static final int DRAWS_A_KIND = 64 * DRAWS_A_SHAPE;
     // Blocks between the places in the wall that are looked at for room, up the wall and out from the axis, and round it at the
     // floor.
     private static final int ROOM_STEP = 3;
+    // Of the wall round a shape, and of the rock behind an alcove, looked at every other place, this share has to be there.
+    private static final double SOUND_SHARE = 0.75;
+    private static final int SOUND_STEP = 2;
     // Two shapes of a kind this close would look like one.
     private static final int APART_FROM_ITS_KIND = 20;
     // Blocks round the wall by which the sides of shapes of two kinds may run into one another.
@@ -228,6 +231,8 @@ final class WallShapes {
         private final double[] wall;
         private final BitSet looked = new BitSet();
         private final BitSet free = new BitSet();
+        private final BitSet sounded = new BitSet();
+        private final BitSet sound = new BitSet();
 
         Planner(RavineSettings settings, ConeSettings cone, WallShapeSettings wanted, RavineBounds bounds, RavineCell cell, DiscLayout layout,
                 RootLayout roots, DiscFalls falls, List<BoundingBox> buildings, SurfaceProbe ground) {
@@ -244,7 +249,7 @@ final class WallShapes {
             this.columns = (int) Math.ceil(2 * Math.PI * ConeShape.radiusAt(settings, cone, bounds, bounds.floorY()) / ROOM_STEP);
             this.rows = (int) (ConeShape.entranceFloor(cone, bounds, cell) - bounds.floorY()) / ROOM_STEP + 1;
             this.innermost = -wanted.furthestIn() - wanted.clearance();
-            this.steps = (int) Math.ceil((wanted.furthestOut() + wanted.clearance() - innermost) / ROOM_STEP) + 1;
+            this.steps = (int) Math.ceil((wanted.furthestOut() + Math.max(wanted.clearance(), LINING + ROOM_STEP) - innermost) / ROOM_STEP) + 1;
             this.wall = new double[columns * rows];
         }
 
@@ -270,7 +275,7 @@ final class WallShapes {
             int draws = HASH_BASE + kind.ordinal() * DRAWS_A_KIND + place * DRAWS_A_SHAPE;
             for (int attempt = 0; attempt < TRIES; attempt++) {
                 WallShape drawn = draw(kind, wanted.of(kind), place, attempt, draws);
-                if (drawn != null && isClearOfShapes(drawn) && hasRoom(drawn)) {
+                if (drawn != null && isClearOfShapes(drawn) && hasRoom(drawn) && isInSoundRock(drawn)) {
                     found.add(drawn);
                     return;
                 }
@@ -392,11 +397,7 @@ final class WallShapes {
             double angle = 2 * Math.PI * column / columns;
             double cos = Math.cos(angle);
             double sin = Math.sin(angle);
-            int place = row * columns + column;
-            if (wall[place] == 0) {
-                wall[place] = ConeShape.wallRadiusAt(settings, cone, bounds, cell, cell.centreX() + cos, cell.centreZ() + sin, y);
-            }
-            double radius = wall[place] + out;
+            double radius = wallAt(column, row) + out;
             double x = cell.centreX() + radius * cos;
             double z = cell.centreZ() + radius * sin;
             int blockX = (int) Math.floor(x);
@@ -409,6 +410,60 @@ final class WallShapes {
             return radius > ConeShape.clearAt(cone, bounds, y)
                     && Discs.domeDistance(layout, x, y, z) > 0 && Discs.rockDistance(layout, settings.discs(), x, y, z) > 0
                     && !falls.isNear(blockX, y, blockZ) && roots.surfaceDistance(x, y, z, ROOM_STEP) >= ROOM_STEP / 2.0;
+        }
+
+        private double wallAt(int column, int row) {
+            int place = row * columns + column;
+            if (wall[place] == 0) {
+                double angle = 2 * Math.PI * column / columns;
+                wall[place] = ConeShape.wallRadiusAt(
+                        settings, cone, bounds, cell, cell.centreX() + Math.cos(angle), cell.centreZ() + Math.sin(angle), bounds.floorY() + row * ROOM_STEP);
+            }
+            return wall[place];
+        }
+
+        /**
+         * Whether the terrain has rock there. Where one of its large caves has already broken the wall open, the lining of a
+         * shape would be a thin shell standing in the cave. A cave behind rock that stands out does no harm, as that is solid.
+         */
+        private boolean isInSoundRock(WallShape drawn) {
+            int margin = wanted.clearance();
+            double half = drawn.halfTurn() + margin / drawn.around();
+            int firstColumn = (int) Math.floor((drawn.turn() - half) * columns);
+            int lastColumn = (int) Math.ceil((drawn.turn() + half) * columns);
+            int firstRow = Math.max(0, Math.floorDiv(drawn.lowest() - margin - bounds.floorY(), ROOM_STEP));
+            int lastRow = Math.min(rows - 1, Math.ceilDiv(drawn.highest() + margin - bounds.floorY(), ROOM_STEP));
+            int asked = 0;
+            int round = 0;
+            int behind = 0;
+            for (int row = firstRow; row <= lastRow; row += SOUND_STEP) {
+                for (int column = firstColumn; column <= lastColumn; column += SOUND_STEP) {
+                    int place = Math.floorMod(column, columns);
+                    asked++;
+                    round += isRock(place, row, ROOM_STEP) ? 1 : 0;
+                    if (drawn.kind() == WallShape.Kind.ALCOVE) {
+                        double offset = drawn.offsetAt(drawn.asideOf((double) place / columns), bounds.floorY() + row * ROOM_STEP);
+                        behind += isRock(place, row, offset + LINING + ROOM_STEP) ? 1 : 0;
+                    }
+                }
+            }
+            return round >= SOUND_SHARE * asked && (drawn.kind() != WallShape.Kind.ALCOVE || behind >= SOUND_SHARE * asked);
+        }
+
+        // Whether the terrain is rock this far behind the wall.
+        private boolean isRock(int column, int row, double behind) {
+            int step = (int) Math.round((behind - innermost) / ROOM_STEP);
+            int place = (row * columns + column) * steps + step;
+            if (!sounded.get(place)) {
+                sounded.set(place);
+                double angle = 2 * Math.PI * column / columns;
+                double radius = wallAt(column, row) + innermost + step * ROOM_STEP;
+                int x = (int) Math.floor(cell.centreX() + radius * Math.cos(angle));
+                int z = (int) Math.floor(cell.centreZ() + radius * Math.sin(angle));
+                int y = bounds.floorY() + row * ROOM_STEP;
+                sound.set(place, ground.isRock(x, y, z));
+            }
+            return sound.get(place);
         }
 
         // The ground outside the mouth may fall away below the entrance on its downhill side.

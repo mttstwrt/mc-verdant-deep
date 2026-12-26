@@ -46,7 +46,8 @@ final class TerrainSurface implements SurfaceProbe {
         return bottom - 1;
     }
 
-    private boolean isRock(int x, int y, int z) {
+    @Override
+    public boolean isRock(int x, int y, int z) {
         return density.compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
     }
 }

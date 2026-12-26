@@ -19,8 +19,8 @@ final class WallShape {
     // The wall under an overhang's lip is hollowed this far down, by this share of the overhang's depth.
     private static final double HOLLOW = 9;
     private static final double HOLLOW_SHARE = 0.5;
-    // How far a rib strays to either side on its way down, and how far down it does so.
-    private static final double STRAY = 4;
+    // How far a rib strays to either side on its way down, as a share of its width, and how far down it does so.
+    private static final double STRAY = 0.2;
     private static final double STRAY_LENGTH = 24;
     // The shares of a rib's height over which it rises out of the wall, at its foot and at its head. The wall leans in over the
     // head, so that a long rise there leaves the crest near upright.
@@ -62,7 +62,7 @@ final class WallShape {
         this.height = height;
         this.depth = depth;
         this.lean = lean;
-        this.halfTurn = (halfAcross + (kind == Kind.RIB ? STRAY : 0)) / around;
+        this.halfTurn = (halfAcross + (kind == Kind.RIB ? STRAY * across : 0)) / around;
         this.lowest = switch (kind) {
             case ALCOVE, RIB -> level;
             // A shelf's top may be a block lower or higher than its level.
@@ -228,7 +228,7 @@ final class WallShape {
     // A ridge, sharpest at its crest, that rises out of the wall at both ends.
     private double rib(double aside, double up) {
         double y = level + up * height;
-        double stray = (RavineCells.smoothAt(hash, draws + 1, 0, y / STRAY_LENGTH) * 2 - 1) * STRAY;
+        double stray = (RavineCells.smoothAt(hash, draws + 1, 0, y / STRAY_LENGTH) * 2 - 1) * STRAY * 2 * halfAcross;
         double out = Math.abs(aside - stray) / halfAcross;
         double ends = smooth(up / FOOT) * smooth((1 - up) / HEAD);
         return out >= 1 ? 0 : -depth * (1 - Math.pow(out, 1.5)) * ends * wavering(0, y);

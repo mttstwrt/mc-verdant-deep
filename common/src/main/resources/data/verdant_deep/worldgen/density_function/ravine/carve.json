@@ -3927,22 +3927,22 @@
     "shelves": {
       "count": 20,
       "across": {
-        "min_inclusive": 24,
+        "min_inclusive": 20,
         "max_inclusive": 56
       },
       "height": {
-        "min_inclusive": 6,
+        "min_inclusive": 5,
         "max_inclusive": 14
       },
       "depth": {
-        "min_inclusive": 8,
+        "min_inclusive": 7,
         "max_inclusive": 16
       }
     },
     "ribs": {
-      "count": 12,
+      "count": 16,
       "across": {
-        "min_inclusive": 14,
+        "min_inclusive": 10,
         "max_inclusive": 34
       },
       "height": {

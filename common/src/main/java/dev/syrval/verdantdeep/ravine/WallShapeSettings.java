@@ -8,7 +8,7 @@ import net.minecraft.util.InclusiveRange;
  * The large shapes in a cone's wall between its floor and its entrance (see {@link WallShapes}): alcoves set back into the
  * rock, shelves to stand on, ribs that run down the wall and overhangs that lean out over the hole. Like {@link WallNoise} they
  * move the wall along the line out from the axis. A hole draws each shape from its own hash and makes it only where the discs,
- * roots, falls and buildings leave room.
+ * roots, falls and buildings leave room and the terrain's caves have left the wall whole.
  *
  * @param clearance blocks kept between a shape and any disc, dome, root, fall or building, and between the rock of one shape and
  *                  what another opens above or below it
