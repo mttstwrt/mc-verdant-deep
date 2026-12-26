@@ -1,6 +1,7 @@
 package dev.syrval.verdantdeep.ravine;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 /**
  * The discs of one hole or ravine. A geometry implements this, and {@link Discs} does the rest, so discs behave the same in every
@@ -20,6 +21,14 @@ interface DiscLayout {
     /** In the hole's lowest layer of discs, or a rider standing on such a disc (or on such a rider). */
     default boolean isLowest(Disc disc) {
         return false;
+    }
+
+    /**
+     * Which of the hole's layers one of its discs is in, counted up from 0, the lowest; empty in a layout without layers. A
+     * rider is in the layer of the disc it stands on, and the bowl's shelves go on counting above the hole's own layers.
+     */
+    default OptionalInt layerOf(Disc disc) {
+        return OptionalInt.empty();
     }
 
     /**

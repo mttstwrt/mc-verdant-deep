@@ -38,8 +38,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 /**
  * {@code /abyss audit <x1> <z1> <x2> <z2>}: writes what generation planned for the discs of the chunks those columns touch to
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
- * material, the ground over platforms, each column of disc water, each fall's still and falling water, and the places tried
- * for the hole's springs; with the discs, the falls, the large shapes in the wall and the boxes of the buildings of each hole
+ * material, the ground over platforms, the blocks of the hole's roots, each column of disc water, each fall's still and
+ * falling water, and the places tried for the hole's springs; with the discs, the falls, the large shapes in the wall and the boxes of the buildings of each hole
  * met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
  * hole is a few hundred chunks of planning.
  */
@@ -190,6 +190,9 @@ public final class AbyssAuditCommand {
         json.name("index").value(fall.index());
         json.name("from").value(fall.from());
         json.name("onto").value(fall.onto());
+        json.name("from_layer").value(fall.fromLayer());
+        json.name("onto_layer").value(fall.ontoLayer());
+        json.name("from_surface").value(fall.fromSurface());
         json.name("step").value(fall.step());
         json.name("x").value(fall.x());
         json.name("z").value(fall.z());
@@ -213,7 +216,9 @@ public final class AbyssAuditCommand {
         DiscBlockSink groundSink = (x, y, z, block) -> ground.set(index(x - minX, y - area.minY(), z - minZ, height));
         footprint.forEachDiscBlock(minX, minZ, area.minY(), area.maxY(), rockSink);
         footprint.forEachMoundBlock(minX, minZ, area.minY(), area.maxY(), groundSink);
-        if (rock.isEmpty() && ground.isEmpty() && !hasWater(footprint, minX, minZ)) {
+        BitSet roots = new BitSet(16 * 16 * height);
+        footprint.forEachRootBlock(minX, minZ, area.minY(), area.maxY(), (x, y, z, block) -> roots.set(index(x - minX, y - area.minY(), z - minZ, height)));
+        if (rock.isEmpty() && ground.isEmpty() && roots.isEmpty() && !hasWater(footprint, minX, minZ)) {
             return;
         }
         json.beginObject();
@@ -223,6 +228,8 @@ public final class AbyssAuditCommand {
         runs(rock, minX, minZ, area.minY(), height, json);
         json.name("ground");
         runs(ground, minX, minZ, area.minY(), height, json);
+        json.name("roots");
+        runs(roots, minX, minZ, area.minY(), height, json);
         json.name("water").beginArray();
         IOException[] failed = new IOException[1];
         footprint.forEachDiscWater(minX, minZ, (x, surface, z, depth, fluid) -> tryWrite(failed, () -> json.beginArray()
