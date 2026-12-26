@@ -25,7 +25,7 @@ final class WallShape {
     // The shares of a rib's height over which it rises out of the wall, at its foot and at its head. The wall leans in over the
     // head, so that a long rise there leaves the crest near upright.
     static final double FOOT = 0.15;
-    private static final double HEAD = 0.6;
+    private static final double HEAD = 0.5;
 
     enum Kind { ALCOVE, SHELF, RIB, OVERHANG }
 
@@ -198,7 +198,7 @@ final class WallShape {
     // 1 at the middle and down to 0 in a slope at the sides, for what is to grow out of the wall beside it.
     private double swellShare(double aside) {
         double out = aside / halfAcross;
-        return Math.pow(Math.max(0, 1 - out * out), 0.8);
+        return Math.pow(Math.max(0, 1 - out * out), 0.6);
     }
 
     // A level floor and an arch over it, deep nearly all the way to its edges.
