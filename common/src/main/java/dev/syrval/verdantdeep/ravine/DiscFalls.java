@@ -81,6 +81,8 @@ final class DiscFalls {
     private static final int ROOT_GRID = 18;
     // The ways a pool's water is tried towards the rim: straight for the middle of the hole, then more and more to each side.
     private static final double[] TURNS = {0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4};
+    // A short cascade's water is tried every way, since what it is to land on may lie to any side: these too, further from the middle.
+    private static final double[] TURNS_AWAY = {1.8, -1.8, 2.25, -2.25, 2.7, -2.7, Math.PI};
 
     /** One column of one disc. */
     private record Key(int disc, int x, int z) {}
@@ -288,8 +290,11 @@ final class DiscFalls {
         /** What a fall comes down on: the top of a disc at a height. */
         private record Landing(int onto, int y) {}
 
-        /** The fewest and the most falls a cascade may have, how likely it is to go on, and which discs it is to keep off. */
-        private record Cascade(int minSteps, int maxSteps, float chain, Set<Integer> off) {}
+        /**
+         * The fewest and the most falls a cascade may have, how likely it is to go on, and which discs it is to keep off. One that
+         * is {@code searching} is led on from a pool any way that can be made, and narrower if need be.
+         */
+        private record Cascade(int minSteps, int maxSteps, float chain, Set<Integer> off, boolean searching) {}
 
         Grower(
                 RavineSettings settings, ConeSettings cone, FallSettings falls, RavineBounds bounds, RavineCell cell, DiscLayout layout,
@@ -310,7 +315,7 @@ final class DiscFalls {
             this.roots = roots;
             this.buildings = buildings;
             this.startedOn = new int[discs.size()];
-            this.ordinary = new Cascade(1, falls.maxSteps(), falls.chain(), Set.of());
+            this.ordinary = new Cascade(1, falls.maxSteps(), falls.chain(), Set.of(), false);
             for (int i = 0; i < discs.size(); i++) {
                 byFloor.computeIfAbsent(discs.get(i).floor(), floor -> new ArrayList<>()).add(i);
             }
@@ -330,7 +335,7 @@ final class DiscFalls {
             int wanted = RootRoutes.countFor(falls.count(), RavineCells.unit(cell.hash(), COUNT_DRAW));
             List<Start> starts = starts();
             startNeeded(starts);
-            List<Start> surface = ordered(fedStarts(starts.size(), i -> layout.isSurface(discs.get(i))));
+            List<Start> surface = ordered(fedStarts(starts.size(), i -> layout.isSurface(discs.get(i)), this::surfaceAngles));
             // Keep room for the deeper hole's falls while giving the gardens deliberate streams of their own.
             int gardens = (wanted + 1) / 2;
             int started = start(surface, gardens);
@@ -370,7 +375,7 @@ final class DiscFalls {
             int wanted = RootRoutes.countFor(cascades.count(), RavineCells.unit(cell.hash(), SHORT_COUNT_DRAW));
             List<Start> own = starts();
             var order = new ArrayList<>(inOrder(own, start -> 1));
-            order.addAll(inOrder(fedStarts(own.size(), this::isBetween), start -> 1));
+            order.addAll(inOrder(fedStarts(own.size(), this::isBetween, (disc, x, z) -> anglesAllRound(x, z)), start -> 1));
             int several = cascades.maxSteps() < 2 ? 0 : (int) IntStream.range(0, wanted)
                     .filter(i -> RavineCells.unit(cell.hash(), SHORT_CHAIN_DRAWS + i) < cascades.chain()).count();
             // Few starts have room for a second fall under them, so those are looked for first, while the discs are free. What
@@ -390,7 +395,7 @@ final class DiscFalls {
                     continue;
                 }
                 int width = RootRoutes.countFor(cascades.width(), RavineCells.unit(cell.hash(), SHORT_WIDTH_DRAWS + start.id()));
-                if (start(start, new Cascade(minSteps, maxSteps, 1, off), width, 1)) {
+                if (start(start, new Cascade(minSteps, maxSteps, 1, off, true), width, 1)) {
                     started++;
                     off = wetDiscs();
                 }
@@ -537,7 +542,7 @@ final class DiscFalls {
             return found;
         }
 
-        private List<Start> fedStarts(int firstId, IntPredicate on) {
+        private List<Start> fedStarts(int firstId, IntPredicate on, Ways ways) {
             var found = new ArrayList<Start>();
             for (int i = 0; i < discs.size(); i++) {
                 Disc disc = discs.get(i);
@@ -550,7 +555,7 @@ final class DiscFalls {
                 for (double share : new double[] {0, 0.25, 0.5}) {
                     int x = (int) Math.round(disc.x() + share * disc.radius() * Math.cos(inward));
                     int z = (int) Math.round(disc.z() + share * disc.radius() * Math.sin(inward));
-                    for (double angle : anglesFrom(i, x, z)) {
+                    for (double angle : ways.from(i, x, z)) {
                         found.add(new Start(firstId + found.size(), i, x, z, angle, true));
                     }
                 }
@@ -558,8 +563,9 @@ final class DiscFalls {
             return found;
         }
 
-        private List<Double> anglesFrom(int i, double x, double z) {
-            return layout.isSurface(discs.get(i)) ? surfaceAngles(i, x, z) : inwardAngles(x, z);
+        /** The directions to try leading water in from a point of a disc, the likeliest first. */
+        private interface Ways {
+            List<Double> from(int disc, double x, double z);
         }
 
         /** Directions into the safe interior of a receiving shelf, followed by the ordinary inward fan. */
@@ -597,6 +603,13 @@ final class DiscFalls {
         private List<Double> inwardAngles(double x, double z) {
             double inward = Math.atan2(cell.centreZ() - z, cell.centreX() - x);
             return Arrays.stream(TURNS).mapToObj(turn -> inward + turn).toList();
+        }
+
+        private List<Double> anglesAllRound(double x, double z) {
+            var angles = new ArrayList<>(inwardAngles(x, z));
+            double inward = Math.atan2(cell.centreZ() - z, cell.centreX() - x);
+            Arrays.stream(TURNS_AWAY).forEach(turn -> angles.add(inward + turn));
+            return angles;
         }
 
         // A wide channel needs more level ground and a wider landing, so where its width will not go a narrower one is tried:
@@ -716,9 +729,13 @@ final class DiscFalls {
         // From a pool on to its disc's rim and over, by the first way that can be made. A disc's rim is in open air on the side
         // of the hole's middle and in the wall on the other, so that is the side to make for.
         private void goOn(int i, int poolX, int poolZ, int level, int width, Cascade cascade, int step) {
-            for (double angle : anglesFrom(i, poolX, poolZ)) {
-                if (run(i, poolX, poolZ, angle, level, width, cascade, step)) {
-                    return;
+            List<Double> angles = cascade.searching() ? anglesAllRound(poolX, poolZ)
+                    : layout.isSurface(discs.get(i)) ? surfaceAngles(i, poolX, poolZ) : inwardAngles(poolX, poolZ);
+            for (int tried : cascade.searching() && width > 1 ? new int[] {width, 1} : new int[] {width}) {
+                for (double angle : angles) {
+                    if (run(i, poolX, poolZ, angle, level, tried, cascade, step)) {
+                        return;
+                    }
                 }
             }
         }
