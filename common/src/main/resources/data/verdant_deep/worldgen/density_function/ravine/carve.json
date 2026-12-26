@@ -3798,6 +3798,18 @@
         "max_inclusive": 7
       },
       "feature": "verdant_deep:disc/wall_spring"
+    },
+    "short_cascades": {
+      "count": {
+        "min_inclusive": 5,
+        "max_inclusive": 7
+      },
+      "width": {
+        "min_inclusive": 1,
+        "max_inclusive": 3
+      },
+      "chain": 0.4,
+      "max_steps": 2
     }
   },
   "curse": {

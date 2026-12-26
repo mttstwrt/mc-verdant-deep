@@ -24,7 +24,11 @@ class DiscFallsTest {
 
     static final FallSettings MANY = new FallSettings(
             new InclusiveRange<>(4, 4), DiscTheme.Ramp.EVEN, 1, 10, 1, new FallSettings.Pool(3, 2), 1, 4,
-            Optional.of(new FallSettings.Curtain(0.5F, new InclusiveRange<>(3, 5), 30)), Optional.empty());
+            Optional.of(new FallSettings.Curtain(0.5F, new InclusiveRange<>(3, 5), 30)), Optional.empty(), Optional.empty());
+    static final FallSettings.ShortCascades SHORT = new FallSettings.ShortCascades(new InclusiveRange<>(6, 6), new InclusiveRange<>(1, 3), 1, 2);
+    static final FallSettings WITH_SHORT = new FallSettings(
+            MANY.count(), MANY.byHeight(), MANY.width(), MANY.minDrop(), MANY.maxPerDisc(), MANY.pool(), MANY.chain(), MANY.maxSteps(), MANY.curtain(),
+            MANY.springs(), Optional.of(SHORT));
     private static final int[][] BESIDE = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     /** The mod's own hole with other falls, or none. */
@@ -113,7 +117,7 @@ class DiscFallsTest {
 
     @Test
     void aFallsStillWaterHasGroundOrItsOwnWaterOnEverySideButALipsOpenOne() throws Exception {
-        RavineSettings settings = with(Optional.of(MANY));
+        RavineSettings settings = with(Optional.of(WITH_SHORT));
         DiscShape shape = settings.discs();
         int columns = 0;
         int lips = 0;
@@ -168,7 +172,7 @@ class DiscFallsTest {
 
     @Test
     void aFallComesDownInAPoolOnALowerDisc() throws Exception {
-        RavineSettings settings = with(Optional.of(MANY));
+        RavineSettings settings = with(Optional.of(WITH_SHORT));
         for (Hole hole : holes(settings)) {
             List<Disc> discs = hole.discs().layout().discs();
             DiscFalls falls = hole.discs().falls();
@@ -219,6 +223,43 @@ class DiscFallsTest {
         }
     }
 
+    @Test
+    void shortCascadesAreAddedOnDiscsOfTheirOwnAndNoWaterFromAboveComesDownOnTheLowestLayer() throws Exception {
+        int added = 0;
+        int ofTwo = 0;
+        int fromSurface = 0;
+        for (Hole hole : holes(with(Optional.of(WITH_SHORT)))) {
+            DiscLayout layout = hole.discs().layout();
+            List<DiscFalls.Fall> falls = hole.discs().falls().falls();
+            List<DiscFalls.Fall> ordinary = CellDiscs.of(with(Optional.of(MANY)), DiscThemeTest.LEVEL, hole.cell()).falls().falls();
+            assertEquals(ordinary, falls.subList(0, ordinary.size()), "the other falls are as they would be without them");
+            for (DiscFalls.Fall fall : falls) {
+                Disc from = layout.discs().get(fall.from());
+                assertTrue(layout.isLowest(from) || !layout.isLowest(layout.discs().get(fall.onto())), "comes down on the lowest layer from above it: " + fall);
+                fromSurface += layout.isSurface(from) ? 1 : 0;
+            }
+            Set<Integer> wet = new HashSet<>();
+            ordinary.forEach(fall -> wet.addAll(List.of(fall.from(), fall.onto())));
+            int started = 0;
+            for (DiscFalls.Fall fall : falls.subList(ordinary.size(), falls.size())) {
+                Disc from = layout.discs().get(fall.from());
+                assertTrue(fall.step() < SHORT.maxSteps() && fall.width() <= 3, "too long or too wide: " + fall);
+                if (fall.step() == 0) {
+                    started++;
+                    assertTrue(!layout.isSurface(from) && !layout.isLowest(from), "starts outside the layers between: " + fall);
+                    assertTrue(wet.add(fall.from()), "starts on a disc with another cascade's water: " + fall);
+                } else {
+                    ofTwo++;
+                }
+                assertTrue(wet.add(fall.onto()), "lands on a disc with another cascade's water: " + fall);
+            }
+            assertTrue(started <= 6, started + " short cascades in a hole that may have six");
+            added += started;
+        }
+        assertTrue(fromSurface > 0, "no fall from a surface disc among them");
+        assertTrue(added >= 18 && ofTwo >= 3, added + " short cascades in six holes, " + ofTwo + " of them of two falls");
+    }
+
     // Every block of a hole's falls, still and falling, as upright boxes one block wide.
     private static List<BoundingBox> waterOf(DiscFalls falls) {
         var water = new ArrayList<BoundingBox>();
@@ -246,7 +287,7 @@ class DiscFallsTest {
 
     @Test
     void aFallsWaterKeepsOutOfBuildingsAndMayRunPastThem() throws Exception {
-        RavineSettings settings = with(Optional.of(MANY));
+        RavineSettings settings = with(Optional.of(WITH_SHORT));
         int moved = 0;
         for (Hole hole : holes(settings, 2)) {
             DiscFalls open = hole.discs().falls();
@@ -281,7 +322,7 @@ class DiscFallsTest {
 
     @Test
     void aDiscThatNeedsAFallIsGivenAnotherThemeWhereABuildingLeavesItNone() throws Exception {
-        RavineSettings settings = with(Optional.of(MANY));
+        RavineSettings settings = with(Optional.of(WITH_SHORT));
         int lakes = 0;
         for (Hole hole : holes(settings, 2)) {
             lakes += (int) hole.discs().themes().stream().flatMap(Optional::stream).filter(DiscTheme::needsFall).count();
@@ -299,7 +340,7 @@ class DiscFallsTest {
     void aFallsWaterTakesThePlaceOfTheDiscsOwnAndNothingIsGrownInIt() throws Exception {
         // The same themes have to be given with falls and without, and only falls' water written: so none that needs a fall
         // or has terraces of its own.
-        RavineSettings settings = withOnlyThemes(with(Optional.of(MANY)));
+        RavineSettings settings = withOnlyThemes(with(Optional.of(WITH_SHORT)));
         for (Hole hole : holes(settings).subList(0, 2)) {
             DiscFalls falls = hole.discs().falls();
             Set<At> written = new HashSet<>();
@@ -363,7 +404,7 @@ class DiscFallsTest {
     @Test
     void aSpringComesOutOfTheWallBehindADiscOverAPoolAtItsFoot() throws Exception {
         var springs = new FallSettings.Springs(new InclusiveRange<>(3, 3), new InclusiveRange<>(3, 7), DiscThemeTest.feature("verdant_deep:disc/wall_spring"));
-        var falls = new FallSettings(MANY.count(), MANY.byHeight(), 1, 10, 1, MANY.pool(), 1, 4, Optional.empty(), Optional.of(springs));
+        var falls = new FallSettings(MANY.count(), MANY.byHeight(), 1, 10, 1, MANY.pool(), 1, 4, Optional.empty(), Optional.of(springs), Optional.empty());
         RavineSettings settings = with(Optional.of(falls));
         int found = 0;
         for (Hole hole : holes(settings)) {
@@ -415,7 +456,7 @@ class DiscFallsTest {
     @Test
     void aDiscThatHoldsLavaStartsNoFallAndTakesNoPoolNorSpring() throws Exception {
         var springs = new FallSettings.Springs(new InclusiveRange<>(3, 3), new InclusiveRange<>(3, 7), DiscThemeTest.feature("verdant_deep:disc/wall_spring"));
-        var falls = new FallSettings(MANY.count(), MANY.byHeight(), 1, 10, 1, MANY.pool(), 1, 4, Optional.empty(), Optional.of(springs));
+        var falls = new FallSettings(MANY.count(), MANY.byHeight(), 1, 10, 1, MANY.pool(), 1, 4, Optional.empty(), Optional.of(springs), Optional.empty());
         RavineSettings base = with(Optional.of(falls));
         // The mod's own swamp on every disc, and the same again with its ponds and streams turned to lava.
         DiscTheme swamp = base.discThemes().get(2);

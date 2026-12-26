@@ -18,7 +18,7 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 |---|---|
 | `holes` | the share of holes kept. It cannot add holes: that needs a smaller `cell_size` in `carve.json` |
 | `roots` | how many great and crossing roots, their branches and links. 0 removes roots |
-| `falls`, `springs` | how many falls and springs a hole has |
+| `falls`, `springs` | how many falls, with the short cascades inside the hole, and how many springs a hole has |
 | `ruins`, `troves` | first more discs get them, then each disc gets more. 0 removes them |
 | `hoards`, `nests` | the weight of trove kinds in those groups |
 | `rough_ground` | how much of a disc's top has mounds and outcrops. Terrace pools stay |
@@ -33,7 +33,7 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 | Command | Does |
 |---|---|
 | `/abyss stats` | what the hole you are in holds |
-| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with a list of each hole's falls, the large shapes in its wall (centre, width, height, depth and floor) and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
+| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with the blocks of the hole's roots, a list of each hole's falls and the layers they start and land on, the large shapes in its wall (centre, width, height, depth and floor) and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
@@ -107,7 +107,7 @@ The `curse` block of `carve.json`. Each player inside a hole has a depth they ar
 | `discs` | disc sizes, platform thickness, stem thickness and how much a platform dishes |
 | `disc_themes` | one entry per theme: its biome and the vanilla biome it `inherits`, `weight` and where it may appear (`only`, `by_height`, `by_size`, `by_distance`), `palette`, `water`, `growth`, `ground`, `wildness`, `ruins`, `troves` and `gas` |
 | `roots` | how many great and crossing roots, how thick, how they wind, and their wood |
-| `falls` | how many falls (at most: each needs a lower disc to land on, with its way down clear of roots, ruins and the city), their width, the smallest drop, plunge pools, how far a cascade runs (`chain`, `max_steps`), wide falls (`curtain`) and springs |
+| `falls` | how many falls (at most: each needs a lower disc to land on, with its way down clear of roots, ruins and the city), their width, the smallest drop, plunge pools, how far a cascade runs (`chain`, `max_steps`), wide falls (`curtain`), springs, and the short cascades added between the surface discs and the lowest layer (`short_cascades`: how many, how wide, and the chance that one has a second fall). Water from higher up never lands on the lowest layer of discs |
 | `wall_bowls` | what happens to the terrain's water and lava where the wall cuts into it |
 | `gas` | the haze, spray at the falls, mist at springs and over discs, cavern mist, and how gas drifts towards the middle |
 | `sun` | how far sun-fed growth reaches from under the mouth; a surface shelf's sun is the open sky |
