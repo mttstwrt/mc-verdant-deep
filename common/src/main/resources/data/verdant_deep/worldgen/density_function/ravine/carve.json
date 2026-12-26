@@ -3955,17 +3955,17 @@
       }
     },
     "overhangs": {
-      "count": 16,
+      "count": 24,
       "across": {
-        "min_inclusive": 24,
+        "min_inclusive": 22,
         "max_inclusive": 56
       },
       "height": {
-        "min_inclusive": 10,
+        "min_inclusive": 9,
         "max_inclusive": 24
       },
       "depth": {
-        "min_inclusive": 8,
+        "min_inclusive": 7,
         "max_inclusive": 16
       }
     },
