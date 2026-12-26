@@ -192,8 +192,10 @@ class DiscFallsTest {
                         flowing.add(new DiscFalls.Flow(x, z, top, bottom));
                     }
                 });
-                assertTrue(flowing.contains(new DiscFalls.Flow(fall.x(), fall.z(), fall.level(), landsOn + 1)),
-                        "the visible drop is emitted from its lip down to its receiver: " + fall);
+                int water = falls.columns().stream().filter(column -> column.disc() == fall.onto() && column.x() == fall.x() && column.z() == fall.z())
+                        .mapToInt(DiscFalls.Column::level).findFirst().orElseThrow();
+                assertTrue(flowing.contains(new DiscFalls.Flow(fall.x(), fall.z(), fall.level(), water + 1)),
+                        "the visible drop is emitted from its lip down to the water of its pool: " + fall);
                 for (Root root : hole.discs().roots().roots()) {
                     for (Root.Knot knot : root.knots()) {
                         assertTrue(knot.y() < landsOn || knot.y() > fall.level() || Math.hypot(knot.x() - fall.x(), knot.z() - fall.z()) >= knot.radius() + 1,

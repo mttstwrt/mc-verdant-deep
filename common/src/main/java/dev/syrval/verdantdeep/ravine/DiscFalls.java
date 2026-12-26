@@ -705,12 +705,14 @@ final class DiscFalls {
             }
             keep(channel.get());
             keep(pool.get());
+            // Ground beside the landing may lie lower than under the drops, and the pool is as low as the lowest of its round.
+            int poolLevel = pool.get().getFirst().level();
             for (int[] drop : drops) {
-                flows.add(new Flow(drop[0], drop[1], level, landing.get().y() + 1));
+                flows.add(new Flow(drop[0], drop[1], level, poolLevel + 1));
             }
             grown.add(new Fall(i, x, z, level, width, level - landing.get().y() - 1, onto, step));
             if (step + 1 < cascade.maxSteps() && RavineCells.unit(cell.hash(), CHAIN_DRAWS + grown.size()) < cascade.chain()) {
-                goOn(onto, x, z, pool.get().getFirst().level(), width, cascade, step + 1);
+                goOn(onto, x, z, poolLevel, width, cascade, step + 1);
             }
             return true;
         }
