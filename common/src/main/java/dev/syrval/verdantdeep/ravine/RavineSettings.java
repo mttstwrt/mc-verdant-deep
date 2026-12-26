@@ -183,6 +183,21 @@ public record RavineSettings(
         if (moved > 0 && Math.max(s.cone.get().baseRadius(), s.cavernRadius) + moved > s.cone.get().outerRadius()) {
             return DataResult.error(() -> "wall_noise moves the wall by up to " + moved + " blocks, which at the floor takes it past the cone's outer_radius");
         }
+        return validateWallShapes(s);
+    }
+
+    private static DataResult<RavineSettings> validateWallShapes(RavineSettings s) {
+        if (s.dressing.wallShapes().isEmpty()) {
+            return DataResult.success(s);
+        }
+        if (s.cone.isEmpty()) {
+            return DataResult.error(() -> "wall_shapes are only for a cone");
+        }
+        double noise = s.wallNoise.maxDisplacement();
+        double out = s.dressing.wallShapes().get().furthestOut() + noise;
+        if (Math.max(s.cone.get().baseRadius(), s.cavernRadius) + out > s.cone.get().outerRadius()) {
+            return DataResult.error(() -> "wall_shapes and wall_noise set the wall back by up to " + out + " blocks, which at the floor is past the cone's outer_radius");
+        }
         return DataResult.success(s);
     }
 }

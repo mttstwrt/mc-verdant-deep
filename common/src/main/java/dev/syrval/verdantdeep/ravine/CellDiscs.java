@@ -11,22 +11,23 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 
 /**
- * The discs of one cell, the theme of each, the ruins and the troves that stand on them, the terraces some are stepped into, and the roots that wind among them.
+ * The discs of one cell, the theme of each, the ruins and the troves that stand on them, the terraces some are stepped into, the roots that wind among them
+ * and the large shapes in the wall round them.
  * All depend only on the settings, the heights the cell's hole lies between, the cell, the ground over it and the pieces the level has for ruins, so they are
  * built once for a cell and then only read, which makes them safe to share between worker threads.
  */
 record CellDiscs(
         DiscLayout layout, List<Optional<DiscTheme>> themes, List<RuinSite> ruins, List<RuinSite> troves, List<DiscGround> grounds, RootLayout roots,
-        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces) {
+        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls) {
     private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
     private static final double FROM_A_TERRACE = 3;
 
-    /** Discs without terraces. */
+    /** Discs without terraces, in a hole whose wall has no large shapes. */
     CellDiscs(
             DiscLayout layout, List<Optional<DiscTheme>> themes, List<RuinSite> ruins, List<RuinSite> troves, List<DiscGround> grounds, RootLayout roots,
             DiscFalls falls) {
-        this(layout, themes, ruins, troves, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList());
+        this(layout, themes, ruins, troves, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE);
     }
 
     /** The discs of a hole whose ground is nowhere lower than its top, in a level that has no pieces for ruins. */
@@ -46,7 +47,7 @@ record CellDiscs(
         List<DiscTraits> traits = DiscTraits.of(settings, cell, layout.discs());
         List<Optional<DiscTheme>> themes = DiscThemes.assign(settings, bounds, cell, traits, layout, biomes);
         RootLayout roots = RootLayout.of(settings, bounds, cell, layout, ground);
-        List<BoundingBox> built = settings.falls().isEmpty() ? List.of() : buildings.in(cell);
+        List<BoundingBox> built = settings.falls().isEmpty() && settings.dressing().wallShapes().isEmpty() ? List.of() : buildings.in(cell);
         while (true) {
             List<Optional<DiscTerraces.Plan>> terraces = DiscTerraces.of(settings, bounds, cell, layout, themes);
             List<List<DiscGround.Flat>> kept = keptFor(terraces);
@@ -60,7 +61,8 @@ record CellDiscs(
             if (dry.isEmpty()) {
                 return new CellDiscs(
                         layout, themes, sitesOf(stood.ruins()), sitesOf(stood.troves()),
-                        DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces);
+                        DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces,
+                        WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground));
             }
             List<Optional<DiscTheme>> wet = themes;
             themes = DiscThemes.reassign(settings, bounds, cell, traits, layout, biomes, themes, dry);

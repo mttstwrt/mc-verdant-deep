@@ -431,8 +431,8 @@ class ConeShapeTest {
         assertTrue(radial > ConeShape.radiusAt(LOW_SETTINGS, LOW, VANILLA, y), "the point is outside the cone");
         assertTrue(RavineShape.cavernDistance(LOW_SETTINGS, VANILLA, radial, y) < 0, "and in the cavern's air");
         assertTrue(disc.platformDistance(DiscTest.SLIM, x, y, c.centreZ()) < 0, "and in the platform");
-        assertTrue(ConeShape.rockDistance(LOW_SETTINGS, LOW, VANILLA, c, layout, x, y, c.centreZ()) < 0, "so it is rock");
-        assertTrue(ConeShape.rockDistance(LOW_SETTINGS, LOW, VANILLA, c, layout, x, y - 10, c.centreZ()) > 0, "and the air under the platform is not");
+        assertTrue(ConeShape.rockDistance(LOW_SETTINGS, LOW, VANILLA, c, layout, WallShapes.NONE, x, y, c.centreZ()) < 0, "so it is rock");
+        assertTrue(ConeShape.rockDistance(LOW_SETTINGS, LOW, VANILLA, c, layout, WallShapes.NONE, x, y - 10, c.centreZ()) > 0, "and the air under the platform is not");
     }
 
     @Test

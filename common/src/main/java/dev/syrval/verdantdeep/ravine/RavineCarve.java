@@ -224,6 +224,12 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }).orElse(List.of());
     }
 
+    /** The large shapes in the wall of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
+    public List<WallShapeSummary> wallShapesAt(int x, int z) {
+        return settings.cone().flatMap(cone -> holeAt(x, z).map(hole ->
+                discsOf(hole).walls().summaries(settings, cone, hole.bounds(), hole.cell()))).orElse(List.of());
+    }
+
     /** The boxes of the buildings the falls of the hole whose cell holds {@code (x, z)} keep out of, or none outside a hole. */
     public List<BoundingBox> buildingsAt(int x, int z) {
         return holeAt(x, z).map(hole -> sites.buildingsOf(hole.cell())).orElse(List.of());
@@ -250,7 +256,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
             return OptionalDouble.empty();
         }
         Hole hole = found.get();
-        double distance = RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), discsOf(hole).layout(), x, y, z);
+        double distance = RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), discsOf(hole).layout(), discsOf(hole).walls(), x, y, z);
         if (distance > margin) {
             return OptionalDouble.empty();
         }
@@ -277,7 +283,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         if (discs.hasSurfaceGroundAt(settings.discs(), x, y - 1, z)) {
             return OptionalDouble.empty();
         }
-        double distance = RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), discs.layout(), x, y, z);
+        double distance = RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), discs.layout(), discs.walls(), x, y, z);
         if (distance > margin) {
             return OptionalDouble.empty();
         }
@@ -341,6 +347,15 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }
         holeAt(minX, minZ).ifPresent(hole -> DiscBlocks.forEachStemFoot(settings, settings.cone().get(),
                 hole.bounds(), hole.cell(), discsOf(hole), minX, minZ, sink));
+    }
+
+    /** See {@link RavineFootprint#forEachWallLiningBlock} and {@link WallShapes#forEachLiningBlock}. */
+    void forEachWallLiningBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
+        if (settings.dressing().wallShapes().isEmpty() || settings.cone().isEmpty()) {
+            return;
+        }
+        holeAt(minX, minZ).ifPresent(hole -> WallShapes.forEachLiningBlock(settings, settings.cone().get(), hole.bounds(), hole.cell(),
+                discsOf(hole), minX, minZ, minY, maxY, sink));
     }
 
     boolean standingStemAt(int x, int y, int z) {
@@ -620,10 +635,10 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
             return nothing();
         }
         Hole hole = found.get();
-        DiscLayout layout = discsOf(hole).layout();
+        CellDiscs discs = discsOf(hole);
         double distance = output == Output.ROCK
-                ? RavineShape.rockDistance(settings, hole.bounds(), hole.cell(), layout, x, y, z)
-                : RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), layout, x, y, z);
+                ? RavineShape.rockDistance(settings, hole.bounds(), hole.cell(), discs.layout(), discs.walls(), x, y, z)
+                : RavineShape.signedDistance(settings, hole.bounds(), hole.cell(), discs.layout(), discs.walls(), x, y, z);
         return Math.clamp((output == Output.ROCK ? -distance : distance) / settings.edgeFalloff(), minValue(), maxValue());
     }
 

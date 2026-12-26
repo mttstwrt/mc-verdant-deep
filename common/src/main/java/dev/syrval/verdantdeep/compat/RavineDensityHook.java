@@ -312,6 +312,8 @@ public final class RavineDensityHook {
                     ravine.curvature().maxBend(), ravine.curvature().maxWiggle(), ravine.curvature().maxLean(), ravine.curvature().maxBow());
         });
         s.cone().ifPresent(cone -> VerdantDeep.LOGGER.info("Cone: {}, wall noise {}", cone, s.wallNoise().layers()));
+        s.dressing().wallShapes().ifPresentOrElse(
+                shapes -> VerdantDeep.LOGGER.info("Wall shapes: {}", shapes), () -> VerdantDeep.LOGGER.info("Wall shapes: none"));
         s.roots().ifPresentOrElse(
                 roots -> VerdantDeep.LOGGER.info(
                         "Roots: {}, {}, {}, {}, floor run {}, winding {}, min radius {}, wood reach {}, wood blend {}",

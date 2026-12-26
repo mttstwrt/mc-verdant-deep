@@ -218,6 +218,13 @@ public interface RavineFootprint {
      */
     default void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
 
+    /**
+     * Calls {@code sink} with every block that is to be rock in and round the alcoves, shelves, ribs and overhangs of the hole's
+     * wall, in the chunk whose lowest corner is {@code (minX, minZ)}, between {@code minY} and {@code maxY} (exclusive), whether
+     * or not the terrain made it.
+     */
+    default void forEachWallLiningBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
+
     /** Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} where a stem stands on the floor of the hole. */
     default void forEachStemFoot(int minX, int minZ, StemFootSink sink) {}
 
@@ -273,6 +280,11 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** The large shapes in the wall of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#wallShapesAt}). */
+    default List<WallShapeSummary> wallShapesAt(int x, int z) {
+        return List.of();
+    }
+
     /** The buildings of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#buildingsAt}). */
     default List<BoundingBox> buildingsAt(int x, int z) {
         return List.of();
@@ -323,6 +335,17 @@ public interface RavineFootprint {
                     List<FallSummary> falls = region.carve().fallsAt(x, z);
                     if (!falls.isEmpty()) {
                         return falls;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public List<WallShapeSummary> wallShapesAt(int x, int z) {
+                for (Region region : copy) {
+                    List<WallShapeSummary> shapes = region.carve().wallShapesAt(x, z);
+                    if (!shapes.isEmpty()) {
+                        return shapes;
                     }
                 }
                 return List.of();
@@ -484,6 +507,13 @@ public interface RavineFootprint {
             public void forEachStemBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
                 for (Region region : copy) {
                     region.carve().forEachStemBlock(minX, minZ, minY, maxY, sink);
+                }
+            }
+
+            @Override
+            public void forEachWallLiningBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachWallLiningBlock(minX, minZ, minY, maxY, sink);
                 }
             }
 
