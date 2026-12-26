@@ -169,18 +169,22 @@ final class ConeShape {
             double radial, double x, double y, double z) {
         double cut = cutDistance(settings, cone, bounds, cell, radial, radial, x, y, z);
         WallNoise noise = settings.wallNoise();
+        // Unevenness moves the wall by no more than its reach, so further from the wall than that and the carve's falloff it
+        // changes nothing, and is not worked out.
+        double reach = settings.edgeFalloff() + noise.maxDisplacement();
         double shaped = 0;
+        double turn = Double.NaN;
         // The large shapes reach further than the noise and cost less, so they go first and the noise keeps its own narrow band.
-        if (walls.reachHeight(y) && Math.abs(cut) < settings.edgeFalloff() + noise.maxDisplacement() + walls.reach()) {
-            shaped = walls.offset(turnOf(cell, x, z), y);
+        if (walls.reachHeight(y) && Math.abs(cut) < reach + walls.reach()) {
+            turn = turnOf(cell, x, z);
+            shaped = walls.offset(turn, y);
             if (shaped != 0) {
                 cut = cutDistance(settings, cone, bounds, cell, radial, radial - shaped, x, y, z);
             }
         }
-        // Unevenness moves the wall by no more than its reach, so further from the wall than that and the carve's falloff it
-        // changes nothing, and is not worked out.
-        if (!noise.layers().isEmpty() && Math.abs(cut) < settings.edgeFalloff() + noise.maxDisplacement()) {
-            double moved = radial - shaped - noise.offset(cell.hash(), around(cone), turnOf(cell, x, z), y);
+        if (!noise.layers().isEmpty() && Math.abs(cut) < reach) {
+            double around = Double.isNaN(turn) ? turnOf(cell, x, z) : turn;
+            double moved = radial - shaped - noise.offset(cell.hash(), around(cone), around, y);
             cut = cutDistance(settings, cone, bounds, cell, radial, moved, x, y, z);
         }
         return Math.min(cut, domes(settings, cone, bounds, layout, radial, x, y, z));
