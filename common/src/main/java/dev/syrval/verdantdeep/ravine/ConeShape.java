@@ -187,6 +187,10 @@ final class ConeShape {
             double moved = radial - shaped - noise.offset(cell.hash(), around(cone), around, y);
             cut = cutDistance(settings, cone, bounds, cell, radial, moved, x, y, z);
         }
+        if (shaped < 0) {
+            // The shapes keep their distance from the clear air round the axis. This holds whatever the settings.
+            cut = Math.min(cut, radial - clearAt(cone, bounds, y));
+        }
         return Math.min(cut, domes(settings, cone, bounds, layout, radial, x, y, z));
     }
 

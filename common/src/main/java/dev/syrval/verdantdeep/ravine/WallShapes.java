@@ -192,8 +192,11 @@ final class WallShapes {
             for (int x = minX; x < minX + CHUNK_SIZE; x++) {
                 for (int z = minZ; z < minZ + CHUNK_SIZE; z++) {
                     double radial = cell.distanceToCentre(x, z);
+                    if (radial < nearest || radial > furthest) {
+                        continue;
+                    }
                     double aside = shape.asideOf(ConeShape.turnOf(cell, x, z));
-                    if (radial < nearest || radial > furthest || Math.abs(aside) > shape.halfTurn() * shape.around() + LINING) {
+                    if (Math.abs(aside) > shape.halfTurn() * shape.around() + LINING) {
                         continue;
                     }
                     for (int y = bottom; y <= top; y++) {
@@ -376,9 +379,20 @@ final class WallShapes {
         // From the clearance in front of the wall, plain or moved, to the clearance behind it.
         private boolean isPlainWall(WallShape drawn, int column, int row) {
             int y = bounds.floorY() + row * ROOM_STEP;
-            double offset = drawn.offsetAt(drawn.asideOf((double) column / columns), y);
-            int from = (int) ((Math.min(0, offset) - wanted.clearance() - innermost) / ROOM_STEP);
-            int to = (int) Math.ceil((Math.max(0, offset) + wanted.clearance() - innermost) / ROOM_STEP);
+            double aside = drawn.asideOf((double) column / columns);
+            double in = 0;
+            double out = 0;
+            // A shape can start at its full depth from one block to the next, as an overhang's lip does, so each place answers
+            // for every height nearer to it than to the next place, and for its sides as far.
+            for (int up = -(ROOM_STEP / 2); up <= ROOM_STEP / 2; up++) {
+                for (int side = -1; side <= 1; side++) {
+                    double offset = drawn.offsetAt(aside + side * ROOM_STEP / 2.0, y + up);
+                    in = Math.min(in, offset);
+                    out = Math.max(out, offset);
+                }
+            }
+            int from = (int) ((in - wanted.clearance() - innermost) / ROOM_STEP);
+            int to = (int) Math.ceil((out + wanted.clearance() - innermost) / ROOM_STEP);
             int first = (row * columns + column) * steps;
             for (int step = from; step <= to; step++) {
                 if (!looked.get(first + step)) {

@@ -113,9 +113,9 @@ public final class RavineDensityHook {
         // The discs' platforms and stems are rock the terrain may not have (a cave, or above the surface), so they are added with max.
         DensityFunction finalDensity = seededCarve instanceof RavineCarve single ? DensityFunctions.max(carved, single.rock()) : carved;
         RandomState state = factory.apply(withFinalDensity(settings, finalDensity));
-        // A top that follows the ground needs the ground as it is without the carve: the level's own settings, wired once more
-        // with the same seed, give exactly that.
-        SurfaceProbe ground = seeded.stream().anyMatch(ravine -> rimOf(ravine).isPresent())
+        // A top that follows the ground needs the ground as it is without the carve, and so do the wall's large shapes, which
+        // stand only where the terrain has rock. The level's own settings, wired once more with the same seed, give exactly that.
+        SurfaceProbe ground = seeded.stream().anyMatch(ravine -> rimOf(ravine).isPresent() || ravine.settings().dressing().wallShapes().isPresent())
                 ? TerrainSurface.of(settings.noiseSettings(), factory.apply(settings).router().finalDensity())
                 : SurfaceProbe.SOLID;
         installLevelBindings(registries, generator, level, templates, settings, state, ground, seeded);
