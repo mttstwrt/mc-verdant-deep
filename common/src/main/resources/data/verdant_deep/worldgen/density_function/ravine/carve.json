@@ -3946,7 +3946,7 @@
         "max_inclusive": 34
       },
       "height": {
-        "min_inclusive": 24,
+        "min_inclusive": 30,
         "max_inclusive": 72
       },
       "depth": {
