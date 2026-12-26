@@ -14,7 +14,8 @@ import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 
 /**
  * Gives the discs of one chunk their materials (see {@code DiscPalette}), by writing over the rock the terrain made them of,
- * then fills what the terrain left open in their stems (see {@link StemFill}), then the ground that stands over their
+ * then fills what the terrain left open in their stems (see {@link StemFill}) and in the shapes of the hole's wall (see
+ * {@code WallShapes}), then the ground that stands over their
  * platforms (see {@code DiscGround}), their ponds and streams (see {@code DiscWater}), the channels and falling water of the hole's falls (see {@code DiscFalls}), and last the hole's roots (see {@code RootBlocks}), which go through
  * whatever is there. It writes straight into the chunk, as carvers do, so it handles plain blocks only: a block that needs a
  * block entity is placed without one.
@@ -44,6 +45,14 @@ public final class DiscPainter {
         var stemDraws = new WorldgenRandom(new XoroshiroRandomSource(seed ^ STEM_SALT));
         stemDraws.setDecorationSeed(seed ^ STEM_SALT, chunkPos.getMinBlockX(), chunkPos.getMinBlockZ());
         StemFill.inChunk(footprint, chunk, stemDraws);
+        // The caves and aquifers of the terrain run through the wall, and would cut its shelves loose and drain into its alcoves.
+        footprint.forEachWallLiningBlock(
+                chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),
+                (x, y, z, block) -> {
+                    if (!chunk.getBlockState(pos.set(x, y, z)).blocksMotion()) {
+                        chunk.setBlockState(pos, block.getState(stemDraws, pos), false);
+                    }
+                });
         // Ground over a platform is for open air: a stem that comes down on the platform, or the wall where the disc lies in it, stays.
         footprint.forEachMoundBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),

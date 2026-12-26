@@ -26,7 +26,7 @@ final class DiscBlocks {
     static void forEach(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, CellDiscs cellDiscs,
             int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
-        forEach(new Painter(settings, bounds, cell, cellDiscs.layout(), minX, minZ, minY, maxY, DiscBlockTest.ALL, Optional.empty(), sink), cellDiscs);
+        forEach(new Painter(settings, bounds, cell, cellDiscs.layout(), cellDiscs.walls(), minX, minZ, minY, maxY, DiscBlockTest.ALL, Optional.empty(), sink), cellDiscs);
     }
 
     /**
@@ -38,7 +38,7 @@ final class DiscBlocks {
     static void forEachToMend(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, CellDiscs cellDiscs,
             int minX, int minZ, int minY, int maxY, DiscBlockTest loose, DiscBlockSink sink) {
-        forEach(new Painter(settings, bounds, cell, cellDiscs.layout(), minX, minZ, minY, maxY, loose, Optional.of(PLAIN_ROCK), sink), cellDiscs);
+        forEach(new Painter(settings, bounds, cell, cellDiscs.layout(), cellDiscs.walls(), minX, minZ, minY, maxY, loose, Optional.of(PLAIN_ROCK), sink), cellDiscs);
         forEachMound(cellDiscs, minX, minZ, minY, maxY, loose, sink);
     }
 
@@ -161,8 +161,8 @@ final class DiscBlocks {
         return -disc.supportDistance(shape, x, y, z);
     }
 
-    // The rock the terrain has at a depth, for a stem with no material of its own: deepslate below 0, as vanilla mostly has it.
-    private static BlockStateProvider plainRockAt(int y) {
+    /** The rock the terrain has at a depth, for what has no material of its own: deepslate below 0, as vanilla mostly has it. */
+    static BlockStateProvider plainRockAt(int y) {
         return y < 0 ? PLAIN_DEEPSLATE : PLAIN_ROCK;
     }
 
@@ -262,7 +262,7 @@ final class DiscBlocks {
     }
 
     private record Painter(
-            RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout,
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls,
             int minX, int minZ, int minY, int maxY, DiscBlockTest wanted, Optional<BlockStateProvider> fallback, DiscBlockSink sink) {
 
         private DiscShape shape() {
@@ -351,7 +351,7 @@ final class DiscBlocks {
             }
             Optional<BlockStateProvider> block = palette.blockAt(point.get()).or(this::fallback);
             // The costly question, whether the terrain put this part of the stem here, is asked last.
-            if (stem && block.isPresent() && RavineShape.rockDistance(settings, bounds, cell, layout, x, y, z) >= 0) {
+            if (stem && block.isPresent() && RavineShape.rockDistance(settings, bounds, cell, layout, walls, x, y, z) >= 0) {
                 return Optional.empty();
             }
             return block;

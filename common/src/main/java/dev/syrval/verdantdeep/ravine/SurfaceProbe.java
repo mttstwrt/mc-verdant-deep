@@ -11,4 +11,9 @@ public interface SurfaceProbe {
      * cares about, so that no time goes into measuring a mountain above that.
      */
     int heightAt(int blockX, int blockZ, int from);
+
+    /** Whether the terrain has rock at a block, its large caves included. */
+    default boolean isRock(int blockX, int blockY, int blockZ) {
+        return heightAt(blockX, blockZ, blockY) >= blockY;
+    }
 }

@@ -11,6 +11,7 @@ import dev.syrval.verdantdeep.ravine.DiscSpringSink;
 import dev.syrval.verdantdeep.ravine.DiscSummary;
 import dev.syrval.verdantdeep.ravine.FallSummary;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
+import dev.syrval.verdantdeep.ravine.WallShapeSummary;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.Files;
@@ -38,8 +39,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * {@code /abyss audit <x1> <z1> <x2> <z2>}: writes what generation planned for the discs of the chunks those columns touch to
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
  * material, the ground over platforms, each column of disc water, each fall's still and falling water, and the places tried
- * for the hole's springs; with the discs, the falls and the boxes of the buildings of each hole met. It reads the footprint alone, so it needs no chunk loaded and
- * generates none, and it runs on a background thread, since a hole is a few hundred chunks of planning.
+ * for the hole's springs; with the discs, the falls, the large shapes in the wall and the boxes of the buildings of each hole
+ * met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
+ * hole is a few hundred chunks of planning.
  */
 public final class AbyssAuditCommand {
     // A hole is about 16 chunks across; this is room for two with their surroundings, and keeps a mistyped corner cheap.
@@ -104,6 +106,7 @@ public final class AbyssAuditCommand {
                 json.name("max_y").value(area.maxY());
                 Map<String, DiscSummary> discs = new LinkedHashMap<>();
                 Map<String, FallSummary> falls = new LinkedHashMap<>();
+                List<WallShapeSummary> wallShapes = new ArrayList<>();
                 Set<BoundingBox> buildings = new LinkedHashSet<>();
                 json.name("chunks").beginArray();
                 for (int cx = area.minCx(); cx <= area.maxCx(); cx++) {
@@ -112,8 +115,10 @@ public final class AbyssAuditCommand {
                         for (DiscSummary disc : footprint.discsAt(cx << 4, cz << 4)) {
                             met |= discs.putIfAbsent(disc.holeX() + "," + disc.holeZ() + "#" + disc.index(), disc) == null;
                         }
-                        // Working out where a hole's city stands takes a while, so it is asked once for a hole.
+                        // Working out where a hole's city stands and measuring its wall take a while, so they are asked once for
+                        // a hole.
                         if (met) {
+                            wallShapes.addAll(footprint.wallShapesAt(cx << 4, cz << 4));
                             buildings.addAll(footprint.buildingsAt(cx << 4, cz << 4));
                         }
                         for (FallSummary fall : footprint.fallsAt(cx << 4, cz << 4)) {
@@ -150,6 +155,20 @@ public final class AbyssAuditCommand {
                 json.name("falls").beginArray();
                 for (FallSummary fall : falls.values()) {
                     fall(fall, json);
+                }
+                json.endArray();
+                json.name("wall_shapes").beginArray();
+                for (WallShapeSummary shape : wallShapes) {
+                    json.beginObject();
+                    json.name("hole").beginArray().value(shape.holeX()).value(shape.holeZ()).endArray();
+                    json.name("index").value(shape.index());
+                    json.name("kind").value(shape.kind());
+                    json.name("centre").beginArray().value(shape.x()).value(shape.y()).value(shape.z()).endArray();
+                    json.name("width").value(shape.width());
+                    json.name("height").value(shape.height());
+                    json.name("depth").value(shape.depth());
+                    json.name("floor").value(shape.floor());
+                    json.endObject();
                 }
                 json.endArray();
                 json.name("buildings").beginArray();

@@ -26,14 +26,14 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 | `growth.lights`, `growth.giants`, `growth.rim` | how often the plants in the tag `#verdant_deep:dial/<name>` grow |
 | `themes.<biome id>` | that theme's weight |
 
-A dial at 0 removes entries from a growth list, which moves the plants listed after them. Any other value moves nothing else. A dial value that breaks a rule is logged, and the world loads with every dial at 1. Not on a dial: the rim's height, layer spacing, the wall's unevenness, root thickness and wide falls.
+A dial at 0 removes entries from a growth list, which moves the plants listed after them. Any other value moves nothing else. A dial value that breaks a rule is logged, and the world loads with every dial at 1. Not on a dial: the rim's height, layer spacing, the wall's unevenness and large shapes, root thickness and wide falls.
 
 ## Live commands (operators)
 
 | Command | Does |
 |---|---|
 | `/abyss stats` | what the hole you are in holds |
-| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with a list of each hole's falls and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
+| `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with a list of each hole's falls, the large shapes in its wall (centre, width, height, depth and floor) and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
@@ -103,6 +103,7 @@ The `curse` block of `carve.json`. Each player inside a hole has a depth they ar
 | `floor`, `top`, `cavern_radius`, `cavern_height` | the hole floor's height, the highest a hole may reach, and the city cavern |
 | `cone` | the cone's radii, the central shaft's width, layer spacing, how often discs stack or carry riders. `cone.rim`: how deep the rim sits under the ground and how much ground a hole needs round its mouth. `cone.rim.collar`: the entrance bowl and its surface shelves |
 | `wall_noise` | how uneven the wall is, as three layers of noise |
+| `wall_shapes` | the large shapes in a cone's wall: `alcoves`, `shelves`, `ribs` and `overhangs`, each with the most a hole has (`count`), its size round the wall (`across`) and up it (`height`), and how far it moves the wall (`depth`). `clearance` is the room kept round them. They fill the wall that discs, roots, falls, buildings and large caves leave whole, so a crowded hole has fewer. Without the block the wall has none |
 | `discs` | disc sizes, platform thickness, stem thickness and how much a platform dishes |
 | `disc_themes` | one entry per theme: its biome and the vanilla biome it `inherits`, `weight` and where it may appear (`only`, `by_height`, `by_size`, `by_distance`), `palette`, `water`, `growth`, `ground`, `wildness`, `ruins`, `troves` and `gas` |
 | `roots` | how many great and crossing roots, how thick, how they wind, and their wood |
@@ -126,6 +127,7 @@ A `ravine` block in place of `cone` still gives the old long ravine, which is no
 | Every disc of a theme looks alike | `wildness` | `min` and `max` further apart |
 | Giants are never met, or everywhere | `every` of `giant_*` and `glow_bulb*` | down for more, up for fewer |
 | A disc is too dark, or too lit for monsters | `every` of the lights | up for darker, down for lighter |
+| The wall looks bare, or too broken up | `count` of `wall_shapes.shelves`, `ribs`, `overhangs`, `alcoves` | up for more, down for fewer |
 | The ground looks flat | `ground.mounds` | `size` first, then `height` and `cover` |
 | Outcrops are in the way | `ground.outcrops.cover` | down, or remove `outcrops` |
 | Too many or too few falls | `falls.count`, `falls.min_drop` | the range; a smaller drop lets more places have one |

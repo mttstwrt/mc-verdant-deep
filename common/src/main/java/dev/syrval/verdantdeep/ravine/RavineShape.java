@@ -23,8 +23,14 @@ public final class RavineShape {
 
     public static double signedDistance(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, double x, double y, double z) {
+        return signedDistance(settings, bounds, cell, layout, WallShapes.NONE, x, y, z);
+    }
+
+    /** The carve at a point with a cone's wall as {@code walls} shape it, which is how it is generated. */
+    static double signedDistance(
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls, double x, double y, double z) {
         if (settings.cone().isPresent()) {
-            return ConeShape.signedDistance(settings, settings.cone().get(), bounds, cell, layout, x, y, z);
+            return ConeShape.signedDistance(settings, settings.cone().get(), bounds, cell, layout, walls, x, y, z);
         }
         if (y < bounds.floorY()) {
             return Double.POSITIVE_INFINITY;
@@ -46,8 +52,14 @@ public final class RavineShape {
      */
     public static double rockDistance(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, double x, double y, double z) {
+        return rockDistance(settings, bounds, cell, layout, WallShapes.NONE, x, y, z);
+    }
+
+    /** The rock at a point with a cone's wall as {@code walls} shape it, which is how it is generated. */
+    static double rockDistance(
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls, double x, double y, double z) {
         if (settings.cone().isPresent()) {
-            return ConeShape.rockDistance(settings, settings.cone().get(), bounds, cell, layout, x, y, z);
+            return ConeShape.rockDistance(settings, settings.cone().get(), bounds, cell, layout, walls, x, y, z);
         }
         if (y < bounds.floorY()) {
             return Double.POSITIVE_INFINITY;

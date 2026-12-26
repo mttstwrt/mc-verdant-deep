@@ -16,7 +16,8 @@ import java.util.OptionalDouble;
  * everything inside the mouth, and outside it only what lies above a surface that rises away from the mouth's edge.
  *
  * <p>The cone, the bowl and the cavern are the main cut, and its wall is uneven where the settings say so (see
- * {@link WallNoise}). The discs' domes are not.
+ * {@link WallNoise}) and has alcoves, shelves, ribs and overhangs (see {@link WallShapes}). The discs' domes have neither. The
+ * large shapes are found round everything else in the hole, so whatever lays a hole out asks for its shape without them.
  */
 final class ConeShape {
     // The cell hash's index for the roughness of the bowl round the mouth.
@@ -78,12 +79,19 @@ final class ConeShape {
         return highest;
     }
 
+    /** The open volume before the wall has its large shapes, which is how the rest of a hole is laid out. */
     static double signedDistance(
             RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, double x, double y, double z) {
+        return signedDistance(settings, cone, bounds, cell, layout, WallShapes.NONE, x, y, z);
+    }
+
+    static double signedDistance(
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls,
+            double x, double y, double z) {
         if (y < bounds.floorY()) {
             return Double.POSITIVE_INFINITY;
         }
-        return openDistance(settings, cone, bounds, cell, layout, cell.distanceToCentre(x, z), x, y, z);
+        return openDistance(settings, cone, bounds, cell, layout, walls, cell.distanceToCentre(x, z), x, y, z);
     }
 
     /**
@@ -91,13 +99,14 @@ final class ConeShape {
      * rock that is added back.
      */
     static double rockDistance(
-            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, double x, double y, double z) {
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls,
+            double x, double y, double z) {
         if (y < bounds.floorY()) {
             return Double.POSITIVE_INFINITY;
         }
         double radial = cell.distanceToCentre(x, z);
         // Low discs reach past the cone into the cavern's airspace, which is just as open.
-        double open = openDistance(settings, cone, bounds, cell, layout, radial, x, y, z);
+        double open = openDistance(settings, cone, bounds, cell, layout, walls, radial, x, y, z);
         // A disc only changes anything in open air or within the carve's falloff of it, so skip the search elsewhere.
         if (open >= settings.edgeFalloff()) {
             return Double.POSITIVE_INFINITY;
@@ -117,7 +126,7 @@ final class ConeShape {
             return overFloor;
         }
         double radial = cell.distanceToCentre(x, z);
-        double open = openDistance(settings, cone, bounds, cell, layout, radial, x, y, z);
+        double open = openDistance(settings, cone, bounds, cell, layout, WallShapes.NONE, radial, x, y, z);
         // As in rockDistance: a disc's rock counts only where the ground was opened, and never in the clear air.
         double rock = open >= settings.edgeFalloff()
                 ? Double.POSITIVE_INFINITY
@@ -156,15 +165,31 @@ final class ConeShape {
 
     // The main cut and the discs' domes.
     private static double openDistance(
-            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout,
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls,
             double radial, double x, double y, double z) {
         double cut = cutDistance(settings, cone, bounds, cell, radial, radial, x, y, z);
         WallNoise noise = settings.wallNoise();
         // Unevenness moves the wall by no more than its reach, so further from the wall than that and the carve's falloff it
         // changes nothing, and is not worked out.
-        if (!noise.layers().isEmpty() && Math.abs(cut) < settings.edgeFalloff() + noise.maxDisplacement()) {
-            double moved = radial - noise.offset(cell.hash(), around(cone), turnOf(cell, x, z), y);
+        double reach = settings.edgeFalloff() + noise.maxDisplacement();
+        double shaped = 0;
+        double turn = Double.NaN;
+        // The large shapes reach further than the noise and cost less, so they go first and the noise keeps its own narrow band.
+        if (walls.reachHeight(y) && Math.abs(cut) < reach + walls.reach()) {
+            turn = turnOf(cell, x, z);
+            shaped = walls.offset(turn, y);
+            if (shaped != 0) {
+                cut = cutDistance(settings, cone, bounds, cell, radial, radial - shaped, x, y, z);
+            }
+        }
+        if (!noise.layers().isEmpty() && Math.abs(cut) < reach) {
+            double around = Double.isNaN(turn) ? turnOf(cell, x, z) : turn;
+            double moved = radial - shaped - noise.offset(cell.hash(), around(cone), around, y);
             cut = cutDistance(settings, cone, bounds, cell, radial, moved, x, y, z);
+        }
+        if (shaped < 0) {
+            // The shapes keep their distance from the clear air round the axis. This holds whatever the settings.
+            cut = Math.min(cut, radial - clearAt(cone, bounds, y));
         }
         return Math.min(cut, domes(settings, cone, bounds, layout, radial, x, y, z));
     }
@@ -222,8 +247,8 @@ final class ConeShape {
         return Math.PI * (cone.topRadius() + cone.baseRadius());
     }
 
-    // How far round the axis a column is, from 0 to 1.
-    private static double turnOf(RavineCell cell, double x, double z) {
+    /** How far round the axis a column is, from 0 to 1. */
+    static double turnOf(RavineCell cell, double x, double z) {
         double turn = Math.atan2(z - cell.centreZ(), x - cell.centreX()) / (2 * Math.PI);
         return turn - Math.floor(turn);
     }

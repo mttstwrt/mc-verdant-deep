@@ -3907,5 +3907,68 @@
         }
       ]
     }
+  },
+  "wall_shapes": {
+    "alcoves": {
+      "count": 24,
+      "across": {
+        "min_inclusive": 12,
+        "max_inclusive": 38
+      },
+      "height": {
+        "min_inclusive": 8,
+        "max_inclusive": 18
+      },
+      "depth": {
+        "min_inclusive": 8,
+        "max_inclusive": 18
+      }
+    },
+    "shelves": {
+      "count": 20,
+      "across": {
+        "min_inclusive": 22,
+        "max_inclusive": 56
+      },
+      "height": {
+        "min_inclusive": 5,
+        "max_inclusive": 14
+      },
+      "depth": {
+        "min_inclusive": 7,
+        "max_inclusive": 16
+      }
+    },
+    "ribs": {
+      "count": 20,
+      "across": {
+        "min_inclusive": 12,
+        "max_inclusive": 34
+      },
+      "height": {
+        "min_inclusive": 32,
+        "max_inclusive": 72
+      },
+      "depth": {
+        "min_inclusive": 9,
+        "max_inclusive": 18
+      }
+    },
+    "overhangs": {
+      "count": 24,
+      "across": {
+        "min_inclusive": 22,
+        "max_inclusive": 56
+      },
+      "height": {
+        "min_inclusive": 9,
+        "max_inclusive": 24
+      },
+      "depth": {
+        "min_inclusive": 7,
+        "max_inclusive": 16
+      }
+    },
+    "clearance": 4
   }
 }
