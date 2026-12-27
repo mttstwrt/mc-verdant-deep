@@ -27,6 +27,8 @@ final class RavineSites {
     private volatile Planned planned;
     // The gas of each cell's hole, worked out once from its discs when a player first comes near it.
     private final ConcurrentHashMap<RavineCell, HoleGas> gas = new ConcurrentHashMap<>();
+    // The plants on each hole's wall, worked out once from the ground and biomes round its rim when its first chunk grows.
+    private final ConcurrentHashMap<RavineCell, HangingPlants> hangingPlants = new ConcurrentHashMap<>();
     private volatile LandCheck land = LandCheck.EVERYWHERE;
     private volatile HoleBuildings buildings = HoleBuildings.NONE;
     private volatile Ground ground = new Ground(SurfaceProbe.SOLID, 0);
@@ -99,6 +101,7 @@ final class RavineSites {
         bounds.clear();
         planned = new Planned(planned.settings(), planned.pieces());
         gas.clear();
+        hangingPlants.clear();
     }
 
     /**
@@ -124,6 +127,12 @@ final class RavineSites {
     /** The gas of a cell's hole, which lies between {@code bounds} as {@link #boundsOf} gave for it. */
     HoleGas gasOf(RavineCell cell, RavineBounds bounds) {
         return gas.computeIfAbsent(cell, c -> HoleGas.of(settings, bounds, c, discsOf(c, bounds)));
+    }
+
+    /** The plants on the wall of a cone's hole, which lies between {@code bounds} as {@link #boundsOf} gave for it. */
+    HangingPlants hangingPlantsOf(HangingPlantSettings plants, ConeSettings cone, RavineCell cell, RavineBounds bounds) {
+        return hangingPlants.computeIfAbsent(cell,
+                c -> HangingPlants.of(plants, settings, cone, bounds, c, ground.probe(), biomes));
     }
 
     private Optional<RavineBounds> survey(RavineCell cell) {

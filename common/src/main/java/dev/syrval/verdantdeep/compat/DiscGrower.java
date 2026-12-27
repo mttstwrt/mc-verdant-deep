@@ -93,8 +93,10 @@ public final class DiscGrower {
         openSprings(level, generator, footprint, chunkPos, draws);
         mendDiscs(level, footprint, chunkPos, draws);
         keepFallsOpen(level, footprint, chunkPos);
-        // Last, so that a stem is whole again wherever the city or anything grown here took a block out of it.
+        // After all that puts blocks in, so that a stem is whole again wherever the city or anything grown here took one out.
         StemFill.inLevel(footprint, level, chunkPos, draws);
+        // Last, so that they are kept clear of whatever else stands on or below the wall.
+        HangingPlantGrower.grow(level, footprint, chunkPos, draws);
     }
 
     /** Whether nothing but leaves stands over a block: the open sky, which is the sun on a surface shelf. */

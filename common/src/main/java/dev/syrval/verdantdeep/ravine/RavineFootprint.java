@@ -228,6 +228,33 @@ public interface RavineFootprint {
     /** The wall positions in this chunk where a rock band can replace natural stone. */
     default void forEachRockBandBlock(int minX, int minZ, RockBand.Sink sink) {}
 
+    /**
+     * Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} where a plant is to hang from
+     * the hole's wall below its rim. The place it hangs from is for the blocks to tell.
+     */
+    default void forEachHangingPlant(int minX, int minZ, HangingPlants.Sink sink) {}
+
+    /**
+     * Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} at a part of the rim whose
+     * ground is too cold or dry for vines or glow berries to hang under it.
+     */
+    default void forEachHarshRimColumn(int minX, int minZ, HangingPlants.ColumnSink sink) {}
+
+    /** Whether a block is in the dome of a disc (see {@link RavineCarve#isInDome}). */
+    default boolean isInDome(int x, int y, int z) {
+        return false;
+    }
+
+    /** Whether a block may hold one of those plants (see {@link RavineCarve#holdsPlantsAt}). */
+    default boolean holdsPlantsAt(int x, int y, int z) {
+        return false;
+    }
+
+    /** The rim of the hole whose cell holds {@code (x, z)} and what may hang under it, for an audit (see {@link RavineCarve#rimPlantsAt}). */
+    default List<RimPlantSummary> rimPlantsAt(int x, int z) {
+        return List.of();
+    }
+
     /** Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} where a stem stands on the floor of the hole. */
     default void forEachStemFoot(int minX, int minZ, StemFootSink sink) {}
 
@@ -557,6 +584,51 @@ public interface RavineFootprint {
                 for (Region region : copy) {
                     region.carve().forEachRockBandBlock(minX, minZ, sink);
                 }
+            }
+
+            @Override
+            public void forEachHangingPlant(int minX, int minZ, HangingPlants.Sink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachHangingPlant(minX, minZ, sink);
+                }
+            }
+
+            @Override
+            public void forEachHarshRimColumn(int minX, int minZ, HangingPlants.ColumnSink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachHarshRimColumn(minX, minZ, sink);
+                }
+            }
+
+            @Override
+            public boolean isInDome(int x, int y, int z) {
+                for (Region region : copy) {
+                    if (region.carve().isInDome(x, y, z)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public boolean holdsPlantsAt(int x, int y, int z) {
+                for (Region region : copy) {
+                    if (region.carve().holdsPlantsAt(x, y, z)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public List<RimPlantSummary> rimPlantsAt(int x, int z) {
+                for (Region region : copy) {
+                    List<RimPlantSummary> plants = region.carve().rimPlantsAt(x, z);
+                    if (!plants.isEmpty()) {
+                        return plants;
+                    }
+                }
+                return List.of();
             }
 
             @Override
