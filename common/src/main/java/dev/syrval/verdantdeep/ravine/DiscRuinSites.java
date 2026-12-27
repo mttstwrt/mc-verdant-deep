@@ -104,6 +104,7 @@ final class DiscRuinSites {
                 case RUINS -> ruins;
                 case TROVES -> troves;
                 case BEEHIVES -> beehives;
+                case SPIDER_NESTS -> throw new IllegalArgumentException("Spider nests do not stand on discs");
             };
         }
 

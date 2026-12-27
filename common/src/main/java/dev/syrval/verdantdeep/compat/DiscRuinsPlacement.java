@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 
 /**
- * A structure start in every chunk that holds the middle of a ruin on a disc, or of a trove or a beehive where {@code sites} says so. It
+ * A structure start in every chunk that holds the middle of a ruin on a disc, a trove, a beehive or a spider nest where {@code sites} says so. It
  * extends the vanilla random-spread placement only because {@code /locate} special-cases that class: the grid is every chunk,
  * each its own candidate, so the search asks the chunks round the player one ring after another, and the spacing and
  * separation fields are placeholders.

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 
@@ -17,7 +18,7 @@ import org.slf4j.Logger;
  */
 record CellDiscs(
         DiscLayout layout, List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, List<DiscGround> grounds, RootLayout roots,
-        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls) {
+        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls, List<RuinSite> spiderNests) {
     private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
     private static final double FROM_A_TERRACE = 3;
@@ -25,7 +26,7 @@ record CellDiscs(
     /** Discs without terraces and with nothing standing on them, in a hole whose wall has no large shapes. */
     CellDiscs(
             DiscLayout layout, List<Optional<DiscTheme>> themes, List<DiscGround> grounds, RootLayout roots, DiscFalls falls) {
-        this(layout, themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE);
+        this(layout, themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, List.of());
     }
 
     /** The discs of a hole whose ground is nowhere lower than its top, in a level that has no pieces for ruins. */
@@ -57,8 +58,8 @@ record CellDiscs(
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
             Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
-                return withBeehives(settings, bounds, cell, traits, pieces, layout, themes, stood, roots, falls, terraces,
-                        WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground));
+                return withLastSites(settings, bounds, cell, traits, pieces, layout, themes, stood, roots, falls, terraces,
+                        WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground), ground);
             }
             List<Optional<DiscTheme>> wet = themes;
             themes = DiscThemes.reassign(settings, bounds, cell, traits, layout, biomes, themes, dry);
@@ -70,27 +71,28 @@ record CellDiscs(
         }
     }
 
-    // Beehives take what room the falls leave, so that no hive costs the hole a fall. Nothing but the ground round them depends
-    // on them.
-    private static CellDiscs withBeehives(
+    // Beehives take what room the falls leave, so that no hive costs the hole a fall. Spider nests come after hives
+    // and do not change the ground.
+    private static CellDiscs withLastSites(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, List<DiscTraits> traits, RuinPieces pieces, DiscLayout layout,
             List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, RootLayout roots, DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces,
-            WallShapes walls) {
+            WallShapes walls, SurfaceProbe ground) {
         DiscRuinSites.Stood all = stood.withBeehives(
                 DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, keptFor(terraces), stood, falls));
         List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), all.all());
-        return new CellDiscs(layout, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls);
+        List<RuinSite> nests = SpiderNests.plan(settings, bounds, cell, layout, roots, falls, walls, all, ground);
+        return new CellDiscs(layout, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, nests);
     }
 
     /**
-     * These discs with the beehives of the settings {@code now}, which differ from {@code was}, the settings they were made from,
-     * in their themes' beehives alone: what {@link #of} gives for {@code now}, without working the rest of the hole out again.
+     * These discs with the hives and spider nests of the settings {@code now}, which differ from {@code was}, the settings they were made from,
+     * in their hives and spider nests alone: what {@link #of} gives for {@code now}, without working the rest of the hole out again.
      */
-    CellDiscs withBeehivesOf(RavineSettings was, RavineSettings now, RavineBounds bounds, RavineCell cell, RuinPieces pieces) {
+    CellDiscs withLiveDials(RavineSettings was, RavineSettings now, RavineBounds bounds, RavineCell cell, RuinPieces pieces, SurfaceProbe ground) {
         List<Optional<DiscTheme>> turned = themes.stream()
                 .map(theme -> theme.map(found -> now.discThemes().get(was.discThemes().indexOf(found)))).toList();
-        return withBeehives(now, bounds, cell, DiscTraits.of(now, cell, layout.discs()), pieces, layout, turned,
-                stood.withBeehives(List.of()), roots, falls, terraces, walls);
+        return withLastSites(now, bounds, cell, DiscTraits.of(now, cell, layout.discs()), pieces, layout, turned,
+                stood.withBeehives(List.of()), roots, falls, terraces, walls, ground);
     }
 
     /** The rounds of each disc's ground that its terraces stand on, with the margin that ruins and falls keep from them. */
@@ -116,9 +118,12 @@ record CellDiscs(
         return theme.flatMap(DiscTheme::biome).map(biome -> biome.location().toString()).orElse("no biome");
     }
 
-    /** One of the lists of pieces that stand on the cell's discs. */
+    Stream<RuinSite> sitesOf(DiscSites which) {
+        return which == DiscSites.SPIDER_NESTS ? spiderNests.stream() : stood.of(which).stream().map(DiscRuinSites.Placed::site);
+    }
+
     List<RuinSite> sites(DiscSites which) {
-        return stood.of(which).stream().map(DiscRuinSites.Placed::site).toList();
+        return sitesOf(which).toList();
     }
 
     List<RuinSite> ruins() {

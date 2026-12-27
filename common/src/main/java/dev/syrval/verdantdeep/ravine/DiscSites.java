@@ -5,14 +5,14 @@ import java.util.Optional;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * The lists of pieces a theme stands on its discs: its ruins, its troves and its wild beehives, each counted apart from the
- * others (see {@link DiscTheme.Sites}). Each is built by a structure of its own, so that any can be looked for by itself.
+ * Each list has a separate structure for /locate. Spider nests use the whole hole. The others belong to disc themes.
  * They are stood in this order, each keeping clear of those before it, so a list added at the end moves nothing of the others.
  */
 public enum DiscSites implements StringRepresentable {
     RUINS("ruins", 800_000),
     TROVES("troves", 900_000),
-    BEEHIVES("beehives", 950_000);
+    BEEHIVES("beehives", 950_000),
+    SPIDER_NESTS("spider_nests", 1_050_000);
 
     public static final Codec<DiscSites> CODEC = StringRepresentable.fromEnum(DiscSites::values);
     private final String name;
@@ -39,6 +39,7 @@ public enum DiscSites implements StringRepresentable {
             case RUINS -> theme.sites().ruins();
             case TROVES -> theme.sites().troves();
             case BEEHIVES -> theme.sites().beehives();
+            case SPIDER_NESTS -> Optional.empty();
         };
     }
 }

@@ -18,7 +18,7 @@ final class RavineSites {
     // Columns round a cone's mouth where the ground is read for its lip and its edge.
     static final int RIM_PROBES = 24;
 
-    // Its own but for the beehives in it, which may be turned while the level runs (see Planned).
+    // Its own but for the hives and spider nests in it, which may be turned while the level runs (see Planned).
     private final RavineSettings settings;
     // Null only for the unbound carve the codec produces, which is never asked.
     private final RavineBounds level;
@@ -52,21 +52,21 @@ final class RavineSites {
         this.planned = new Planned(settings, RuinPieces.NONE);
     }
 
-    /** The settings with the beehives as they are turned now. */
+    /** The settings with the hives and spider nests as they are turned now. */
     RavineSettings current() {
         return planned.settings();
     }
 
     /**
-     * Gives the holes other beehives, from settings that differ from the current ones in nothing else. Holes already planned
-     * keep all but their hives, and what was made of them stays in the world. Their gas is left as it is too: it lies on
+     * Gives the holes other hives and spider nests, from settings that differ from the current ones in nothing else. Holes already planned
+     * keep all but their hives and spider nests, and what was made of them stays in the world. Their gas is left as it is too: it lies on
      * ground that is there. For one thread at a time, while others generate chunks.
      */
-    void turnBeehives(RavineSettings turned, RuinPieces pieces) {
+    void turnLiveDials(RavineSettings turned, RuinPieces pieces) {
         Planned was = planned;
         var next = new Planned(turned, pieces);
         was.discs().forEach((cell, discs) -> boundsOf(cell).ifPresent(
-                own -> next.discs().put(cell, discs.withBeehivesOf(was.settings(), turned, own, cell, pieces))));
+                own -> next.discs().put(cell, discs.withLiveDials(was.settings(), turned, own, cell, pieces, ground.probe()))));
         planned = next;
     }
 

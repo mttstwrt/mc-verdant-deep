@@ -11,11 +11,7 @@ import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
 
-/**
- * The dials a running level was made with, for the one that can be turned while it runs: {@code beehives}. A hive is the last
- * thing planned in a hole, so other hives move nothing else there. Every other dial shapes what later chunks of a hole have to
- * fit, and is read when a level loads (see {@link DialsFile}). Used from the server thread.
- */
+/** Hives and spider nests are planned after the terrain. Both dials can change on the server thread while a level runs. */
 public final class LiveDials {
     private final RavineCarve carve;
     // As the level's files have them, before any dial: each turn starts from these.
@@ -41,11 +37,11 @@ public final class LiveDials {
         return dials;
     }
 
-    /** Turns the beehives dial for the chunks made from now on. An error, if the settings it gives do not hold, changes nothing. */
-    DataResult<RavineSettings> turnBeehives(float dial) {
-        Dials turned = dials.withBeehives(dial);
+    /** Turns the live dials for the chunks made from now on. An error, if the settings it gives do not hold, changes nothing. */
+    DataResult<RavineSettings> turn(float beehives, float spiderNests) {
+        Dials turned = dials.withLive(beehives, spiderNests);
         return turned.applyTo(loaded, growthGroups).ifSuccess(settings -> {
-            carve.turnBeehives(settings, pieces.apply(settings));
+            carve.turnLiveDials(settings, pieces.apply(settings));
             dials = turned;
         });
     }

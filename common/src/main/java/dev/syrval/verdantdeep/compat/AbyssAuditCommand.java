@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.ravine.BeehiveSummary;
+import dev.syrval.verdantdeep.ravine.DiscSites;
 import dev.syrval.verdantdeep.ravine.DiscBlockSink;
 import dev.syrval.verdantdeep.ravine.DiscFallSink;
 import dev.syrval.verdantdeep.ravine.DiscSpringSink;
@@ -108,6 +109,7 @@ public final class AbyssAuditCommand {
                 json.name("max_y").value(area.maxY());
                 Map<String, DiscSummary> discs = new LinkedHashMap<>();
                 Map<String, FallSummary> falls = new LinkedHashMap<>();
+                List<RuinSite> nests = new ArrayList<>();
                 List<BeehiveSummary> beehives = new ArrayList<>();
                 List<WallShapeSummary> wallShapes = new ArrayList<>();
                 Set<BoundingBox> buildings = new LinkedHashSet<>();
@@ -128,6 +130,7 @@ public final class AbyssAuditCommand {
                         for (FallSummary fall : footprint.fallsAt(cx << 4, cz << 4)) {
                             falls.putIfAbsent(fall.holeX() + "," + fall.holeZ() + "#" + fall.index(), fall);
                         }
+                        nests.addAll(footprint.sitesIn(DiscSites.SPIDER_NESTS, cx << 4, cz << 4));
                         chunk(footprint, area, cx, cz, json);
                     }
                 }
@@ -175,6 +178,17 @@ public final class AbyssAuditCommand {
                     if (site.loot().isPresent()) {
                         json.name("loot").value(site.loot().get().location().toString());
                     }
+                    json.endObject();
+                }
+                json.endArray();
+                json.name("spider_nests").beginArray();
+                for (RuinSite site : nests) {
+                    json.beginObject();
+                    json.name("x").value(site.x());
+                    json.name("y").value(site.y());
+                    json.name("z").value(site.z());
+                    json.name("pool").value(site.pool().location().toString());
+                    json.name("rotation").value(site.rotation().orElseThrow().name());
                     json.endObject();
                 }
                 json.endArray();

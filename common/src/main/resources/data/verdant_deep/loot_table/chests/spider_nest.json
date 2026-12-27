@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:string",
+          "functions": [
+            {"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 4, "max": 12}}
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 3,
+      "entries": [
+        {"type": "minecraft:item", "name": "minecraft:spider_eye", "weight": 4},
+        {"type": "minecraft:item", "name": "minecraft:bone", "weight": 3},
+        {"type": "minecraft:item", "name": "minecraft:golden_carrot"},
+        {"type": "minecraft:item", "name": "minecraft:iron_ingot", "weight": 2}
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {"type": "minecraft:item", "name": "minecraft:iron_sword"},
+        {"type": "minecraft:item", "name": "minecraft:iron_pickaxe"},
+        {"type": "minecraft:item", "name": "minecraft:chainmail_boots"},
+        {"type": "minecraft:item", "name": "minecraft:chainmail_helmet"},
+        {"type": "minecraft:item", "name": "minecraft:shears"}
+      ]
+    }
+  ]
+}
