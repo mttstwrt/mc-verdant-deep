@@ -43,6 +43,12 @@
       "processor_type": "verdant_deep:keep_stems"
     },
     {
+      "processor_type": "verdant_deep:clear_above",
+      "blocks": "#verdant_deep:root_wood",
+      "height": 3,
+      "from": 6
+    },
+    {
       "processor_type": "verdant_deep:footing",
       "foot": "minecraft:polished_andesite",
       "below": {
