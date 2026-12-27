@@ -55,8 +55,9 @@ final class DiscGrowth {
                         weight, minX, minZ, (x, z, fromAxis) -> {
                             OptionalInt y = start.at(x, z, fromAxis);
                             // Nothing is started in a fall's water or by it, on a disc or over its lip, to stand in the water's way;
-                            // nor by a terrace's notch.
-                            if (y.isPresent() && !(each.on() != DiscTheme.Surface.UNDERSIDE && isByFallingWater(discs, ground, x, y.getAsInt(), z))) {
+                            // nor by a terrace's notch. Nor under a beehive, where a giant's cap would close the way in to its chest.
+                            if (y.isPresent() && !(each.on() != DiscTheme.Surface.UNDERSIDE
+                                    && (isByFallingWater(discs, ground, x, y.getAsInt(), z) || discs.stood().isByABeehive(x, y.getAsInt(), z)))) {
                                 sink.accept(x, y.getAsInt(), z, each.feature(), each.on());
                             }
                         });

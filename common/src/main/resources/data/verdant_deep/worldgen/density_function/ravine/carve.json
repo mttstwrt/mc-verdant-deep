@@ -320,7 +320,7 @@
         ]
       },
       "beehives": {
-        "chance": 0.3,
+        "chance": 0.6,
         "loot": {
           "depth": 2,
           "distance": 1,
@@ -1053,7 +1053,7 @@
         ]
       },
       "beehives": {
-        "chance": 0.3,
+        "chance": 1,
         "loot": {
           "depth": 2,
           "distance": 1,
@@ -2380,7 +2380,7 @@
         ]
       },
       "beehives": {
-        "chance": 0.5,
+        "chance": 0.4,
         "loot": {
           "depth": 2,
           "distance": 1,

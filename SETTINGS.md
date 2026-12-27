@@ -125,7 +125,7 @@ A `ravine` block in place of `cone` still gives the old long ravine, which is no
 | The disc edge is so overgrown its layers are hidden | `every` of `rim_vines`, `rim_leaves`, `rim_roots` | up |
 | A disc is too thick to walk through | the theme's `wildness.max` | down to 1 or less |
 | Every disc of a theme looks alike | `wildness` | `min` and `max` further apart |
-| Wild beehives are never met, or everywhere | the `beehives` dial; for one theme, `beehives.chance` | up for more, down for fewer. Hives stand last, so they take only room that ruins and troves leave: `/locate structure verdant_deep:disc_beehives` finds one |
+| Wild beehives are never met, or everywhere | the `beehives` dial; for one theme, `beehives.chance` | up for more, down for fewer. Hives stand last, in the room that ruins, troves and falls leave. Jungle discs leave little, so its chance is already 1; there, fewer troves make more hives. `/locate structure verdant_deep:disc_beehives` finds one |
 | Giants are never met, or everywhere | `every` of `giant_*` and `glow_bulb*` | down for more, up for fewer |
 | A disc is too dark, or too lit for monsters | `every` of the lights | up for darker, down for lighter |
 | The wall looks bare, or too broken up | `count` of `wall_shapes.shelves`, `ribs`, `overhangs`, `alcoves` | up for more, down for fewer |

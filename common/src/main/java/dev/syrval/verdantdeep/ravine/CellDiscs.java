@@ -51,15 +51,18 @@ record CellDiscs(
             List<List<DiscGround.Flat>> kept = keptFor(terraces);
             DiscRuinSites.Stood stood = DiscRuinSites.onDiscs(settings, bounds, cell, layout, themes, traits, pieces, roots, kept);
             List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), stood.all());
-            // Falls keep clear of ruins, troves, beehives, roots, terraces and buildings, and the ground lies level round all but the terraces.
+            // Falls keep clear of ruins, troves, roots, terraces and buildings, and the ground lies level round all but the terraces.
             DiscFalls falls = DiscFalls.of(settings, bounds, cell, layout, themes, traits, joined(rounds, kept), roots, terraces, built);
             // A disc whose theme needs a fall and found none is given another theme, and everything that depends on the
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
             Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
+                // Beehives take what room the falls leave, so that no hive costs the hole a fall.
+                DiscRuinSites.Stood all = stood.withBeehives(
+                        DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, kept, stood, falls));
                 return new CellDiscs(
-                        layout, themes, stood,
-                        DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces,
+                        layout, themes, all,
+                        DiscGround.of(cell, layout.discs(), themes, DiscGround.roundsOf(layout.discs().size(), all.all()), falls, terraces), roots, falls, terraces,
                         WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground));
             }
             List<Optional<DiscTheme>> wet = themes;

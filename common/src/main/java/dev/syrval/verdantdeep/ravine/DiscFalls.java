@@ -257,6 +257,26 @@ final class DiscFalls {
         return false;
     }
 
+    /** The same of any block of an upright cylinder, between two heights. */
+    boolean isNear(double centreX, double centreZ, double radius, int bottom, int top) {
+        if (near.isEmpty()) {
+            return false;
+        }
+        for (int x = (int) Math.floor(centreX - radius); x <= centreX + radius; x++) {
+            for (int z = (int) Math.floor(centreZ - radius); z <= centreZ + radius; z++) {
+                if (Math.hypot(x + 0.5 - centreX, z + 0.5 - centreZ) > radius) {
+                    continue;
+                }
+                for (InclusiveRange<Integer> span : near.getOrDefault(columnOf(x, z), List.of())) {
+                    if (top >= span.minInclusive() - BESIDE_IN_HEIGHT && bottom <= span.maxInclusive() + BESIDE_IN_HEIGHT) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /** The rounds of a disc's top that a fall's water needs level: each of its columns and the ground by it. */
     List<DiscGround.Flat> clearOf(int disc) {
         return clear.getOrDefault(disc, List.of());

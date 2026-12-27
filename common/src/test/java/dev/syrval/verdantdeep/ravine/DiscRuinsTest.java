@@ -115,7 +115,9 @@ class DiscRuinsTest {
         List<Disc> discs = cellDiscs.layout().discs();
         List<DiscTraits> traits = DiscTraits.of(settings, cell, discs);
         DiscRuinSites.Stood stood = DiscRuinSites.onDiscs(settings, LEVEL, cell, cellDiscs.layout(), cellDiscs.themes(), traits, pieces, cellDiscs.roots(), cellDiscs.kept());
-        List<DiscRuinSites.Placed> placed = stood.of(which);
+        List<DiscRuinSites.Placed> placed = which == DiscSites.BEEHIVES
+                ? DiscRuinSites.beehives(settings, LEVEL, cell, cellDiscs.layout(), cellDiscs.themes(), traits, pieces, cellDiscs.roots(), cellDiscs.kept(), stood, cellDiscs.falls())
+                : stood.of(which);
         assertEquals(cellDiscs.sites(which), placed.stream().map(DiscRuinSites.Placed::site).toList(), "the cell's " + which.getSerializedName() + " are these");
         var found = new ArrayList<Standing>();
         for (DiscRuinSites.Placed each : placed) {
@@ -227,7 +229,61 @@ class DiscRuinsTest {
         var byTheme = new HashMap<String, Integer>();
         assertRoomForEverything(settings, pieces).get(DiscSites.BEEHIVES)
                 .forEach(hive -> byTheme.merge(hive.site().pool().location().getPath(), 1, Integer::sum));
-        assertTrue(byTheme.keySet().containsAll(Set.of("disc_beehives/lush", "disc_beehives/jungle")), "hives in " + CELLS + " holes: " + byTheme);
+        assertEquals(Set.of("disc_beehives/lush", "disc_beehives/jungle", "disc_beehives/birch"), byTheme.keySet(), "hives in " + CELLS + " holes: " + byTheme);
+    }
+
+    @Test
+    void beehivesCostAHoleNoFallAndKeepOutOfTheWater() throws Exception {
+        RavineSettings with = DiscThemeTest.shipped();
+        RavineSettings without = new Dials(1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, Map.of(), Map.of()).applyTo(with, Map.of()).getOrThrow();
+        RuinPieces pieces = JarRuinPieces.of(with);
+        int hives = 0;
+        for (int cz = 0; cz < CELLS; cz++) {
+            CellDiscs cell = discs(with, cz, pieces);
+            CellDiscs bare = discs(without, cz, pieces);
+            assertEquals(List.of(), bare.sites(DiscSites.BEEHIVES), "hives with the dial at 0");
+            assertEquals(bare.falls().falls(), cell.falls().falls(), "the hole's falls");
+            assertEquals(bare.ruins(), cell.ruins(), "the hole's ruins");
+            assertEquals(bare.troves(), cell.troves(), "the hole's troves");
+            for (Standing hive : standing(DiscSites.BEEHIVES, with, cz, cell, pieces)) {
+                hives++;
+                int bottom = hive.ground();
+                int top = bottom + hive.piece().height();
+                for (DiscFalls.Column water : cell.falls().columns()) {
+                    assertFalse(water.level() >= bottom && water.level() - water.depth() < top
+                            && Math.hypot(water.x() - hive.site().x(), water.z() - hive.site().z()) < hive.piece().radius(), "a fall's water at " + water + " is in " + hive.site());
+                }
+                for (DiscFalls.Fall fall : cell.falls().falls()) {
+                    assertFalse(fall.level() >= bottom && fall.level() - fall.drop() <= top
+                            && Math.hypot(fall.x() - hive.site().x(), fall.z() - hive.site().z()) < hive.piece().radius(), "the fall " + fall + " comes down on " + hive.site());
+                }
+            }
+        }
+        assertTrue(hives > CELLS, hives + " hives");
+    }
+
+    @Test
+    void nothingOnADiscsGroundStartsUnderABeehive() throws Exception {
+        RavineSettings settings = DiscThemeTest.shipped();
+        RuinPieces pieces = JarRuinPieces.of(settings);
+        CellDiscs discs = discs(settings, 0, pieces);
+        List<Standing> hives = standing(DiscSites.BEEHIVES, settings, 0, discs, pieces);
+        assertFalse(hives.isEmpty(), "hives in the first hole");
+        for (Standing hive : hives) {
+            RuinSite site = hive.site();
+            var beside = new int[1];
+            for (int minX = (site.x() - 16) & ~15; minX <= site.x() + 16; minX += 16) {
+                for (int minZ = (site.z() - 16) & ~15; minZ <= site.z() + 16; minZ += 16) {
+                    DiscGrowth.forEach(settings, RavineCells.at(SEED, settings, 0, 0).orElseThrow(), discs, minX, minZ, (x, y, z) -> DiscSkyTest.Sky.OPEN, (x, y, z, feature, on) -> {
+                        if (on != DiscTheme.Surface.UNDERSIDE && y >= hive.ground() && y <= hive.ground() + hive.piece().height()) {
+                            beside[0]++;
+                            assertTrue(Math.hypot(x - site.x(), z - site.z()) >= hive.piece().radius(), feature.location() + " starts at " + x + " " + y + " " + z + " under " + site);
+                        }
+                    });
+                }
+            }
+            assertTrue(beside[0] > 0, "growth round " + site);
+        }
     }
 
     @Test
