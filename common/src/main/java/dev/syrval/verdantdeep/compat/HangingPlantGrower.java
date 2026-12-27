@@ -69,7 +69,12 @@ final class HangingPlantGrower implements HangingPlants.Sink {
     }
 
     private void clearTender(int x, int z, int top, int bottom) {
-        for (int y = top; y >= bottom; y--) {
+        int first = top;
+        // One that hangs from a shelf's rock above the rim comes down past it all the same.
+        while (isTender(level.getBlockState(pos.set(x, first + 1, z)))) {
+            first++;
+        }
+        for (int y = first; y >= bottom; y--) {
             BlockState plant = level.getBlockState(pos.set(x, y, z));
             if (!isTender(plant) || isTender(level.getBlockState(pos.set(x, y + 1, z))) || !hangsFromRim(plant, x, y, z) || footprint.isInDome(x, y, z)) {
                 continue;

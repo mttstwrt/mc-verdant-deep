@@ -424,20 +424,21 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
      * shelf, which reaches in over the rim and is what a player inside sees as its edge.
      */
     boolean holdsPlantsAt(int x, int y, int z) {
-        if (isTerrainAt(x, y, z)) {
-            return true;
-        }
         Optional<Hole> found = holeAt(x, z);
         if (found.isEmpty()) {
             return false;
         }
         DiscLayout layout = discsOf(found.get()).layout();
+        boolean ofDisc = false;
         for (Disc disc : layout.near(x, z)) {
-            if (layout.isSurface(disc) && disc.rockDistance(settings.discs(), x + 0.5, y + 0.5, z + 0.5) <= 1) {
-                return true;
+            if (disc.rockDistance(settings.discs(), x + 0.5, y + 0.5, z + 0.5) <= 1) {
+                if (layout.isSurface(disc)) {
+                    return true;
+                }
+                ofDisc = true;
             }
         }
-        return false;
+        return !ofDisc && compute(new DensityFunction.SinglePointContext(x, y, z)) > 0;
     }
 
     /** The plants under the rim of the hole whose cell holds {@code (x, z)}, a few blocks of the rim at a time, or none outside a hole. */
