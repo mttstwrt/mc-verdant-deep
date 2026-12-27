@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Unique;
 abstract class RandomStateMixin implements RavineFootprintHolder {
     // Set once on the server thread before any chunk task runs; volatile keeps the hand-off to worker threads safe.
     @Unique
-    private volatile RavineFootprint verdantDeep$footprint = RavineFootprint.NONE;
+    private volatile RavineFootprint verdantDeep$footprint;
 
     // Asked for by a command alone, on the server thread.
     @Unique
@@ -21,7 +21,9 @@ abstract class RandomStateMixin implements RavineFootprintHolder {
 
     @Override
     public RavineFootprint verdantDeep$footprint() {
-        return verdantDeep$footprint;
+        // Superflat skips the density hook, and Mixin can omit the field initializer from RandomState's constructor.
+        RavineFootprint footprint = verdantDeep$footprint;
+        return footprint == null ? RavineFootprint.NONE : footprint;
     }
 
     @Override
