@@ -12,7 +12,7 @@ How to tune the holes, the basilisk and the curse. Words follow the [project glo
 
 ## Dials
 
-For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads.
+For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads. `beehives` can also be turned while the world runs, with `/abyss dial`.
 
 | Dial | What it turns |
 |---|---|
@@ -34,6 +34,8 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 |---|---|
 | `/abyss stats` | what the hole you are in holds |
 | `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with the holes' wild beehives (theme, position and loot table), the blocks of the hole's roots, a list of each hole's falls and the layers they start and land on, the large shapes in its wall (centre, width, height, depth and floor) and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
+| `/abyss dial` | shows the `beehives` dial; `/abyss dial beehives <value>` turns it at once, for chunks made from then on. A hole keeps everything else as it was planned. The game settles what stands in a chunk while it is up to 8 chunks beyond the finished land, so hives that near to explored land may already be settled |
+| `/abyss dial save`, `reload`, `reset` | writes the dial to `config/verdant_deep.json` and leaves the rest of the file as it is, reads it from there again, or goes back to 1 without touching the file |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
@@ -125,7 +127,7 @@ A `ravine` block in place of `cone` still gives the old long ravine, which is no
 | The disc edge is so overgrown its layers are hidden | `every` of `rim_vines`, `rim_leaves`, `rim_roots` | up |
 | A disc is too thick to walk through | the theme's `wildness.max` | down to 1 or less |
 | Every disc of a theme looks alike | `wildness` | `min` and `max` further apart |
-| Wild beehives are never met, or everywhere | the `beehives` dial; for one theme, `beehives.chance` | up for more, down for fewer. Hives stand last, in the room that ruins, troves and falls leave. Jungle discs leave little, so its chance is already 1; there, fewer troves make more hives. `/locate structure verdant_deep:disc_beehives` finds one |
+| Wild beehives are never met, or everywhere | the `beehives` dial; for one theme, `beehives.chance` and `every` | chance up, or `every` down, for more. Hives stand last, in the room that ruins, troves and falls leave. Jungle discs leave little, so its chance is already 1, and a higher dial gives each disc more hives to try for. `/locate structure verdant_deep:disc_beehives` finds one |
 | Giants are never met, or everywhere | `every` of `giant_*` and `glow_bulb*` | down for more, up for fewer |
 | A disc is too dark, or too lit for monsters | `every` of the lights | up for darker, down for lighter |
 | The wall looks bare, or too broken up | `count` of `wall_shapes.shelves`, `ribs`, `overhangs`, `alcoves` | up for more, down for fewer |

@@ -19,7 +19,8 @@ import java.util.Set;
 
 /**
  * The file the owner's dials are kept in: {@code verdant_deep.json} in the game's config folder. It is read each time a
- * level loads, so a change is tried by leaving the world and coming back, and only chunks made after that show it.
+ * level loads, so a change is tried by leaving the world and coming back, and only chunks made after that show it. The
+ * {@code beehives} dial can also be turned, saved and read again while a level runs (see {@link DialCommand}).
  *
  * <p>The file lists every dial there is: one it lacks is written in at 1, with the values already there kept. A file that
  * cannot be read is left as it is, for the owner to mend, and the level loads with every dial at 1.
@@ -29,7 +30,7 @@ final class DialsFile {
     /** The file's name before the mod was renamed; it is copied to {@link #NAME} once. */
     private static final String LEGACY_NAME = "overgrown_abyss.json";
     private static final String ABOUT = "0 is none, 1 is as the mod ships, 2 is twice as much (holes: 0 to 1). "
-            + "Read when a world loads; only chunks made after that change.";
+            + "Read when a world loads; only chunks made after that change. In a running world, /abyss dial turns beehives.";
     // The codec writes its fields in an order of its own. The file has the dials in the order they are described in.
     private static final List<String> ORDER = List.of(
             "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "hoards", "nests", "rough_ground", "haze", "sun", "growth", "themes");
@@ -67,6 +68,29 @@ final class DialsFile {
         return given;
     }
 
+    /** The beehives dial in {@code folder}'s file, or empty if there is no file that can be read. */
+    static Optional<Float> readBeehives(Path folder) {
+        Path file = folder.resolve(NAME);
+        return Files.exists(file) ? readJson(file).flatMap(json -> parse(file, json)).map(Dials::beehives) : Optional.empty();
+    }
+
+    /**
+     * Writes the beehives dial to {@code folder}'s file and leaves the rest of it as it is, which may have been changed since a
+     * level read it. Whether that was done: a file that cannot be read is left for the owner to mend.
+     */
+    static boolean saveBeehives(Path folder, float dial) {
+        Path file = folder.resolve(NAME);
+        if (!Files.exists(file)) {
+            return write(file, Dials.NEUTRAL.withBeehives(dial));
+        }
+        Optional<JsonElement> json = readJson(file).filter(found -> parse(file, found).isPresent());
+        if (json.isEmpty()) {
+            return false;
+        }
+        json.get().getAsJsonObject().addProperty("beehives", dial);
+        return write(file, json.get().getAsJsonObject());
+    }
+
     private static void migrateLegacy(Path folder, Path file) {
         Path legacy = folder.resolve(LEGACY_NAME);
         if (Files.exists(file) || !Files.exists(legacy)) {
@@ -84,7 +108,7 @@ final class DialsFile {
         try {
             return Optional.of(JsonParser.parseString(Files.readString(file)));
         } catch (IOException | JsonParseException e) {
-            VerdantDeep.LOGGER.error("{} could not be read ({}); every dial is at 1 and the file is left as it is", file, e.getMessage());
+            VerdantDeep.LOGGER.error("{} could not be read ({}); it turns no dial and is left as it is", file, e.getMessage());
             return Optional.empty();
         }
     }
@@ -93,7 +117,7 @@ final class DialsFile {
         DataResult<Dials> parsed = Dials.CODEC.parse(JsonOps.INSTANCE, json);
         if (parsed.isError()) {
             VerdantDeep.LOGGER.error(
-                    "{} is not what the dials can read ({}); every dial is at 1 and the file is left as it is",
+                    "{} is not what the dials can read ({}); it turns no dial and is left as it is",
                     file, parsed.error().map(DataResult.Error::message).orElse(""));
         }
         return parsed.result();
@@ -113,7 +137,7 @@ final class DialsFile {
         }
     }
 
-    private static void write(Path file, Dials dials) {
+    private static boolean write(Path file, Dials dials) {
         var json = new JsonObject();
         json.addProperty("about", ABOUT);
         JsonObject written = Dials.CODEC.encodeStart(JsonOps.INSTANCE, dials).getOrThrow().getAsJsonObject();
@@ -126,11 +150,17 @@ final class DialsFile {
         for (var entry : written.entrySet()) {
             json.add(entry.getKey(), entry.getValue());
         }
+        return write(file, json);
+    }
+
+    private static boolean write(Path file, JsonObject json) {
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, GSON.toJson(json) + "\n");
+            return true;
         } catch (IOException e) {
             VerdantDeep.LOGGER.warn("{} could not be written ({}); the dials are as they were read", file, e.getMessage());
+            return false;
         }
     }
 }

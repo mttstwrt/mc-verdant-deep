@@ -1,6 +1,7 @@
 package dev.syrval.verdantdeep.compat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -57,6 +59,24 @@ class DialsFileTest {
         assertEquals(THEMES, file.getAsJsonObject("themes").keySet());
     }
 
+
+    @Test
+    void theBeehivesDialIsSavedAloneAndReadAgain(@TempDir Path folder) throws IOException {
+        assertEquals(Optional.empty(), DialsFile.readBeehives(folder), "there is no file yet");
+        assertTrue(DialsFile.saveBeehives(folder, 0));
+        assertEquals(Optional.of(0F), DialsFile.readBeehives(folder));
+
+        // What else the file has stays, names that mean nothing here among it.
+        Files.writeString(folder.resolve(DialsFile.NAME), "{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}}");
+        assertEquals(Optional.of(1F), DialsFile.readBeehives(folder), "a dial left out is at 1");
+        assertTrue(DialsFile.saveBeehives(folder, 2.5F));
+        assertEquals(JsonParser.parseString("{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}, \"beehives\": 2.5}"), written(folder));
+
+        Files.writeString(folder.resolve(DialsFile.NAME), "{ \"roots\": ");
+        assertFalse(DialsFile.saveBeehives(folder, 1));
+        assertEquals(Optional.empty(), DialsFile.readBeehives(folder));
+        assertEquals("{ \"roots\": ", Files.readString(folder.resolve(DialsFile.NAME)));
+    }
 
     @Test
     void aFileThatCannotBeReadIsLeftAloneAndEveryDialIsAtOne(@TempDir Path folder) throws IOException {

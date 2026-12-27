@@ -19,6 +19,7 @@ import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.verdantdeep.ravine.RavineSettings;
 import dev.syrval.verdantdeep.ravine.RavineShape;
 import dev.syrval.verdantdeep.ravine.RimSettings;
+import dev.syrval.verdantdeep.ravine.RuinPieces;
 import dev.syrval.verdantdeep.ravine.SurfaceProbe;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -89,13 +90,18 @@ public final class RavineDensityHook {
             return factory.apply(settings);
         }
         List<RavineCarve> seeded = new ArrayList<>();
+        List<LiveDials> live = new ArrayList<>();
+        Function<RavineSettings, RuinPieces> pieces = turned -> DiscRuinPieces.of(
+                registries, id -> templates.get(id).map(template -> template.save(new CompoundTag())), turned.discThemes());
         var context = new WorldGenerationContext(generator, level);
         boolean[] invalid = {false};
         DensityFunction seededCarve = carve.get().mapAll(function -> {
             if (!(function instanceof RavineCarve loaded)) {
                 return function;
             }
-            RavineCarve ravine = turnedByDials(registries, loaded);
+            Map<String, Set<String>> groups = growthGroups(registries.registryOrThrow(Registries.CONFIGURED_FEATURE));
+            Dialled dialled = turnedByDials(groups, loaded);
+            RavineCarve ravine = dialled.carve();
             Optional<RavineBounds> bounds = ravine.settings().resolveBounds(context);
             if (bounds.isEmpty()) {
                 invalid[0] = true;
@@ -103,6 +109,7 @@ public final class RavineDensityHook {
             }
             RavineCarve bound = ravine.bind(seed, bounds.get());
             seeded.add(bound);
+            live.add(new LiveDials(bound, loaded.settings(), groups, pieces, dialled.dials()));
             return bound;
         });
         if (invalid[0]) {
@@ -118,31 +125,34 @@ public final class RavineDensityHook {
         SurfaceProbe ground = seeded.stream().anyMatch(ravine -> rimOf(ravine).isPresent() || ravine.settings().dressing().wallShapes().isPresent())
                 ? TerrainSurface.of(settings.noiseSettings(), factory.apply(settings).router().finalDensity())
                 : SurfaceProbe.SOLID;
-        installLevelBindings(registries, generator, level, templates, settings, state, ground, seeded);
+        installLevelBindings(registries, generator, level, templates, settings, state, ground, seeded, pieces);
+        ((RavineFootprintHolder) (Object) state).verdantDeep$setLiveDials(live);
         return state;
     }
+
+    /** A carve as {@code dials} have turned it: all at 1 where what the file asked for could not be used. */
+    private record Dialled(RavineCarve carve, Dials dials) {}
 
     /**
      * The carve with its settings as the owner's dials turn them (see {@link Dials}), before anything is made from them. The
      * registry keeps the settings as they were loaded, which is all the city's placement reads of them. What the dials give
      * that the settings' own rules refuse is not used at all, rather than in part.
      */
-    private static RavineCarve turnedByDials(RegistryAccess registries, RavineCarve ravine) {
-        Map<String, Set<String>> groups = growthGroups(registries.registryOrThrow(Registries.CONFIGURED_FEATURE));
+    private static Dialled turnedByDials(Map<String, Set<String>> groups, RavineCarve ravine) {
         Dials dials = DialsFile.read(Platform.getConfigFolder(), groups.keySet(), Dials.themeNames(ravine.settings()));
         if (dials.isNeutral()) {
             VerdantDeep.LOGGER.info("Dials: all at 1");
-            return ravine;
+            return new Dialled(ravine, dials);
         }
         DataResult<RavineSettings> turned = dials.applyTo(ravine.settings(), groups);
         if (turned.isError()) {
             VerdantDeep.LOGGER.error(
                     "Dials {} give settings that do not hold ({}); the level loads with every dial at 1",
                     dials.turned(), turned.error().map(DataResult.Error::message).orElse(""));
-            return ravine;
+            return new Dialled(ravine, Dials.NEUTRAL);
         }
         VerdantDeep.LOGGER.info("Dials: {}", dials.turned());
-        return RavineCarve.of(turned.getOrThrow());
+        return new Dialled(RavineCarve.of(turned.getOrThrow()), dials);
     }
 
     private static Map<String, Set<String>> growthGroups(Registry<ConfiguredFeature<?, ?>> features) {
@@ -173,7 +183,8 @@ public final class RavineDensityHook {
             NoiseGeneratorSettings settings,
             RandomState state,
             SurfaceProbe ground,
-            List<RavineCarve> carves) {
+            List<RavineCarve> carves,
+            Function<RavineSettings, RuinPieces> pieces) {
         Registry<Biome> biomes = registries.registryOrThrow(Registries.BIOME);
         Registry<ConfiguredFeature<?, ?>> features = registries.registryOrThrow(Registries.CONFIGURED_FEATURE);
         List<RavineFootprint.Region> regions = new ArrayList<>();
@@ -184,8 +195,7 @@ public final class RavineDensityHook {
             carve.readBiomes(naturalBiomes(generator.getBiomeSource(), state.sampler()));
             regions.add(new RavineFootprint.Region(carve, cavernBiome(biomes, environment), discBiomes(biomes, carve.settings().discThemes())));
             warnOfMissingGrowth(features, carve.settings().discThemes());
-            carve.furnishRuins(DiscRuinPieces.of(
-                    registries, id -> templates.get(id).map(template -> template.save(new CompoundTag())), carve.settings().discThemes()));
+            carve.furnishRuins(pieces.apply(carve.settings()));
             carve.keepClearOf(new CityPlan(registries, generator, state, templates, carve.seed(), level));
             bindInheritance(biomes, carve.settings().discThemes());
             logSettings(carve.settings());

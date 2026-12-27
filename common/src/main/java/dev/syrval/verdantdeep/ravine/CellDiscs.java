@@ -57,12 +57,7 @@ record CellDiscs(
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
             Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
-                // Beehives take what room the falls leave, so that no hive costs the hole a fall.
-                DiscRuinSites.Stood all = stood.withBeehives(
-                        DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, kept, stood, falls));
-                return new CellDiscs(
-                        layout, themes, all,
-                        DiscGround.of(cell, layout.discs(), themes, DiscGround.roundsOf(layout.discs().size(), all.all()), falls, terraces), roots, falls, terraces,
+                return withBeehives(settings, bounds, cell, traits, pieces, layout, themes, stood, roots, falls, terraces,
                         WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground));
             }
             List<Optional<DiscTheme>> wet = themes;
@@ -73,6 +68,29 @@ record CellDiscs(
                         i, Math.round(disc.x()), Math.round(disc.floor()), Math.round(disc.z()), nameOf(wet.get(i)), nameOf(themes.get(i)));
             }
         }
+    }
+
+    // Beehives take what room the falls leave, so that no hive costs the hole a fall. Nothing but the ground round them depends
+    // on them.
+    private static CellDiscs withBeehives(
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, List<DiscTraits> traits, RuinPieces pieces, DiscLayout layout,
+            List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, RootLayout roots, DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces,
+            WallShapes walls) {
+        DiscRuinSites.Stood all = stood.withBeehives(
+                DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, keptFor(terraces), stood, falls));
+        List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), all.all());
+        return new CellDiscs(layout, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls);
+    }
+
+    /**
+     * These discs with the beehives of the settings {@code now}, which differ from {@code was}, the settings they were made from,
+     * in their themes' beehives alone: what {@link #of} gives for {@code now}, without working the rest of the hole out again.
+     */
+    CellDiscs withBeehivesOf(RavineSettings was, RavineSettings now, RavineBounds bounds, RavineCell cell, RuinPieces pieces) {
+        List<Optional<DiscTheme>> turned = themes.stream()
+                .map(theme -> theme.map(found -> now.discThemes().get(was.discThemes().indexOf(found)))).toList();
+        return withBeehives(now, bounds, cell, DiscTraits.of(now, cell, layout.discs()), pieces, layout, turned,
+                stood.withBeehives(List.of()), roots, falls, terraces, walls);
     }
 
     /** The rounds of each disc's ground that its terraces stand on, with the margin that ruins and falls keep from them. */

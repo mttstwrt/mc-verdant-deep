@@ -16,6 +16,7 @@ import dev.syrval.verdantdeep.basilisk.client.BasiliskClient;
 import dev.syrval.verdantdeep.compat.AbyssAuditCommand;
 import dev.syrval.verdantdeep.compat.AbyssStatsCommand;
 import dev.syrval.verdantdeep.compat.CurseTicker;
+import dev.syrval.verdantdeep.compat.DialCommand;
 import dev.syrval.verdantdeep.compat.DiscRuinsPlacement;
 import dev.syrval.verdantdeep.compat.DiscRuinsStructure;
 import dev.syrval.verdantdeep.compat.HoleGasRule;
@@ -76,6 +77,7 @@ public final class VerdantDeep {
         CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
             AbyssStatsCommand.register(dispatcher);
             AbyssAuditCommand.register(dispatcher);
+            DialCommand.register(dispatcher);
             BasiliskTuningCommand.register(dispatcher);
         });
         registerCurse();

@@ -235,7 +235,7 @@ class DiscRuinsTest {
     @Test
     void beehivesCostAHoleNoFallAndKeepOutOfTheWater() throws Exception {
         RavineSettings with = DiscThemeTest.shipped();
-        RavineSettings without = new Dials(1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, Map.of(), Map.of()).applyTo(with, Map.of()).getOrThrow();
+        RavineSettings without = dialled(0);
         RuinPieces pieces = JarRuinPieces.of(with);
         int hives = 0;
         for (int cz = 0; cz < CELLS; cz++) {
@@ -260,6 +260,76 @@ class DiscRuinsTest {
             }
         }
         assertTrue(hives > CELLS, hives + " hives");
+    }
+
+    /** The mod's own hole with the beehives dial at a value. */
+    private static RavineSettings dialled(float beehives) throws Exception {
+        return Dials.NEUTRAL.withBeehives(beehives).applyTo(DiscThemeTest.shipped(), Map.of()).getOrThrow();
+    }
+
+    @Test
+    void everyTurnOfTheBeehivesDialUpToItsMostGivesMoreHives() throws Exception {
+        int before = -1;
+        for (float dial : new float[] {0, 1, 2.5F, 5, Dials.MOST}) {
+            RavineSettings settings = dialled(dial);
+            RuinPieces pieces = JarRuinPieces.of(settings);
+            int hives = 0;
+            for (int cz = 0; cz < CELLS; cz++) {
+                hives += discs(settings, cz, pieces).sites(DiscSites.BEEHIVES).size();
+            }
+            assertTrue(hives > before, hives + " hives at " + dial + ", and " + before + " at the value before");
+            before = hives;
+        }
+    }
+
+    @Test
+    void beehivesTurnedInARunningLevelAreThoseALevelLoadedWithTheDialHas() throws Exception {
+        RavineSettings was = dialled(1);
+        RavineCell cell = RavineCells.at(SEED, was, 0, 0).orElseThrow();
+        CellDiscs running = discs(was, 0, JarRuinPieces.of(was));
+        for (float dial : new float[] {0, 4, 1}) {
+            RavineSettings now = dialled(dial);
+            RuinPieces pieces = JarRuinPieces.of(now);
+            running = running.withBeehivesOf(was, now, LEVEL, cell, pieces);
+            CellDiscs loaded = discs(now, 0, pieces);
+            assertEquals(loaded.themes(), running.themes(), "themes at " + dial);
+            assertEquals(loaded.stood(), running.stood(), "what stands at " + dial);
+            assertEquals(flats(loaded), flats(running), "the level ground at " + dial);
+            assertEquals(loaded.falls().falls(), running.falls().falls(), "falls at " + dial);
+            was = now;
+        }
+    }
+
+    private static List<List<DiscGround.Flat>> flats(CellDiscs discs) {
+        return discs.grounds().stream().map(DiscGround::flats).toList();
+    }
+
+    @Test
+    void aBoundCarveHandsOutBeehivesAsTheyAreTurned() throws Exception {
+        RavineSettings none = dialled(0);
+        RavineCarve carve = RavineCarve.of(none).bind(SEED, LEVEL);
+        carve.furnishRuins(JarRuinPieces.of(none));
+        RavineCell cell = RavineCells.at(SEED, none, 0, 0).orElseThrow();
+        int x = (int) cell.centreX();
+        int z = (int) cell.centreZ();
+        assertEquals(0, hivesIn(carve, x, z), "loaded with the dial at 0");
+        RavineSettings shipped = dialled(1);
+        carve.turnBeehives(shipped, JarRuinPieces.of(shipped));
+        assertTrue(hivesIn(carve, x, z) > 0, "turned to 1");
+        assertEquals(carve.beehivesAt(x, z).size(), hivesIn(carve, x, z), "as the audit lists them");
+        carve.turnBeehives(none, JarRuinPieces.of(none));
+        assertEquals(0, hivesIn(carve, x, z), "turned back to 0");
+    }
+
+    // The hives handed out to the chunks round the middle of a hole, as they are when structures start.
+    private static int hivesIn(RavineCarve carve, int x, int z) {
+        int hives = 0;
+        for (int minX = (x - 224) & ~15; minX <= x + 224; minX += 16) {
+            for (int minZ = (z - 224) & ~15; minZ <= z + 224; minZ += 16) {
+                hives += carve.sitesIn(DiscSites.BEEHIVES, minX, minZ).size();
+            }
+        }
+        return hives;
     }
 
     @Test
