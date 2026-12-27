@@ -157,10 +157,13 @@ final class ConeShape {
             }
             return (inside + outside) / 2;
         }
+        return evenWallRadius(settings, cone, bounds, y) + settings.wallNoise().offset(cell.hash(), around(cone), turnOf(cell, x, z), y);
+    }
+
+    static double evenWallRadius(RavineSettings settings, ConeSettings cone, RavineBounds bounds, double y) {
         double t = (y - bounds.floorY()) / settings.cavernHeight();
         double cavern = t >= 0 && t < 1 ? settings.cavernRadius() * Math.sqrt(1 - t * t) : 0;
-        double even = Math.max(radiusAt(settings, cone, bounds, y), cavern);
-        return even + settings.wallNoise().offset(cell.hash(), around(cone), turnOf(cell, x, z), y);
+        return Math.max(radiusAt(settings, cone, bounds, y), cavern);
     }
 
     // The main cut and the discs' domes.
@@ -243,7 +246,7 @@ final class ConeShape {
     }
 
     // The distance round the hole that the wall's unevenness counts its wavelengths along: where the cone is of middling width.
-    private static double around(ConeSettings cone) {
+    static double around(ConeSettings cone) {
         return Math.PI * (cone.topRadius() + cone.baseRadius());
     }
 

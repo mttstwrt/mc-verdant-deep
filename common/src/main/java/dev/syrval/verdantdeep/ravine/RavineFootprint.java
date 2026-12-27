@@ -225,6 +225,9 @@ public interface RavineFootprint {
      */
     default void forEachWallLiningBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {}
 
+    /** The wall positions in this chunk where a rock band can replace natural stone. */
+    default void forEachRockBandBlock(int minX, int minZ, RockBand.Sink sink) {}
+
     /** Calls {@code sink} with each column of the chunk whose lowest corner is {@code (minX, minZ)} where a stem stands on the floor of the hole. */
     default void forEachStemFoot(int minX, int minZ, StemFootSink sink) {}
 
@@ -530,6 +533,13 @@ public interface RavineFootprint {
             public void forEachWallLiningBlock(int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
                 for (Region region : copy) {
                     region.carve().forEachWallLiningBlock(minX, minZ, minY, maxY, sink);
+                }
+            }
+
+            @Override
+            public void forEachRockBandBlock(int minX, int minZ, RockBand.Sink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachRockBandBlock(minX, minZ, sink);
                 }
             }
 

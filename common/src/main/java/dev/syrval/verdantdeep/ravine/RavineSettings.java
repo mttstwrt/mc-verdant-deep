@@ -183,6 +183,9 @@ public record RavineSettings(
         if (moved > 0 && Math.max(s.cone.get().baseRadius(), s.cavernRadius) + moved > s.cone.get().outerRadius()) {
             return DataResult.error(() -> "wall_noise moves the wall by up to " + moved + " blocks, which at the floor takes it past the cone's outer_radius");
         }
+        if (!s.dressing.rockBands().isEmpty() && s.cone.isEmpty()) {
+            return DataResult.error(() -> "rock_bands are only for a cone");
+        }
         return validateWallShapes(s);
     }
 

@@ -19,6 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ChunkGeneratorMixin {
     @Inject(method = "applyBiomeDecoration", at = @At("TAIL"))
     private void verdantDeep$growOnDiscs(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager, CallbackInfo ci) {
-        DiscGrower.grow(level, chunk, (ChunkGenerator) (Object) this);
+        DiscGrower.grow(level, chunk, (ChunkGenerator) (Object) this, structureManager);
     }
 }

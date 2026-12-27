@@ -381,6 +381,18 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                 discsOf(hole), minX, minZ, minY, maxY, sink));
     }
 
+    void forEachRockBandBlock(int minX, int minZ, RockBand.Sink sink) {
+        if (settings.dressing().rockBands().isEmpty() || settings.cone().isEmpty()) {
+            return;
+        }
+        holeAt(minX, minZ).ifPresent(hole -> {
+            CellDiscs discs = discsOf(hole);
+            for (RockBand band : settings.dressing().rockBands()) {
+                band.forEach(settings, settings.cone().get(), hole.bounds(), hole.cell(), discs, minX, minZ, sink);
+            }
+        });
+    }
+
     boolean standingStemAt(int x, int y, int z) {
         if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
             return false;
