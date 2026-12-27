@@ -211,13 +211,17 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     /** The falls of the hole whose cell holds {@code (x, z)}, each cascade's from its first down, or none outside a hole. */
     public List<FallSummary> fallsAt(int x, int z) {
         return holeAt(x, z).map(hole -> {
+            DiscLayout layout = discsOf(hole).layout();
             List<DiscFalls.Fall> falls = discsOf(hole).falls().falls();
             List<FallSummary> summaries = new ArrayList<>(falls.size());
             for (int i = 0; i < falls.size(); i++) {
                 DiscFalls.Fall fall = falls.get(i);
                 // A cascade is listed as it is made, each fall straight after the one it is led on from.
                 boolean goesOn = i + 1 < falls.size() && falls.get(i + 1).step() == fall.step() + 1;
-                summaries.add(new FallSummary(hole.cell().centreX(), hole.cell().centreZ(), i, fall.from(), fall.onto(), fall.step(), fall.x(), fall.z(),
+                Disc from = layout.discs().get(fall.from());
+                Disc onto = layout.discs().get(fall.onto());
+                summaries.add(new FallSummary(hole.cell().centreX(), hole.cell().centreZ(), i, fall.from(), fall.onto(),
+                        layout.layerOf(from).orElseThrow(), layout.layerOf(onto).orElseThrow(), layout.isSurface(from), fall.step(), fall.x(), fall.z(),
                         fall.level(), fall.level() - fall.drop() - 1, fall.width(), goesOn ? OptionalInt.of(i + 1) : OptionalInt.empty()));
             }
             return List.copyOf(summaries);

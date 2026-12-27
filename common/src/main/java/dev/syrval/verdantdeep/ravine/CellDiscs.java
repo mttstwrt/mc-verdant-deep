@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.TreeSet;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 
@@ -57,7 +56,7 @@ record CellDiscs(
             DiscFalls falls = DiscFalls.of(settings, bounds, cell, layout, themes, traits, joined(rounds, kept), roots, terraces, built);
             // A disc whose theme needs a fall and found none is given another theme, and everything that depends on the
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
-            Set<Integer> dry = withoutTheirFall(themes, falls);
+            Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
                 return new CellDiscs(
                         layout, themes, sitesOf(stood.ruins()), sitesOf(stood.troves()),
@@ -95,18 +94,6 @@ record CellDiscs(
 
     private static String nameOf(Optional<DiscTheme> theme) {
         return theme.flatMap(DiscTheme::biome).map(biome -> biome.location().toString()).orElse("no biome");
-    }
-
-    // The discs whose theme needs a fall that has none starting from it.
-    private static Set<Integer> withoutTheirFall(List<Optional<DiscTheme>> themes, DiscFalls falls) {
-        var dry = new TreeSet<Integer>();
-        for (int i = 0; i < themes.size(); i++) {
-            int disc = i;
-            if (themes.get(i).filter(DiscTheme::needsFall).isPresent() && falls.falls().stream().noneMatch(fall -> fall.from() == disc)) {
-                dry.add(i);
-            }
-        }
-        return dry;
     }
 
     private static List<RuinSite> sitesOf(List<DiscRuinSites.Placed> stood) {

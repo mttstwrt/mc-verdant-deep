@@ -12,7 +12,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.IntStream;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
@@ -26,17 +30,19 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * where that ground ends, since a lip at its own disc's rim would only spill on to its neighbour. Its validated drop is
  * generated as falling water, and the game ticks both the drop and its source lip when their chunks come alive. It lands
  * in a pool on a lower disc, and from the pool it may be led on to that disc's rim and over again. A fall is only made where it
- * comes down on a disc's top with room for that pool: never on the hole's floor, a ruin, a root, a stem or the wall. None of
+ * comes down on a disc's top with room for that pool: never on the hole's floor, a ruin, a root, a stem or the wall. Water from
+ * above the lowest layer of discs never comes down on that layer, wherever it started. None of
  * its water, still or falling, goes through a building (see {@link HoleBuildings}), though it may run past beside one. A disc
  * whose theme has lava for water starts none and takes none, nor a spring. A disc whose theme needs a fall (see
- * {@link DiscWater#needsFall}) is given one first, if it can have one, besides the hole's count.
+ * {@link DiscWater#needsFall}) is given one first, if it can have one, besides the hole's count. Short cascades come last (see
+ * {@link FallSettings.ShortCascades}), each on discs of its own.
  *
  * <p>All of a fall's water but what the game runs is water that cannot leave: every column of it has ground, or water of its
  * own level, on each side but a lip's open one, and a block of its platform under it. Ground that stands higher than the
  * water is cut down to it, by no more than leaves that block.
  */
 final class DiscFalls {
-    static final DiscFalls NONE = new DiscFalls(List.of(), List.of(), List.of(), List.of(), Set.of());
+    static final DiscFalls NONE = new DiscFalls(List.of(), List.of(), List.of(), List.of(), Set.of(), Set.of());
     // Level ground kept round a fall's water, for a bank to stand on, and clear of what a disc grows.
     static final double CLEAR = 2.5;
     // Round the column a fall comes down, from its head to where it lands, a disc grows nothing this far out, so that no crown
@@ -53,6 +59,9 @@ final class DiscFalls {
     private static final int CHAIN_DRAWS = HASH_BASE + 300_000;
     private static final int SPRING_COUNT_DRAW = HASH_BASE + 1;
     private static final int SPRING_DRAWS = HASH_BASE + 400_000;
+    private static final int SHORT_COUNT_DRAW = HASH_BASE + 2;
+    private static final int SHORT_CHAIN_DRAWS = HASH_BASE + 490_000;
+    private static final int SHORT_WIDTH_DRAWS = HASH_BASE + 500_000;
     // A spring's draws: its place in the order, how far round from straight away from the hole's middle, and how high.
     private static final int DRAWS_A_SPRING = 3;
     // A spring comes out within this angle either way of straight away from the hole's middle.
@@ -72,6 +81,8 @@ final class DiscFalls {
     private static final int ROOT_GRID = 18;
     // The ways a pool's water is tried towards the rim: straight for the middle of the hole, then more and more to each side.
     private static final double[] TURNS = {0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4};
+    // A short cascade's water is tried every way, since what it is to land on may lie to any side: these too, further from the middle.
+    private static final double[] TURNS_AWAY = {1.8, -1.8, 2.25, -2.25, 2.7, -2.7, Math.PI};
 
     /** One column of one disc. */
     private record Key(int disc, int x, int z) {}
@@ -107,6 +118,7 @@ final class DiscFalls {
     private final List<Column> columns;
     private final List<Fall> falls;
     private final List<Spring> springs;
+    private final Set<Integer> dry;
     private final Map<Long, List<Flow>> flowsByChunk = new HashMap<>();
     private final Map<Long, List<Spring>> springsByChunk = new HashMap<>();
     private final Map<Long, List<Column>> byChunk = new HashMap<>();
@@ -119,10 +131,11 @@ final class DiscFalls {
      * {@code under} is each disc whose platform lies under a column of still water: the column's own and any other of its
      * layer that runs into it there, all of which are to keep their own water and ground out of it.
      */
-    private DiscFalls(List<Column> columns, List<Fall> falls, List<Spring> springs, List<Flow> flows, Set<Key> under) {
+    private DiscFalls(List<Column> columns, List<Fall> falls, List<Spring> springs, List<Flow> flows, Set<Key> under, Set<Integer> dry) {
         this.columns = List.copyOf(columns);
         this.falls = List.copyOf(falls);
         this.springs = List.copyOf(springs);
+        this.dry = Set.copyOf(dry);
         for (Flow flow : flows) {
             flowsByChunk.computeIfAbsent(chunkOf(flow.x(), flow.z()), chunk -> new ArrayList<>()).add(flow);
             // Leaves take the place of water: a bush hung from the rim by the lip, or from a disc the drop passes, would cut it.
@@ -163,13 +176,39 @@ final class DiscFalls {
             List<DiscTraits> traits, List<List<DiscGround.Flat>> ruins, RootLayout roots, List<Optional<DiscTerraces.Plan>> terraces,
             List<BoundingBox> buildings) {
         if (settings.falls().isEmpty() || settings.cone().isEmpty()) {
-            return NONE;
+            // Without falls, every disc whose theme needs one is dry.
+            return new DiscFalls(List.of(), List.of(), List.of(), List.of(), Set.of(), dryAmong(themes, List.of()));
         }
         var grower = new Grower(settings, settings.cone().get(), settings.falls().get(), bounds, cell, layout, themes, traits, ruins, roots,
                 terraces.stream().flatMap(Optional::stream).toList(), buildings);
         grower.grow();
-        grower.spring();
-        return new DiscFalls(List.copyOf(grower.taken.values()), grower.grown, grower.sprung, grower.flows, grower.under());
+        Set<Integer> dry = dryAmong(themes, grower.grown);
+        // With a disc left dry the hole is found again with other themes, so what does not bear on that is left out.
+        if (dry.isEmpty()) {
+            grower.growShort();
+            grower.spring();
+        }
+        return new DiscFalls(List.copyOf(grower.taken.values()), grower.grown, grower.sprung, grower.flows, grower.under(), dry);
+    }
+
+    // The discs whose theme needs a fall that have none of these starting from them.
+    private static Set<Integer> dryAmong(List<Optional<DiscTheme>> themes, List<Fall> falls) {
+        var dry = new TreeSet<Integer>();
+        for (int i = 0; i < themes.size(); i++) {
+            int disc = i;
+            if (themes.get(i).filter(DiscTheme::needsFall).isPresent() && falls.stream().noneMatch(fall -> fall.from() == disc)) {
+                dry.add(i);
+            }
+        }
+        return dry;
+    }
+
+    /**
+     * The discs whose theme needs a fall and that have none, by their places in the layout. Where there are any, the hole has no
+     * short cascades and no springs yet.
+     */
+    Set<Integer> dry() {
+        return dry;
     }
 
     List<Fall> falls() {
@@ -249,11 +288,12 @@ final class DiscFalls {
         private final List<BoundingBox> buildings;
         // Every knot of every root, by the cube of ROOT_GRID blocks it lies in. No root is thicker than a cube is wide.
         private final Map<Long, List<Root.Knot>> knots = new HashMap<>();
-        private final Map<Key, Column> taken = new LinkedHashMap<>();
+        private final LinkedHashMap<Key, Column> taken = new LinkedHashMap<>();
         private final List<Fall> grown = new ArrayList<>();
         private final List<Spring> sprung = new ArrayList<>();
         private final List<Flow> flows = new ArrayList<>();
         private final int[] startedOn;
+        private final Cascade ordinary;
         // The discs at each floor: those of one layer that may run into one another.
         private final Map<Double, List<Integer>> byFloor = new HashMap<>();
 
@@ -262,6 +302,12 @@ final class DiscFalls {
 
         /** What a fall comes down on: the top of a disc at a height. */
         private record Landing(int onto, int y) {}
+
+        /**
+         * The fewest and the most falls a cascade may have, how likely it is to go on, and which discs it is to keep off. One that
+         * is {@code searching} is led on from a pool any way that can be made, and narrower if need be.
+         */
+        private record Cascade(int minSteps, int maxSteps, float chain, Set<Integer> off, boolean searching) {}
 
         Grower(
                 RavineSettings settings, ConeSettings cone, FallSettings falls, RavineBounds bounds, RavineCell cell, DiscLayout layout,
@@ -282,6 +328,7 @@ final class DiscFalls {
             this.roots = roots;
             this.buildings = buildings;
             this.startedOn = new int[discs.size()];
+            this.ordinary = new Cascade(1, falls.maxSteps(), falls.chain(), Set.of(), false);
             for (int i = 0; i < discs.size(); i++) {
                 byFloor.computeIfAbsent(discs.get(i).floor(), floor -> new ArrayList<>()).add(i);
             }
@@ -301,7 +348,7 @@ final class DiscFalls {
             int wanted = RootRoutes.countFor(falls.count(), RavineCells.unit(cell.hash(), COUNT_DRAW));
             List<Start> starts = starts();
             startNeeded(starts);
-            List<Start> surface = ordered(surfaceStarts(starts.size()));
+            List<Start> surface = ordered(fedStarts(starts.size(), i -> layout.isSurface(discs.get(i)), this::surfaceAngles));
             // Keep room for the deeper hole's falls while giving the gardens deliberate streams of their own.
             int gardens = (wanted + 1) / 2;
             int started = start(surface, gardens);
@@ -320,9 +367,64 @@ final class DiscFalls {
             }
         }
 
+        /** Adds the hole's short cascades, from the discs' own water first and then from pools made for them. */
+        void growShort() {
+            if (falls.shortCascades().isEmpty()) {
+                return;
+            }
+            FallSettings.ShortCascades cascades = falls.shortCascades().get();
+            int wanted = RootRoutes.countFor(cascades.count(), RavineCells.unit(cell.hash(), SHORT_COUNT_DRAW));
+            if (wanted == 0) {
+                return;
+            }
+            List<Start> own = starts();
+            var order = new ArrayList<>(inOrder(own, start -> 1));
+            order.addAll(inOrder(fedStarts(own.size(), this::isBetween, (disc, x, z) -> anglesAllRound(x, z)), start -> 1));
+            int several = cascades.maxSteps() < 2 ? 0 : (int) IntStream.range(0, wanted)
+                    .filter(i -> RavineCells.unit(cell.hash(), SHORT_CHAIN_DRAWS + i) < cascades.chain()).count();
+            // Few starts have room for a second fall under them, so those are looked for first, while the discs are free. What
+            // cannot be had that way is made up with single falls.
+            int made = startShort(order, cascades, several, 2, cascades.maxSteps());
+            startShort(order, cascades, wanted - made, 1, 1);
+        }
+
+        private int startShort(List<Start> order, FallSettings.ShortCascades cascades, int most, int minSteps, int maxSteps) {
+            int started = 0;
+            Set<Integer> off = wetDiscs();
+            for (Start start : order) {
+                if (started >= most) {
+                    break;
+                }
+                if (!isBetween(start.disc()) || off.contains(start.disc())) {
+                    continue;
+                }
+                int width = RootRoutes.countFor(cascades.width(), RavineCells.unit(cell.hash(), SHORT_WIDTH_DRAWS + start.id()));
+                if (start(start, new Cascade(minSteps, maxSteps, 1, off, true), width, 1)) {
+                    started++;
+                    off = wetDiscs();
+                }
+            }
+            return started;
+        }
+
+        // Under the bowl's surface discs and over the lowest layer.
+        private boolean isBetween(int i) {
+            return !layout.isSurface(discs.get(i)) && !isLowest(i);
+        }
+
+        // Every disc with a cascade's water on it. Discs of one floor run into one another, so all under the water count.
+        private Set<Integer> wetDiscs() {
+            var wet = new HashSet<Integer>();
+            under().forEach(key -> wet.add(key.disc()));
+            return wet;
+        }
+
+        private List<Start> inOrder(List<Start> starts, ToDoubleFunction<Start> weight) {
+            return DiscRuinSites.inOrder(starts, weight, start -> RavineCells.unit(cell.hash(), ORDER_DRAWS + start.id()));
+        }
+
         private List<Start> ordered(List<Start> starts) {
-            return DiscRuinSites.inOrder(
-                    starts.stream().filter(start -> weightOf(start) > 0).toList(), this::weightOf, start -> RavineCells.unit(cell.hash(), ORDER_DRAWS + start.id()));
+            return inOrder(starts.stream().filter(start -> weightOf(start) > 0).toList(), this::weightOf);
         }
 
         /** Finds the hole's springs, on discs taken in an order drawn for them. Falls come first, and a spring keeps out of their water. */
@@ -444,11 +546,11 @@ final class DiscFalls {
             return found;
         }
 
-        private List<Start> surfaceStarts(int firstId) {
+        private List<Start> fedStarts(int firstId, IntPredicate on, Ways ways) {
             var found = new ArrayList<Start>();
             for (int i = 0; i < discs.size(); i++) {
                 Disc disc = discs.get(i);
-                if (!layout.isSurface(disc) || themes.get(i).filter(theme -> !theme.holdsLava()).isEmpty()) {
+                if (!on.test(i) || themes.get(i).filter(theme -> !theme.holdsLava()).isEmpty()) {
                     continue;
                 }
                 double inward = Math.atan2(cell.centreZ() - disc.z(), cell.centreX() - disc.x());
@@ -457,12 +559,17 @@ final class DiscFalls {
                 for (double share : new double[] {0, 0.25, 0.5}) {
                     int x = (int) Math.round(disc.x() + share * disc.radius() * Math.cos(inward));
                     int z = (int) Math.round(disc.z() + share * disc.radius() * Math.sin(inward));
-                    for (double angle : surfaceAngles(i, x, z)) {
+                    for (double angle : ways.from(i, x, z)) {
                         found.add(new Start(firstId + found.size(), i, x, z, angle, true));
                     }
                 }
             }
             return found;
+        }
+
+        /** The directions to try leading water in from a point of a disc, the likeliest first. */
+        private interface Ways {
+            List<Double> from(int disc, double x, double z);
         }
 
         /** Directions into the safe interior of a receiving shelf, followed by the ordinary inward fan. */
@@ -502,13 +609,23 @@ final class DiscFalls {
             return Arrays.stream(TURNS).mapToObj(turn -> inward + turn).toList();
         }
 
+        private List<Double> anglesAllRound(double x, double z) {
+            var angles = new ArrayList<>(inwardAngles(x, z));
+            double inward = Math.atan2(cell.centreZ() - z, cell.centreX() - x);
+            Arrays.stream(TURNS_AWAY).forEach(turn -> angles.add(inward + turn));
+            return angles;
+        }
+
         // A wide channel needs more level ground and a wider landing, so where its width will not go a narrower one is tried:
         // an ordinary fall's, and last a single block.
         private boolean start(Start start) {
-            Disc disc = discs.get(start.disc());
+            return start(start, ordinary, widthFor(start, discs.get(start.disc())), falls.width(), 1);
+        }
+
+        private boolean start(Start start, Cascade cascade, int... widths) {
             int tried = Integer.MAX_VALUE;
-            for (int width : new int[] {widthFor(start, disc), falls.width(), 1}) {
-                if (width < tried && start(start, width)) {
+            for (int width : widths) {
+                if (width < tried && startAt(start, cascade, width)) {
                     return true;
                 }
                 tried = Math.min(tried, width);
@@ -516,31 +633,32 @@ final class DiscFalls {
             return false;
         }
 
-        private boolean start(Start start, int width) {
+        // Makes a whole cascade from one start, or leaves everything as it was.
+        private boolean startAt(Start start, Cascade cascade, int width) {
+            int waterBefore = taken.size();
+            int fallsBefore = grown.size();
+            int flowsBefore = flows.size();
             Disc disc = discs.get(start.disc());
-            if (!start.fed()) {
-                int level = disc.topBlockAt(fromAxis(disc, start.x(), start.z()));
-                return run(start.disc(), start.x(), start.z(), start.angle(), level, width, 0);
-            }
-            Optional<List<Column>> source = pool(start.disc(), start.x(), start.z(), width, false);
-            if (source.isEmpty()) {
-                return false;
-            }
-            int level = source.get().getFirst().level();
-            // The channel must see the pool's water beside it rather than the theme water that pool replaces. A failed
-            // outlet leaves no isolated pool behind and never removes water an earlier fall already held.
-            var added = new ArrayList<Key>();
-            for (Column column : source.get()) {
-                var key = new Key(column.disc(), column.x(), column.z());
-                if (taken.putIfAbsent(key, column) == null) {
-                    added.add(key);
+            int level = disc.topBlockAt(fromAxis(disc, start.x(), start.z()));
+            if (start.fed()) {
+                Optional<List<Column>> source = pool(start.disc(), start.x(), start.z(), width, false);
+                if (source.isEmpty()) {
+                    return false;
                 }
+                level = source.get().getFirst().level();
+                // The channel must see the pool's water beside it rather than the theme water that pool replaces.
+                keep(source.get());
             }
-            boolean made = run(start.disc(), start.x(), start.z(), start.angle(), level, width, 0);
-            if (!made) {
-                added.forEach(taken::remove);
+            if (run(start.disc(), start.x(), start.z(), start.angle(), level, width, cascade, 0) && grown.size() - fallsBefore >= cascade.minSteps()) {
+                return true;
             }
-            return made;
+            // Water is kept in the order it was found, and water found twice stays the earlier fall's.
+            while (taken.size() > waterBefore) {
+                taken.pollLastEntry();
+            }
+            grown.subList(fallsBefore, grown.size()).clear();
+            flows.subList(flowsBefore, flows.size()).clear();
+            return false;
         }
 
         private int widthFor(Start start, Disc disc) {
@@ -556,10 +674,10 @@ final class DiscFalls {
          *
          * <p>The fall's own column is the one beside its lip, or the middle one of those beside a wide lip.
          */
-        private boolean run(int i, double fromX, double fromZ, double angle, int level, int width, int step) {
+        private boolean run(int i, double fromX, double fromZ, double angle, int level, int width, Cascade cascade, int step) {
             Disc disc = discs.get(i);
             Optional<List<Column>> channel = channel(i, fromX, fromZ, Math.cos(angle), Math.sin(angle), level, width);
-            if (channel.isEmpty()) {
+            if (channel.isEmpty() || channel.get().stream().anyMatch(column -> cascade.off().contains(column.disc()))) {
                 return false;
             }
             // The game runs a lip's water into each open block beside it, and down from there. All of it has to come down on
@@ -569,6 +687,7 @@ final class DiscFalls {
             for (int[] drop : drops) {
                 Optional<Landing> under = landing(i, drop[0], drop[1], level);
                 if (under.isEmpty() || landing.isPresent() && landing.get().onto() != under.get().onto()
+                        || cascade.off().contains(under.get().onto()) || comesDownToTheLowest(channel.get(), i, under.get().onto(), drop[0], drop[1])
                         || level - under.get().y() - 1 < falls.minDrop()
                         || hasTerraceGround(drop[0], drop[1], under.get().y() + 1, level)
                         || hasARootInItsWay(drop[0], drop[1], under.get().y(), level)
@@ -590,22 +709,39 @@ final class DiscFalls {
             }
             keep(channel.get());
             keep(pool.get());
+            // Ground beside the landing may lie lower than under the drops, and the pool is as low as the lowest of its round.
+            int poolLevel = pool.get().getFirst().level();
             for (int[] drop : drops) {
-                flows.add(new Flow(drop[0], drop[1], level, landing.get().y() + 1));
+                flows.add(new Flow(drop[0], drop[1], level, poolLevel + 1));
             }
             grown.add(new Fall(i, x, z, level, width, level - landing.get().y() - 1, onto, step));
-            if (step + 1 < falls.maxSteps() && RavineCells.unit(cell.hash(), CHAIN_DRAWS + grown.size()) < falls.chain()) {
-                goOn(onto, x, z, pool.get().getFirst().level(), width, step + 1);
+            if (step + 1 < cascade.maxSteps() && RavineCells.unit(cell.hash(), CHAIN_DRAWS + grown.size()) < cascade.chain()) {
+                goOn(onto, x, z, poolLevel, width, cascade, step + 1);
             }
             return true;
         }
 
+        // Whether water that left a disc above the lowest layer would come down on that layer. The channel may have crossed other
+        // discs of its floor, and where the drop ends another disc may lie as high: any of them counts.
+        private boolean comesDownToTheLowest(List<Column> channel, int from, int onto, int x, int z) {
+            return layerAt(onto, x, z).stream().anyMatch(this::isLowest)
+                    && (!isLowest(from) || channel.stream().anyMatch(column -> !isLowest(column.disc())));
+        }
+
+        private boolean isLowest(int i) {
+            return layout.isLowest(discs.get(i));
+        }
+
         // From a pool on to its disc's rim and over, by the first way that can be made. A disc's rim is in open air on the side
         // of the hole's middle and in the wall on the other, so that is the side to make for.
-        private void goOn(int i, int poolX, int poolZ, int level, int width, int step) {
-            for (double angle : layout.isSurface(discs.get(i)) ? surfaceAngles(i, poolX, poolZ) : inwardAngles(poolX, poolZ)) {
-                if (run(i, poolX, poolZ, angle, level, width, step)) {
-                    return;
+        private void goOn(int i, int poolX, int poolZ, int level, int width, Cascade cascade, int step) {
+            List<Double> angles = cascade.searching() ? anglesAllRound(poolX, poolZ)
+                    : layout.isSurface(discs.get(i)) ? surfaceAngles(i, poolX, poolZ) : inwardAngles(poolX, poolZ);
+            for (int tried : cascade.searching() && width > 1 ? new int[] {width, 1} : new int[] {width}) {
+                for (double angle : angles) {
+                    if (run(i, poolX, poolZ, angle, level, tried, cascade, step)) {
+                        return;
+                    }
                 }
             }
         }

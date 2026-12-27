@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -65,24 +66,16 @@ final class ConeDiscLayout implements DiscLayout {
     private final double layerGap;
     private final List<Disc> discs;
     private final Set<Disc> surfaceDiscs;
-    private final Set<Disc> lowestDiscs;
+    private final Map<Disc, Integer> layerOf;
     private final DiscIndex index;
     // The radius of the hole's mouth, where the cone meets the entrance's bowl: the sun comes down through this.
     private final double mouth;
     // Each surface shelf's share of its open top that no other disc covers (see sunShare).
     private final Map<Disc, Double> sunShares;
 
-    // A disc as placed, and whether it was drawn to hang, which it does only if it then turns out to have a ceiling. Lowest: in
-    // the lowest layer, or a rider on such a disc (see isLowest).
-    private record Drawn(Disc disc, boolean toHang, boolean surface, boolean lowest) {
-        Drawn(Disc disc, boolean toHang) {
-            this(disc, toHang, false, false);
-        }
-
-        Drawn asLowest() {
-            return new Drawn(disc, toHang, surface, true);
-        }
-    }
+    // A disc as placed, and whether it was drawn to hang, which it does only if it then turns out to have a ceiling. A rider
+    // is in its host's layer (see layerOf).
+    private record Drawn(Disc disc, boolean toHang, boolean surface, int layer) {}
 
     /** The discs of a hole whose ground is nowhere lower than its top. */
     ConeDiscLayout(RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell) {
@@ -101,22 +94,21 @@ final class ConeDiscLayout implements DiscLayout {
         for (int layer = 0; layer < layers(); layer++) {
             for (int slot = 0; slot < slots(layer); slot++) {
                 boolean toHang = RavineCells.unit(cell.hash(), base(layer, slot) + 5) < cone.hangChance();
-                boolean lowest = layer == 0;
-                at(layer, slot).ifPresent(disc -> drawn.add(lowest ? new Drawn(surfaceShape(disc), toHang).asLowest() : new Drawn(surfaceShape(disc), toHang)));
+                int its = layer;
+                at(layer, slot).ifPresent(disc -> drawn.add(new Drawn(surfaceShape(disc), toHang, false, its)));
             }
         }
         // Riders are added behind the discs they stand on, so each gets its turn as a host too.
         for (int host = 0; host < drawn.size(); host++) {
             for (int place = 0; place < riderPlaces(drawn.get(host).disc()) && drawn.size() < MAX_DISCS; place++) {
-                boolean onLowest = drawn.get(host).lowest();
-                rider(drawn.get(host).disc(), host, place).map(rider -> onLowest ? rider.asLowest() : rider).ifPresent(drawn::add);
+                rider(drawn.get(host), host, place).ifPresent(drawn::add);
             }
         }
         addBowlDiscs(drawn, ground);
         List<Disc> placed = drawn.stream().map(Drawn::disc).toList();
         var supported = new ArrayList<Disc>(placed.size());
         var surface = new HashSet<Disc>();
-        var lowest = new HashSet<Disc>();
+        var layerOf = new HashMap<Disc, Integer>();
         for (Drawn each : drawn) {
             Disc disc = each.disc();
             Optional<Disc.Support> root = each.toHang() ? rootOf(placed, disc) : Optional.empty();
@@ -126,13 +118,11 @@ final class ConeDiscLayout implements DiscLayout {
             if (each.surface() || exposedAtEntrance(supportedDisc)) {
                 surface.add(supportedDisc);
             }
-            if (each.lowest()) {
-                lowest.add(supportedDisc);
-            }
+            layerOf.put(supportedDisc, each.layer());
         }
         this.discs = List.copyOf(supported);
         this.surfaceDiscs = Set.copyOf(surface);
-        this.lowestDiscs = Set.copyOf(lowest);
+        this.layerOf = Map.copyOf(layerOf);
         this.index = new DiscIndex(discs, settings.edgeFalloff());
         this.mouth = ConeShape.radiusAt(settings, cone, bounds, ConeShape.entranceFloor(cone, bounds, cell));
         var shares = new HashMap<Disc, Double>();
@@ -337,6 +327,7 @@ final class ConeDiscLayout implements DiscLayout {
         double lowest = Math.ceil(join + shape.floorThickness() + collar.surfaceBowlDepth()) + 0.5;
         for (int band = 0; band < collar.discBands() && drawn.size() < MAX_DISCS; band++) {
             double floor = lowest + band * layerSpacing;
+            int layer = layers() + band;
             for (int slot = 0; slot < slots && drawn.size() < MAX_DISCS; slot++) {
                 double turn = (slot + 0.5 + (band % 2) * 0.15
                         + (RavineCells.unit(cell.hash(), BOWL_HASH_BASE + 8 * slot) - 0.5) * 0.2) / slots;
@@ -348,7 +339,7 @@ final class ConeDiscLayout implements DiscLayout {
                 Optional<BowlSpan> span = bowlSpan(bowlGround, joinRadius, turn * 2 * Math.PI);
                 if (span.isPresent()) {
                     bowlDisc(bowlGround, span.get(), floor, band, slot)
-                            .ifPresent(disc -> drawn.add(new Drawn(disc, false, true, false)));
+                            .ifPresent(disc -> drawn.add(new Drawn(disc, false, true, layer)));
                 }
             }
         }
@@ -533,7 +524,8 @@ final class ConeDiscLayout implements DiscLayout {
      * on the host's platform and its centre outside the cone, where the ring has no discs. The host's roof is low there, so
      * the rider's own dome rises through it and opens the rock above and beyond, out of sight of the middle of the cone.
      */
-    private Optional<Drawn> rider(Disc host, int hostIndex, int place) {
+    private Optional<Drawn> rider(Drawn hostDrawn, int hostIndex, int place) {
+        Disc host = hostDrawn.disc();
         long hash = cell.hash();
         int base = RIDER_HASH_BASE + 8 * (hostIndex * MAX_RIDERS + place);
         if (RavineCells.unit(hash, base) >= cone.riderChance()) {
@@ -568,7 +560,7 @@ final class ConeDiscLayout implements DiscLayout {
             return Optional.empty();
         }
         Disc rider = Disc.placed(x, z, floor, radius, height, shape.bowlDepthFor(radius, RavineCells.unit(hash, base + 6)));
-        return Optional.of(new Drawn(surfaceShape(rider), RavineCells.unit(hash, base + 5) < cone.hangChance()));
+        return Optional.of(new Drawn(surfaceShape(rider), RavineCells.unit(hash, base + 5) < cone.hangChance(), false, hostDrawn.layer()));
     }
 
     private static double lerp(double t, double from, double to) {
@@ -613,7 +605,12 @@ final class ConeDiscLayout implements DiscLayout {
 
     @Override
     public boolean isLowest(Disc disc) {
-        return lowestDiscs.contains(disc);
+        return layerOf.get(disc) == 0;
+    }
+
+    @Override
+    public OptionalInt layerOf(Disc disc) {
+        return OptionalInt.of(layerOf.get(disc));
     }
 
     @Override

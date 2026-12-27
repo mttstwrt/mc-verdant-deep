@@ -1,6 +1,7 @@
 package dev.syrval.verdantdeep.ravine;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 import net.minecraft.core.registries.Registries;
@@ -23,10 +24,11 @@ import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
  * @param maxSteps   the most falls one after another, the first counted
  * @param curtain    a wider fall that some of the larger discs get in place of an ordinary one
  * @param springs    water that comes out of the wall behind a disc
+ * @param shortCascades more cascades inside the hole, of a fall or two each
  */
 public record FallSettings(
         InclusiveRange<Integer> count, DiscTheme.Ramp byHeight, int width, int minDrop, int maxPerDisc, Pool pool, float chain, int maxSteps,
-        Optional<Curtain> curtain, Optional<Springs> springs) {
+        Optional<Curtain> curtain, Optional<Springs> springs, Optional<ShortCascades> shortCascades) {
     // The most falls or springs a hole may have. Named because the owner's dials hold what they turn to it (see Dials).
     static final int MOST = 16;
 
@@ -71,7 +73,26 @@ public record FallSettings(
         ).apply(i, Springs::new));
     }
 
-    static final Codec<FallSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
+    /**
+     * Cascades besides the hole's {@code count}, each starting on a disc between the bowl's surface discs and the lowest layer.
+     * One starts from its disc's own water, or from a pool made for it, on a disc no other cascade has water on, and lands on such
+     * discs only, so that each is a small one of its own.
+     *
+     * @param count    how many a hole has, where it has discs left for them
+     * @param width    blocks of water side by side at a lip; one that will not go so wide is 1 wide
+     * @param chain    chance that one is to go on from its plunge pool; where no two falls fit one under the other it is a single fall
+     * @param maxSteps the most falls one after another, the first counted; no more than an ordinary cascade's
+     */
+    public record ShortCascades(InclusiveRange<Integer> count, InclusiveRange<Integer> width, float chain, int maxSteps) {
+        static final Codec<ShortCascades> CODEC = RecordCodecBuilder.create(i -> i.group(
+                InclusiveRange.codec(Codec.intRange(0, MOST)).fieldOf("count").forGetter(ShortCascades::count),
+                InclusiveRange.codec(Codec.intRange(1, 5)).fieldOf("width").forGetter(ShortCascades::width),
+                Codec.floatRange(0, 1).optionalFieldOf("chain", 0F).forGetter(ShortCascades::chain),
+                Codec.intRange(1, 8).optionalFieldOf("max_steps", 2).forGetter(ShortCascades::maxSteps)
+        ).apply(i, ShortCascades::new));
+    }
+
+    static final Codec<FallSettings> CODEC = RecordCodecBuilder.<FallSettings>create(i -> i.group(
             InclusiveRange.codec(Codec.intRange(0, MOST)).fieldOf("count").forGetter(FallSettings::count),
             DiscTheme.Ramp.BY_HEIGHT.optionalFieldOf("by_height", DiscTheme.Ramp.EVEN).forGetter(FallSettings::byHeight),
             Codec.intRange(1, 5).optionalFieldOf("width", 1).forGetter(FallSettings::width),
@@ -81,6 +102,13 @@ public record FallSettings(
             Codec.floatRange(0, 1).optionalFieldOf("chain", 0F).forGetter(FallSettings::chain),
             Codec.intRange(1, 8).optionalFieldOf("max_steps", 4).forGetter(FallSettings::maxSteps),
             Curtain.CODEC.optionalFieldOf("curtain").forGetter(FallSettings::curtain),
-            Springs.CODEC.optionalFieldOf("springs").forGetter(FallSettings::springs)
-    ).apply(i, FallSettings::new));
+            Springs.CODEC.optionalFieldOf("springs").forGetter(FallSettings::springs),
+            ShortCascades.CODEC.optionalFieldOf("short_cascades").forGetter(FallSettings::shortCascades)
+    ).apply(i, FallSettings::new)).validate(FallSettings::validate);
+
+    private static DataResult<FallSettings> validate(FallSettings falls) {
+        return falls.shortCascades.filter(cascades -> cascades.maxSteps() > falls.maxSteps).isPresent()
+                ? DataResult.error(() -> "short_cascades may have no more steps than max_steps, " + falls.maxSteps)
+                : DataResult.success(falls);
+    }
 }

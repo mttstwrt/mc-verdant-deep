@@ -148,6 +148,7 @@ public record Dials(
         times(settings, "chance", holes, 0, 1);
         turnRoots(settings, growthGroups);
         at(settings, "falls").ifPresent(found -> count(found, falls, FallSettings.MOST));
+        at(settings, "falls", "short_cascades").ifPresent(found -> count(found, falls, FallSettings.MOST));
         at(settings, "falls", "springs").ifPresent(found -> count(found, springs, FallSettings.MOST));
         turnHaze(settings);
         at(settings, "sun").ifPresent(found -> {
