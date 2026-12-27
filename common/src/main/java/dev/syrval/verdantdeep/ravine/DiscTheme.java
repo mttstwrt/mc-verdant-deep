@@ -2,6 +2,7 @@ package dev.syrval.verdantdeep.ravine;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
@@ -36,10 +37,7 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
  * @param growth     what grows on the disc, in the order listed and before what it inherits
  * @param wildness   how much more or less of that growth one disc has than another of the same theme
  * @param ground     how the disc's ground lies over its platform: mounds and outcrops
- * @param ruins      the ruins that stand on some of the theme's discs
- * @param troves     the small caches of treasure hidden on its discs: a marker of a few blocks with a chest or barrel at its
- *                   foot. They are written and stood like ruins, and counted apart from them, so a disc may have either,
- *                   both or neither
+ * @param sites      what is built on some of the theme's discs: ruins, troves and wild beehives
  * @param rootWood   what the hole's roots are made of where they pass near one of the theme's discs (see {@link RootSettings});
  *                   without one the theme has no say in it
  * @param gas        where gas comes from on the theme's discs, for the gas library to draw; nothing of it reaches the world's
@@ -48,8 +46,24 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 public record DiscTheme(
         Optional<ResourceKey<Biome>> biome, Optional<Inherits> inherits, float weight, Ramp byHeight, Ramp byDistance, Ramp bySize,
         Limits only, DiscPalette palette, Optional<DiscWater> water, List<Growth> growth, Wildness wildness,
-        DiscRelief ground, Optional<DiscRuins> ruins, Optional<DiscRuins> troves, Optional<RootWood> rootWood, List<Gas> gas) {
+        DiscRelief ground, Sites sites, Optional<RootWood> rootWood, List<Gas> gas) {
     static final float MOST_WEIGHT = 1000;
+
+    /**
+     * The lists of pieces that stand on the theme's discs. They are written as fields of the theme itself, and each is stood
+     * and counted apart from the others, so a disc may have any of them, all or none (see {@link DiscSites}).
+     *
+     * @param ruins    the ruins on some of the theme's discs
+     * @param troves   the small caches of treasure hidden on them: a marker of a few blocks with a chest or barrel at its foot
+     * @param beehives the large wild beehives on them, each hung from a tree of its own with a reward inside
+     */
+    public record Sites(Optional<DiscRuins> ruins, Optional<DiscRuins> troves, Optional<DiscRuins> beehives) {
+        static final MapCodec<Sites> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                DiscRuins.CODEC.optionalFieldOf("ruins").forGetter(Sites::ruins),
+                DiscRuins.CODEC.optionalFieldOf("troves").forGetter(Sites::troves),
+                DiscRuins.CODEC.optionalFieldOf("beehives").forGetter(Sites::beehives)
+        ).apply(i, Sites::new));
+    }
 
     /** A multiplier that changes steadily across one trait of a disc: {@code from} where the trait is 0, {@code to} where it is 1. */
     public record Ramp(float from, float to) {
@@ -400,8 +414,7 @@ public record DiscTheme(
             Growth.CODEC.listOf().optionalFieldOf("growth", List.of()).forGetter(DiscTheme::growth),
             Wildness.CODEC.optionalFieldOf("wildness", Wildness.EVEN).forGetter(DiscTheme::wildness),
             DiscRelief.CODEC.optionalFieldOf("ground", DiscRelief.FLAT).forGetter(DiscTheme::ground),
-            DiscRuins.CODEC.optionalFieldOf("ruins").forGetter(DiscTheme::ruins),
-            DiscRuins.CODEC.optionalFieldOf("troves").forGetter(DiscTheme::troves),
+            Sites.MAP_CODEC.forGetter(DiscTheme::sites),
             RootWood.CODEC.optionalFieldOf("root_wood").forGetter(DiscTheme::rootWood),
             Gas.CODEC.listOf().optionalFieldOf("gas", List.of()).forGetter(DiscTheme::gas)
     ).apply(i, DiscTheme::new)).validate(DiscTheme::validate);
@@ -441,12 +454,20 @@ public record DiscTheme(
         gas = List.copyOf(gas);
     }
 
-    /** A theme that gives off no gas. */
+    /** A theme that gives off no gas and has no wild beehives. */
     public DiscTheme(
             Optional<ResourceKey<Biome>> biome, Optional<Inherits> inherits, float weight, Ramp byHeight, Ramp byDistance, Ramp bySize,
             Limits only, DiscPalette palette, Optional<DiscWater> water, List<Growth> growth, Wildness wildness,
             DiscRelief ground, Optional<DiscRuins> ruins, Optional<DiscRuins> troves, Optional<RootWood> rootWood) {
-        this(biome, inherits, weight, byHeight, byDistance, bySize, only, palette, water, growth, wildness, ground, ruins, troves, rootWood, List.of());
+        this(biome, inherits, weight, byHeight, byDistance, bySize, only, palette, water, growth, wildness, ground, new Sites(ruins, troves, Optional.empty()), rootWood, List.of());
+    }
+
+    public Optional<DiscRuins> ruins() {
+        return sites.ruins();
+    }
+
+    public Optional<DiscRuins> troves() {
+        return sites.troves();
     }
 
     /** Whether every disc of the theme has to have a fall start from its water, or be given another theme. */

@@ -12,17 +12,18 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
 /**
- * What one cell's hole holds: its discs, how many carry each theme, its troves, and the chests, barrels, spawners and decorated pots that the mod's
- * own ruins and troves place. Nothing of other mods or of vanilla's structures is counted, since only the pieces the mod puts on
+ * What one cell's hole holds: its discs, how many carry each theme, its ruins, troves and wild beehives, and the chests, barrels, spawners and
+ * decorated pots that they place. Nothing of other mods or of vanilla's structures is counted, since only the pieces the mod puts on
  * its discs are asked. Built from the cell's discs and a function that says what a piece holds, so it needs no level.
  *
  * @param discs      the number of discs
  * @param themes     the discs of each theme, by the theme's label (see {@link #labelOf}), in the order the settings list them
  * @param ruins      the number of ruins
  * @param troves     the number of troves
- * @param containers what the ruins and the troves hold between them
+ * @param beehives   the number of wild beehives
+ * @param containers what all of those hold between them
  */
-public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int troves, Containers containers) {
+public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int troves, int beehives, Containers containers) {
     public ChasmStats {
         themes = Collections.unmodifiableMap(new LinkedHashMap<>(themes));
     }
@@ -67,13 +68,11 @@ public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int 
             themes.merge(labelOf(settings, theme), 1, Integer::sum);
         }
         Containers containers = Containers.NONE;
-        for (RuinSite site : cell.ruins()) {
-            containers = containers.plus(held.apply(site));
+        DiscRuinSites.Stood stood = cell.stood();
+        for (DiscRuinSites.Placed placed : stood.all()) {
+            containers = containers.plus(held.apply(placed.site()));
         }
-        for (RuinSite site : cell.troves()) {
-            containers = containers.plus(held.apply(site));
-        }
-        return new ChasmStats(cell.layout().discs().size(), themes, cell.ruins().size(), cell.troves().size(), containers);
+        return new ChasmStats(cell.layout().discs().size(), themes, stood.ruins().size(), stood.troves().size(), stood.beehives().size(), containers);
     }
 
     // A theme has no name of its own: its biome tells it apart, and a theme with none is known by its place in the settings.
@@ -89,7 +88,7 @@ public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int 
         List<String> lines = new ArrayList<>();
         lines.add("Discs: " + discs);
         themes.forEach((label, count) -> lines.add("  " + label + ": " + count));
-        lines.add("Ruins: " + ruins + ", troves: " + troves);
+        lines.add("Ruins: " + ruins + ", troves: " + troves + ", beehives: " + beehives);
         lines.add("Chests: " + containers.chests() + ", barrels: " + containers.barrels() + ", spawners: " + containers.spawners() + ", pots: " + containers.pots());
         return lines;
     }

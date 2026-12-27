@@ -1,0 +1,13 @@
+{
+  "placement": {
+    "type": "verdant_deep:disc_ruins",
+    "sites": "beehives",
+    "salt": 1094861643
+  },
+  "structures": [
+    {
+      "structure": "verdant_deep:disc_beehives",
+      "weight": 1
+    }
+  ]
+}

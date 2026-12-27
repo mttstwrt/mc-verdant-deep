@@ -4,7 +4,7 @@ import java.util.List;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The buildings a level puts in its holes besides the ruins and troves on their discs, which is the city. A hole's falls are
+ * The buildings a level puts in its holes besides the ruins, troves and beehives on their discs, which is the city. A hole's falls are
  * planned while its terrain is made, which may be before any chunk has the city's start, so whoever answers works out where it
  * will stand.
  */

@@ -1,0 +1,8 @@
+{
+  "processors": [
+    {
+      "processor_type": "minecraft:protected_blocks",
+      "value": "#verdant_deep:ruins_cannot_replace"
+    }
+  ]
+}

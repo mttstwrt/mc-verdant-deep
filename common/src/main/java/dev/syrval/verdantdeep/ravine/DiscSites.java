@@ -5,12 +5,14 @@ import java.util.Optional;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * The two lists of pieces a theme stands on its discs: its ruins, and its troves, which are counted apart from them (see
- * {@link DiscTheme}). Each is built by a structure of its own, so that either can be looked for by itself.
+ * The lists of pieces a theme stands on its discs: its ruins, its troves and its wild beehives, each counted apart from the
+ * others (see {@link DiscTheme.Sites}). Each is built by a structure of its own, so that any can be looked for by itself.
+ * They are stood in this order, each keeping clear of those before it, so a list added at the end moves nothing of the others.
  */
 public enum DiscSites implements StringRepresentable {
     RUINS("ruins", 800_000),
-    TROVES("troves", 900_000);
+    TROVES("troves", 900_000),
+    BEEHIVES("beehives", 950_000);
 
     public static final Codec<DiscSites> CODEC = StringRepresentable.fromEnum(DiscSites::values);
     private final String name;
@@ -26,13 +28,17 @@ public enum DiscSites implements StringRepresentable {
         return name;
     }
 
-    /** The first of the hash indices this list's draws are made from, kept apart from the other's. */
+    /** The first of the hash indices this list's draws are made from, kept apart from the others'. */
     int hashBase() {
         return hashBase;
     }
 
     /** This list as one theme has it. */
     public Optional<DiscRuins> of(DiscTheme theme) {
-        return this == RUINS ? theme.ruins() : theme.troves();
+        return switch (this) {
+            case RUINS -> theme.sites().ruins();
+            case TROVES -> theme.sites().troves();
+            case BEEHIVES -> theme.sites().beehives();
+        };
     }
 }

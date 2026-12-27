@@ -10,6 +10,7 @@ import dev.syrval.verdantdeep.compat.JarRuinPieces;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -114,7 +115,7 @@ class DiscRuinsTest {
         List<Disc> discs = cellDiscs.layout().discs();
         List<DiscTraits> traits = DiscTraits.of(settings, cell, discs);
         DiscRuinSites.Stood stood = DiscRuinSites.onDiscs(settings, LEVEL, cell, cellDiscs.layout(), cellDiscs.themes(), traits, pieces, cellDiscs.roots(), cellDiscs.kept());
-        List<DiscRuinSites.Placed> placed = which == DiscSites.RUINS ? stood.ruins() : stood.troves();
+        List<DiscRuinSites.Placed> placed = stood.of(which);
         assertEquals(cellDiscs.sites(which), placed.stream().map(DiscRuinSites.Placed::site).toList(), "the cell's " + which.getSerializedName() + " are these");
         var found = new ArrayList<Standing>();
         for (DiscRuinSites.Placed each : placed) {
@@ -217,6 +218,19 @@ class DiscRuinsTest {
     }
 
     @Test
+    void beehivesStandWithRoomOnLushJungleAndBirchDiscsAlone() throws Exception {
+        RavineSettings settings = DiscThemeTest.shipped();
+        RuinPieces pieces = JarRuinPieces.of(settings);
+        Set<String> having = settings.discThemes().stream().filter(theme -> theme.sites().beehives().isPresent())
+                .map(theme -> theme.biome().orElseThrow().location().getPath()).collect(Collectors.toSet());
+        assertEquals(Set.of("disc_lush", "disc_jungle", "disc_birch"), having);
+        var byTheme = new HashMap<String, Integer>();
+        assertRoomForEverything(settings, pieces).get(DiscSites.BEEHIVES)
+                .forEach(hive -> byTheme.merge(hive.site().pool().location().getPath(), 1, Integer::sum));
+        assertTrue(byTheme.keySet().containsAll(Set.of("disc_beehives/lush", "disc_beehives/jungle")), "hives in " + CELLS + " holes: " + byTheme);
+    }
+
+    @Test
     void noRuinStandsWhereARootComesDown() throws Exception {
         RavineSettings settings = withHangingDiscs();
         long roots = 0;
@@ -233,18 +247,19 @@ class DiscRuinsTest {
         return assertRoomForEverything(settings, pieces).get(DiscSites.RUINS);
     }
 
-    /** Every ruin and every trove of the first holes, each seen to have the room its piece needs and to keep clear of all the others. */
+    /** Every ruin, trove and beehive of the first holes, each seen to have the room its piece needs and to keep clear of all the others. */
     private static Map<DiscSites, List<Standing>> assertRoomForEverything(RavineSettings settings, RuinPieces pieces) {
         DiscShape shape = settings.discs();
-        var ruins = new ArrayList<Standing>();
-        var troves = new ArrayList<Standing>();
+        var found = new EnumMap<DiscSites, List<Standing>>(DiscSites.class);
         for (int cz = 0; cz < CELLS; cz++) {
             RavineCell cell = RavineCells.at(SEED, settings, 0, cz).orElseThrow();
             CellDiscs cellDiscs = discs(settings, cz, pieces);
-            List<Standing> ofRuins = standing(DiscSites.RUINS, settings, cz, cellDiscs, pieces);
-            List<Standing> ofTroves = standing(DiscSites.TROVES, settings, cz, cellDiscs, pieces);
-            var all = new ArrayList<>(ofRuins);
-            all.addAll(ofTroves);
+            var all = new ArrayList<Standing>();
+            for (DiscSites which : DiscSites.values()) {
+                List<Standing> here = standing(which, settings, cz, cellDiscs, pieces);
+                found.computeIfAbsent(which, list -> new ArrayList<>()).addAll(here);
+                all.addAll(here);
+            }
             for (Standing ruin : all) {
                 Disc disc = ruin.disc();
                 double radius = ruin.piece().radius();
@@ -285,10 +300,8 @@ class DiscRuinsTest {
                     }
                 }
             }
-            ruins.addAll(ofRuins);
-            troves.addAll(ofTroves);
         }
-        return Map.of(DiscSites.RUINS, ruins, DiscSites.TROVES, troves);
+        return found;
     }
 
 

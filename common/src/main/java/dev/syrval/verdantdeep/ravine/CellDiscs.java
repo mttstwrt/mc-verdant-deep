@@ -10,23 +10,22 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 
 /**
- * The discs of one cell, the theme of each, the ruins and the troves that stand on them, the terraces some are stepped into, the roots that wind among them
+ * The discs of one cell, the theme of each, what stands on them (ruins, troves and beehives), the terraces some are stepped into, the roots that wind among them
  * and the large shapes in the wall round them.
  * All depend only on the settings, the heights the cell's hole lies between, the cell, the ground over it and the pieces the level has for ruins, so they are
  * built once for a cell and then only read, which makes them safe to share between worker threads.
  */
 record CellDiscs(
-        DiscLayout layout, List<Optional<DiscTheme>> themes, List<RuinSite> ruins, List<RuinSite> troves, List<DiscGround> grounds, RootLayout roots,
+        DiscLayout layout, List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, List<DiscGround> grounds, RootLayout roots,
         DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls) {
     private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
     private static final double FROM_A_TERRACE = 3;
 
-    /** Discs without terraces, in a hole whose wall has no large shapes. */
+    /** Discs without terraces and with nothing standing on them, in a hole whose wall has no large shapes. */
     CellDiscs(
-            DiscLayout layout, List<Optional<DiscTheme>> themes, List<RuinSite> ruins, List<RuinSite> troves, List<DiscGround> grounds, RootLayout roots,
-            DiscFalls falls) {
-        this(layout, themes, ruins, troves, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE);
+            DiscLayout layout, List<Optional<DiscTheme>> themes, List<DiscGround> grounds, RootLayout roots, DiscFalls falls) {
+        this(layout, themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE);
     }
 
     /** The discs of a hole whose ground is nowhere lower than its top, in a level that has no pieces for ruins. */
@@ -52,14 +51,14 @@ record CellDiscs(
             List<List<DiscGround.Flat>> kept = keptFor(terraces);
             DiscRuinSites.Stood stood = DiscRuinSites.onDiscs(settings, bounds, cell, layout, themes, traits, pieces, roots, kept);
             List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), stood.all());
-            // Falls keep clear of ruins, troves, roots, terraces and buildings, and the ground lies level round all but the terraces.
+            // Falls keep clear of ruins, troves, beehives, roots, terraces and buildings, and the ground lies level round all but the terraces.
             DiscFalls falls = DiscFalls.of(settings, bounds, cell, layout, themes, traits, joined(rounds, kept), roots, terraces, built);
             // A disc whose theme needs a fall and found none is given another theme, and everything that depends on the
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
             Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
                 return new CellDiscs(
-                        layout, themes, sitesOf(stood.ruins()), sitesOf(stood.troves()),
+                        layout, themes, stood,
                         DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces,
                         WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground));
             }
@@ -96,13 +95,17 @@ record CellDiscs(
         return theme.flatMap(DiscTheme::biome).map(biome -> biome.location().toString()).orElse("no biome");
     }
 
-    private static List<RuinSite> sitesOf(List<DiscRuinSites.Placed> stood) {
-        return stood.stream().map(DiscRuinSites.Placed::site).toList();
+    /** One of the lists of pieces that stand on the cell's discs. */
+    List<RuinSite> sites(DiscSites which) {
+        return stood.of(which).stream().map(DiscRuinSites.Placed::site).toList();
     }
 
-    /** One of the two lists of pieces that stand on the cell's discs. */
-    List<RuinSite> sites(DiscSites which) {
-        return which == DiscSites.RUINS ? ruins : troves;
+    List<RuinSite> ruins() {
+        return sites(DiscSites.RUINS);
+    }
+
+    List<RuinSite> troves() {
+        return sites(DiscSites.TROVES);
     }
 
     /** Checks the supporting block against each nearby surface platform and its relief, even under another shelf. */

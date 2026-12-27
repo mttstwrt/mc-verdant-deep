@@ -31,6 +31,8 @@ import net.minecraft.world.level.storage.loot.LootTable;
  * {@link DiscSites}), once every ruin of the cell stands: so a theme given troves keeps each of its ruins where it was, and a
  * trove keeps clear of them. A trove also keeps clear of the hole's roots, which a ruin does not: no piece replaces a root's
  * wood, so a ruin is built round one that passes through it, and of a trove's few blocks nothing would be left.
+ *
+ * <p>A theme's wild beehives come last, by the rules for troves, and keep clear of both.
  */
 final class DiscRuinSites {
     static final int MAX_PER_DISC = 6;
@@ -59,31 +61,43 @@ final class DiscRuinSites {
 
     private DiscRuinSites() {}
 
-    /** A ruin or a trove, which disc of the layout it stands on, and the radius of the round of ground kept for it. */
+    /** A ruin, a trove or a beehive, which disc of the layout it stands on, and the radius of the round of ground kept for it. */
     record Placed(int disc, RuinSite site, double radius) {}
 
-    /** What stands in a cell: its ruins and its troves, each with the disc it stands on, in the order of those discs. */
-    record Stood(List<Placed> ruins, List<Placed> troves) {
+    /** What stands in a cell: its ruins, its troves and its beehives, each with the disc it stands on, in the order of those discs. */
+    record Stood(List<Placed> ruins, List<Placed> troves, List<Placed> beehives) {
+        static final Stood NOTHING = new Stood(List.of(), List.of(), List.of());
+
         Stood {
             ruins = List.copyOf(ruins);
             troves = List.copyOf(troves);
+            beehives = List.copyOf(beehives);
+        }
+
+        List<Placed> of(DiscSites which) {
+            return switch (which) {
+                case RUINS -> ruins;
+                case TROVES -> troves;
+                case BEEHIVES -> beehives;
+            };
         }
 
         List<Placed> all() {
             var all = new ArrayList<>(ruins);
             all.addAll(troves);
+            all.addAll(beehives);
             return all;
         }
     }
 
-    /** Every ruin and every trove in a cell whose hole has these {@code roots}. */
+    /** Everything that stands in a cell whose hole has these {@code roots}. */
     static Stood onDiscs(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, List<Optional<DiscTheme>> themes,
             List<DiscTraits> traits, RuinPieces pieces, RootLayout roots) {
         return onDiscs(settings, bounds, cell, layout, themes, traits, pieces, roots, layout.discs().stream().map(disc -> List.<DiscGround.Flat>of()).toList());
     }
 
-    /** Every ruin and every trove in a cell, none of them on the rounds of each disc's ground that are {@code kept} for something else. */
+    /** Everything that stands in a cell, none of it on the rounds of each disc's ground that are {@code kept} for something else. */
     static Stood onDiscs(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, List<Optional<DiscTheme>> themes,
             List<DiscTraits> traits, RuinPieces pieces, RootLayout roots, List<List<DiscGround.Flat>> kept) {
@@ -91,7 +105,8 @@ final class DiscRuinSites {
         // Discs of one layer run into one another, so a ruin keeps clear of those on every disc and not only of its own.
         var standing = new ArrayList<Standing>();
         List<Placed> ruins = hole.stand(DiscSites.RUINS, themes, traits, pieces, standing);
-        return new Stood(ruins, hole.stand(DiscSites.TROVES, themes, traits, pieces, standing));
+        List<Placed> troves = hole.stand(DiscSites.TROVES, themes, traits, pieces, standing);
+        return new Stood(ruins, troves, hole.stand(DiscSites.BEEHIVES, themes, traits, pieces, standing));
     }
 
     private static int base(DiscSites which, int disc) {
@@ -114,7 +129,7 @@ final class DiscRuinSites {
     }
 
     /**
-     * A disc that holds ruins: which of its theme's two lists they are of, its place in the layout, its theme, the loot
+     * A disc that holds ruins: which of its theme's lists they are of, its place in the layout, its theme, the loot
      * of the theme's own ruins in that list, and the traits of the disc, which the table of each site is chosen by.
      */
     private record Host(DiscSites which, int index, Disc disc, DiscTheme theme, DiscRuins.Loot loot, DiscTraits traits) {}
@@ -165,7 +180,7 @@ final class DiscRuinSites {
 
     private record Hole(RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, RootLayout roots, List<List<DiscGround.Flat>> kept) {
 
-        /** One of the two lists on every disc whose theme has it, in the order of the discs; each piece stood is added to {@code standing}. */
+        /** One of the lists on every disc whose theme has it, in the order of the discs; each piece stood is added to {@code standing}. */
         List<Placed> stand(DiscSites which, List<Optional<DiscTheme>> themes, List<DiscTraits> traits, RuinPieces pieces, List<Standing> standing) {
             var sites = new ArrayList<Placed>();
             for (int i = 0; i < layout.discs().size(); i++) {
@@ -277,7 +292,7 @@ final class DiscRuinSites {
                     || !isRockUnder(round, lowest, piece.sink()) || !isOpenOver(round, lowest, top)) {
                 return OptionalInt.empty();
             }
-            if (host.which() == DiscSites.TROVES && isRooted(round, lowest + 1 - piece.sink(), top)) {
+            if (host.which() != DiscSites.RUINS && isRooted(round, lowest + 1 - piece.sink(), top)) {
                 return OptionalInt.empty();
             }
             return OptionalInt.of(lowest);

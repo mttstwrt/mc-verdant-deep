@@ -228,6 +228,15 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }).orElse(List.of());
     }
 
+    /** The wild beehives of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
+    public List<BeehiveSummary> beehivesAt(int x, int z) {
+        return holeAt(x, z).map(hole -> {
+            CellDiscs cellDiscs = discsOf(hole);
+            return cellDiscs.stood().beehives().stream().map(placed -> new BeehiveSummary(hole.cell().centreX(), hole.cell().centreZ(), placed.disc(),
+                    ChasmStats.labelOf(settings, cellDiscs.themes().get(placed.disc())), placed.site())).toList();
+        }).orElse(List.of());
+    }
+
     /** The large shapes in the wall of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
     public List<WallShapeSummary> wallShapesAt(int x, int z) {
         return settings.cone().flatMap(cone -> holeAt(x, z).map(hole ->
@@ -521,7 +530,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     }
 
     /**
-     * The ruins or the troves whose middle is in the chunk whose lowest corner is {@code (minX, minZ)}. See
+     * The pieces of one of the lists whose middle is in the chunk whose lowest corner is {@code (minX, minZ)}. See
      * {@link DiscRuinSites}. Structure starts are asked for in every chunk of a level, so a chunk out of the hole's reach is
      * answered without building the hole's discs.
      */
@@ -531,7 +540,8 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }
         return holeAt(minX, minZ)
                 .filter(hole -> hole.cell().distanceToCentre(minX + CHUNK_SIZE / 2.0, minZ + CHUNK_SIZE / 2.0) <= settings.maxReach() + CHUNK_SIZE)
-                .map(hole -> discsOf(hole).sites(which).stream()
+                .map(hole -> discsOf(hole).stood().of(which).stream()
+                        .map(DiscRuinSites.Placed::site)
                         .filter(site -> site.x() >= minX && site.x() < minX + CHUNK_SIZE && site.z() >= minZ && site.z() < minZ + CHUNK_SIZE)
                         .toList())
                 .orElse(List.of());
