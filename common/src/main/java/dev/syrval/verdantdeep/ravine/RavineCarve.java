@@ -399,6 +399,59 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         });
     }
 
+    /** See {@link RavineFootprint#forEachHangingPlant} and {@link HangingPlants}. */
+    void forEachHangingPlant(int minX, int minZ, HangingPlants.Sink sink) {
+        // Reading the ground and biomes round a rim is not for the many chunks of its cell that are nowhere near the hole.
+        if (isInFootprint(minX + CHUNK_SIZE / 2, minZ + CHUNK_SIZE / 2)) {
+            hangingPlantsAt(minX, minZ).ifPresent(plants -> plants.forEach(minX, minZ, sink));
+        }
+    }
+
+    /** See {@link RavineFootprint#forEachHarshRimColumn}. */
+    void forEachHarshRimColumn(int minX, int minZ, HangingPlants.ColumnSink sink) {
+        if (isInFootprint(minX + CHUNK_SIZE / 2, minZ + CHUNK_SIZE / 2)) {
+            hangingPlantsAt(minX, minZ).ifPresent(plants -> plants.forEachHarsh(minX, minZ, sink));
+        }
+    }
+
+    /** Whether a block is in the dome of one of a hole's discs, whose plants are its own whatever the ground over it is like. */
+    boolean isInDome(int x, int y, int z) {
+        return holeAt(x, z).filter(hole -> Discs.domeDistance(discsOf(hole).layout(), x, y, z) < 0).isPresent();
+    }
+
+    /**
+     * Whether a block is part of what the plants under a hole's rim hang from: the terrain's own rock, or that of a surface
+     * shelf, which reaches in over the rim and is what a player inside sees as its edge.
+     */
+    boolean holdsPlantsAt(int x, int y, int z) {
+        if (isTerrainAt(x, y, z)) {
+            return true;
+        }
+        Optional<Hole> found = holeAt(x, z);
+        if (found.isEmpty()) {
+            return false;
+        }
+        DiscLayout layout = discsOf(found.get()).layout();
+        for (Disc disc : layout.near(x, z)) {
+            if (layout.isSurface(disc) && disc.rockDistance(settings.discs(), x + 0.5, y + 0.5, z + 0.5) <= 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The plants under the rim of the hole whose cell holds {@code (x, z)}, a few blocks of the rim at a time, or none outside a hole. */
+    public List<RimPlantSummary> rimPlantsAt(int x, int z) {
+        return hangingPlantsAt(x, z).map(HangingPlants::summaries).orElse(List.of());
+    }
+
+    private Optional<HangingPlants> hangingPlantsAt(int x, int z) {
+        if (settings.dressing().hangingPlants().isEmpty() || settings.cone().isEmpty()) {
+            return Optional.empty();
+        }
+        return holeAt(x, z).map(hole -> sites.hangingPlantsOf(settings.dressing().hangingPlants().get(), settings.cone().get(), hole.cell(), hole.bounds()));
+    }
+
     boolean standingStemAt(int x, int y, int z) {
         if (settings.cone().isEmpty() || settings.discThemes().isEmpty()) {
             return false;

@@ -4010,6 +4010,49 @@
     { "depth": 0.50, "half_height": 3, "stone": { "Name": "minecraft:granite" } },
     { "depth": 0.82, "half_height": 3, "stone": { "Name": "minecraft:sandstone" } }
   ],
+  "hanging_plants": {
+    "reach": 24,
+    "headroom": 4,
+    "stretch": 24,
+    "cover": 0.5,
+    "harsh": {
+      "density": 0.5,
+      "plants": [
+        { "kind": "hanging_roots", "weight": 3 },
+        { "kind": "lichen", "weight": 2, "length": { "min_inclusive": 1, "max_inclusive": 5 } }
+      ]
+    },
+    "near": [
+      {
+        "biomes": "#verdant_deep:hanging/lush",
+        "density": 0.8,
+        "plants": [
+          { "kind": "vine", "weight": 5, "length": { "min_inclusive": 4, "max_inclusive": 20 } },
+          { "kind": "glow_berries", "weight": 4, "length": { "min_inclusive": 3, "max_inclusive": 16 } },
+          { "kind": "hanging_roots", "weight": 1 },
+          { "kind": "lichen", "weight": 1, "length": { "min_inclusive": 1, "max_inclusive": 5 } }
+        ]
+      },
+      {
+        "biomes": "#verdant_deep:hanging/wooded",
+        "density": 0.75,
+        "plants": [
+          { "kind": "vine", "weight": 5, "length": { "min_inclusive": 3, "max_inclusive": 16 } },
+          { "kind": "glow_berries", "weight": 2, "length": { "min_inclusive": 2, "max_inclusive": 10 } },
+          { "kind": "hanging_roots", "weight": 2 },
+          { "kind": "lichen", "weight": 2, "length": { "min_inclusive": 1, "max_inclusive": 5 } }
+        ]
+      }
+    ],
+    "otherwise": {
+      "density": 0.5,
+      "plants": [
+        { "kind": "vine", "weight": 3, "length": { "min_inclusive": 2, "max_inclusive": 8 } },
+        { "kind": "hanging_roots", "weight": 4 },
+        { "kind": "lichen", "weight": 2, "length": { "min_inclusive": 1, "max_inclusive": 5 } }
+      ]
+    }
+  },
   "entrance_shapes": {
     "outcrops": {
       "count": 16,

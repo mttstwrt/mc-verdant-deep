@@ -14,6 +14,7 @@ import dev.syrval.verdantdeep.ravine.DiscSummary;
 import dev.syrval.verdantdeep.ravine.EntranceShapeSummary;
 import dev.syrval.verdantdeep.ravine.FallSummary;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
+import dev.syrval.verdantdeep.ravine.RimPlantSummary;
 import dev.syrval.verdantdeep.ravine.RuinSite;
 import dev.syrval.verdantdeep.ravine.WallShapeSummary;
 import java.io.IOException;
@@ -44,7 +45,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
  * material, the ground over platforms, the blocks of the hole's roots, each column of disc water, each fall's still and
  * falling water, and the places tried for the hole's springs; with the discs, the falls, the wild beehives, the large shapes in the wall,
- * the shapes in the entrance's slope and the boxes of the buildings of each hole met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
+ * the shapes in the entrance's slope, the biomes round the rim with what may hang under it, and the boxes of the buildings of each
+ * hole met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
  * hole is a few hundred chunks of planning.
  */
 public final class AbyssAuditCommand {
@@ -114,6 +116,7 @@ public final class AbyssAuditCommand {
                 List<BeehiveSummary> beehives = new ArrayList<>();
                 List<WallShapeSummary> wallShapes = new ArrayList<>();
                 List<EntranceShapeSummary> entranceShapes = new ArrayList<>();
+                List<RimPlantSummary> rimPlants = new ArrayList<>();
                 Set<BoundingBox> buildings = new LinkedHashSet<>();
                 json.name("chunks").beginArray();
                 for (int cx = area.minCx(); cx <= area.maxCx(); cx++) {
@@ -128,6 +131,7 @@ public final class AbyssAuditCommand {
                             beehives.addAll(footprint.beehivesAt(cx << 4, cz << 4));
                             wallShapes.addAll(footprint.wallShapesAt(cx << 4, cz << 4));
                             entranceShapes.addAll(footprint.entranceShapesAt(cx << 4, cz << 4));
+                            rimPlants.addAll(footprint.rimPlantsAt(cx << 4, cz << 4));
                             buildings.addAll(footprint.buildingsAt(cx << 4, cz << 4));
                         }
                         for (FallSummary fall : footprint.fallsAt(cx << 4, cz << 4)) {
@@ -219,6 +223,26 @@ public final class AbyssAuditCommand {
                     json.name("across").value(shape.across());
                     json.name("along").value(shape.along());
                     json.name("height").value(shape.height());
+                    json.endObject();
+                }
+                json.endArray();
+                json.name("rim").beginArray();
+                for (RimPlantSummary rim : rimPlants) {
+                    json.beginObject();
+                    json.name("hole").beginArray().value(rim.holeX()).value(rim.holeZ()).endArray();
+                    json.name("height").value(rim.rim());
+                    json.name("turn").beginArray().value(rim.from()).value(rim.to()).endArray();
+                    json.name("outside").beginArray().value(rim.x()).value(rim.y()).value(rim.z()).endArray();
+                    json.name("biome").value(rim.biome());
+                    json.name("temperature").value(rim.temperature());
+                    json.name("precipitation").value(rim.precipitation());
+                    json.name("harsh").value(rim.harsh());
+                    json.name("plants").beginArray();
+                    for (String plant : rim.plants()) {
+                        json.value(plant);
+                    }
+                    json.endArray();
+                    json.name("curtain").value(rim.curtain());
                     json.endObject();
                 }
                 json.endArray();

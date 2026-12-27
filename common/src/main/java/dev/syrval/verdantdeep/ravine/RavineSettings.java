@@ -186,6 +186,9 @@ public record RavineSettings(
         if (!s.dressing.rockBands().isEmpty() && s.cone.isEmpty()) {
             return DataResult.error(() -> "rock_bands are only for a cone");
         }
+        if (s.dressing.hangingPlants().isPresent() && s.cone.isEmpty()) {
+            return DataResult.error(() -> "hanging_plants are only for a cone");
+        }
         return validateWallShapes(s);
     }
 
