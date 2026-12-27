@@ -11,6 +11,7 @@ import dev.syrval.verdantdeep.ravine.DiscBlockSink;
 import dev.syrval.verdantdeep.ravine.DiscFallSink;
 import dev.syrval.verdantdeep.ravine.DiscSpringSink;
 import dev.syrval.verdantdeep.ravine.DiscSummary;
+import dev.syrval.verdantdeep.ravine.EntranceShapeSummary;
 import dev.syrval.verdantdeep.ravine.FallSummary;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.verdantdeep.ravine.RuinSite;
@@ -42,8 +43,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * {@code /abyss audit <x1> <z1> <x2> <z2>}: writes what generation planned for the discs of the chunks those columns touch to
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
  * material, the ground over platforms, the blocks of the hole's roots, each column of disc water, each fall's still and
- * falling water, and the places tried for the hole's springs; with the discs, the falls, the wild beehives, the large shapes in the wall and the boxes of the buildings of each hole
- * met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
+ * falling water, and the places tried for the hole's springs; with the discs, the falls, the wild beehives, the large shapes in the wall,
+ * the shapes in the entrance's slope and the boxes of the buildings of each hole met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
  * hole is a few hundred chunks of planning.
  */
 public final class AbyssAuditCommand {
@@ -112,6 +113,7 @@ public final class AbyssAuditCommand {
                 List<RuinSite> nests = new ArrayList<>();
                 List<BeehiveSummary> beehives = new ArrayList<>();
                 List<WallShapeSummary> wallShapes = new ArrayList<>();
+                List<EntranceShapeSummary> entranceShapes = new ArrayList<>();
                 Set<BoundingBox> buildings = new LinkedHashSet<>();
                 json.name("chunks").beginArray();
                 for (int cx = area.minCx(); cx <= area.maxCx(); cx++) {
@@ -125,6 +127,7 @@ public final class AbyssAuditCommand {
                         if (met) {
                             beehives.addAll(footprint.beehivesAt(cx << 4, cz << 4));
                             wallShapes.addAll(footprint.wallShapesAt(cx << 4, cz << 4));
+                            entranceShapes.addAll(footprint.entranceShapesAt(cx << 4, cz << 4));
                             buildings.addAll(footprint.buildingsAt(cx << 4, cz << 4));
                         }
                         for (FallSummary fall : footprint.fallsAt(cx << 4, cz << 4)) {
@@ -203,6 +206,19 @@ public final class AbyssAuditCommand {
                     json.name("height").value(shape.height());
                     json.name("depth").value(shape.depth());
                     json.name("floor").value(shape.floor());
+                    json.endObject();
+                }
+                json.endArray();
+                json.name("entrance_shapes").beginArray();
+                for (EntranceShapeSummary shape : entranceShapes) {
+                    json.beginObject();
+                    json.name("hole").beginArray().value(shape.holeX()).value(shape.holeZ()).endArray();
+                    json.name("index").value(shape.index());
+                    json.name("kind").value(shape.kind());
+                    json.name("centre").beginArray().value(shape.x()).value(shape.y()).value(shape.z()).endArray();
+                    json.name("across").value(shape.across());
+                    json.name("along").value(shape.along());
+                    json.name("height").value(shape.height());
                     json.endObject();
                 }
                 json.endArray();

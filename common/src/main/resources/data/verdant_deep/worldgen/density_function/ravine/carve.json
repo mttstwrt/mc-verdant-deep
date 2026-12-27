@@ -4010,6 +4010,54 @@
     { "depth": 0.50, "half_height": 3, "stone": { "Name": "minecraft:granite" } },
     { "depth": 0.82, "half_height": 3, "stone": { "Name": "minecraft:sandstone" } }
   ],
+  "entrance_shapes": {
+    "outcrops": {
+      "count": 16,
+      "across": {
+        "min_inclusive": 12,
+        "max_inclusive": 36
+      },
+      "along": {
+        "min_inclusive": 10,
+        "max_inclusive": 26
+      },
+      "height": {
+        "min_inclusive": 6,
+        "max_inclusive": 9
+      }
+    },
+    "slumps": {
+      "count": 10,
+      "across": {
+        "min_inclusive": 16,
+        "max_inclusive": 44
+      },
+      "along": {
+        "min_inclusive": 14,
+        "max_inclusive": 34
+      },
+      "height": {
+        "min_inclusive": 5,
+        "max_inclusive": 9
+      }
+    },
+    "steps": {
+      "count": 14,
+      "across": {
+        "min_inclusive": 18,
+        "max_inclusive": 60
+      },
+      "along": {
+        "min_inclusive": 12,
+        "max_inclusive": 24
+      },
+      "height": {
+        "min_inclusive": 3,
+        "max_inclusive": 4
+      }
+    },
+    "clearance": 4
+  },
   "wall_shapes": {
     "alcoves": {
       "count": 24,
