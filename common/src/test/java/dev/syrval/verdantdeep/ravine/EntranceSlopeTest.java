@@ -116,6 +116,28 @@ class EntranceSlopeTest {
     }
 
     @Test
+    void aWideBowlKeepsHeightsOnlyWhereItsShapesAre() {
+        double centreX = -3000.4;
+        double centreZ = 1200.7;
+        for (double turn : new double[] {0.1, 0.4, 0.6, 0.9}) {
+            var shape = new EntranceShape(EntranceShape.Kind.OUTCROP, 5L, 40, turn, 2000, 30, 20, 8);
+            var shapes = new EntranceShapes(List.of(shape), centreX, centreZ);
+            assertTrue(shapes.keptChunks() >= 1 && shapes.keptChunks() <= 16, "chunks kept for one outcrop: " + shapes.keptChunks());
+            int middleX = (int) Math.round(centreX + 2000 * Math.cos(2 * Math.PI * turn));
+            int middleZ = (int) Math.round(centreZ + 2000 * Math.sin(2 * Math.PI * turn));
+            double most = 0;
+            for (int x = middleX - 60; x <= middleX + 60; x++) {
+                for (int z = middleZ - 60; z <= middleZ + 60; z++) {
+                    double lift = shape.liftAt(x, z, Math.atan2(z - centreZ, x - centreX) / (2 * Math.PI), Math.hypot(x - centreX, z - centreZ));
+                    assertEquals(lift, shapes.liftAt(x, z), 1e-4, "column " + x + ", " + z);
+                    most = Math.max(most, lift);
+                }
+            }
+            assertTrue(most > 6, "the outcrop stands out of the slope");
+        }
+    }
+
+    @Test
     void shapesNeedABowlThatReachesBelowTheLip() throws Exception {
         var json = RavineSettings.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, DiscThemeTest.shipped()).getOrThrow().getAsJsonObject();
         assertTrue(RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).isSuccess());

@@ -1,10 +1,13 @@
 package dev.syrval.verdantdeep.ravine;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * The shapes in the slope of one hole's entrance bowl (see {@link EntranceShapeSettings}), found once for its cell and then only
@@ -13,7 +16,7 @@ import net.minecraft.util.InclusiveRange;
  * open to the sky: a raised slope is terrain the bowl leaves standing, so nothing is added over the natural ground.
  */
 final class EntranceShapes {
-    static final EntranceShapes NONE = new EntranceShapes(List.of(), 0, 0, 0);
+    static final EntranceShapes NONE = new EntranceShapes(List.of(), 0, 0);
     private static final int HASH_BASE = 5_000_000;
     // Hash indices kept apart for each shape, and for each kind.
     private static final int DRAWS_A_TRY = 4;
@@ -30,49 +33,50 @@ final class EntranceShapes {
     private static final int OPEN_STEP = 2;
     // Blocks of plain slope kept over the bowl's join with the cone, and inside the outer radius, past which nothing is opened.
     private static final int FROM_THE_ENDS = 4;
+    private static final int CHUNK_SIZE = 16;
     // The kinds that need the most room go first in each round.
     private static final List<EntranceShape.Kind> ORDER = List.of(EntranceShape.Kind.SLUMP, EntranceShape.Kind.STEP, EntranceShape.Kind.OUTCROP);
 
     private final List<EntranceShape> shapes;
-    private final int minX;
-    private final int minZ;
-    private final int size;
-    // How far each column of a square round the axis is raised. The carve asks for every block of the bowl, and the outlines
-    // are too costly to work out that often.
-    private final float[] lifts;
+    // How far each column is raised, by chunk, for the chunks a shape reaches. The carve asks for every block of the bowl, and the
+    // outlines are too costly to work out that often. A hole is kept for as long as its level, so this must not grow with the bowl.
+    private final Long2ObjectOpenHashMap<float[]> lifts = new Long2ObjectOpenHashMap<>();
 
-    private EntranceShapes(List<EntranceShape> shapes, double centreX, double centreZ, double outerRadius) {
+    EntranceShapes(List<EntranceShape> shapes, double centreX, double centreZ) {
         this.shapes = List.copyOf(shapes);
-        int reach = shapes.isEmpty() ? 0 : (int) Math.ceil(outerRadius) + 1;
-        this.minX = (int) Math.floor(centreX) - reach;
-        this.minZ = (int) Math.floor(centreZ) - reach;
-        this.size = shapes.isEmpty() ? 0 : 2 * reach + 1;
-        this.lifts = new float[size * size];
         for (EntranceShape shape : shapes) {
             double angle = 2 * Math.PI * shape.turn();
-            double half = EntranceShape.FURTHEST * Math.hypot(shape.across(), shape.along()) / 2 + 1;
-            int middleX = (int) Math.floor(centreX + shape.radius() * Math.cos(angle)) - minX;
-            int middleZ = (int) Math.floor(centreZ + shape.radius() * Math.sin(angle)) - minZ;
-            int wide = (int) Math.ceil(half);
-            for (int z = Math.max(0, middleZ - wide); z <= Math.min(size - 1, middleZ + wide); z++) {
-                for (int x = Math.max(0, middleX - wide); x <= Math.min(size - 1, middleX + wide); x++) {
-                    double dx = minX + x - centreX;
-                    double dz = minZ + z - centreZ;
-                    lifts[z * size + x] += (float) shape.liftAt(minX + x, minZ + z, Math.atan2(dz, dx) / (2 * Math.PI), Math.hypot(dx, dz));
+            int middleX = (int) Math.round(centreX + shape.radius() * Math.cos(angle));
+            int middleZ = (int) Math.round(centreZ + shape.radius() * Math.sin(angle));
+            int wide = (int) Math.ceil(EntranceShape.FURTHEST * Math.hypot(shape.across(), shape.along()) / 2 + 1);
+            for (int z = middleZ - wide; z <= middleZ + wide; z++) {
+                for (int x = middleX - wide; x <= middleX + wide; x++) {
+                    double dx = x - centreX;
+                    double dz = z - centreZ;
+                    float lift = (float) shape.liftAt(x, z, Math.atan2(dz, dx) / (2 * Math.PI), Math.hypot(dx, dz));
+                    if (lift != 0) {
+                        lifts.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4), chunk -> new float[CHUNK_SIZE * CHUNK_SIZE])[columnIn(x, z)] += lift;
+                    }
                 }
             }
         }
+        lifts.trim();
+    }
+
+    private static int columnIn(int x, int z) {
+        return (z & 15) * CHUNK_SIZE + (x & 15);
     }
 
     /** The shapes of a hole's entrance; none without an entrance that reaches below the lip or without shapes in the settings. */
     static EntranceShapes of(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, RootLayout roots, DiscFalls falls, SurfaceProbe ground) {
-        if (settings.dressing().entranceShapes().isEmpty() || settings.cone().filter(EntranceShapes::hasSlope).isEmpty()) {
+        Optional<EntranceShapeSettings> wanted = settings.dressing().entranceShapes().filter(shapes -> ORDER.stream().anyMatch(kind -> shapes.of(kind).count() > 0));
+        if (wanted.isEmpty() || settings.cone().filter(EntranceShapes::hasSlope).isEmpty()) {
             return NONE;
         }
         ConeSettings cone = settings.cone().get();
-        List<EntranceShape> found = new Planner(settings, cone, settings.dressing().entranceShapes().get(), bounds, cell, layout, roots, falls, ground).plan();
-        return found.isEmpty() ? NONE : new EntranceShapes(found, cell.centreX(), cell.centreZ(), cone.outerRadius());
+        List<EntranceShape> found = new Planner(settings, cone, wanted.get(), bounds, cell, layout, roots, falls, ground).plan();
+        return found.isEmpty() ? NONE : new EntranceShapes(found, cell.centreX(), cell.centreZ());
     }
 
     /** Whether a cone's entrance has the slope that shapes are made in. */
@@ -82,9 +86,18 @@ final class EntranceShapes {
 
     /** How far the bowl's surface is raised in a column, or lowered below 0. */
     double liftAt(double x, double z) {
-        int column = (int) Math.floor(x) - minX;
-        int row = (int) Math.floor(z) - minZ;
-        return column < 0 || row < 0 || column >= size || row >= size ? 0 : lifts[row * size + column];
+        if (lifts.isEmpty()) {
+            return 0;
+        }
+        int blockX = (int) Math.floor(x);
+        int blockZ = (int) Math.floor(z);
+        float[] chunk = lifts.get(ChunkPos.asLong(blockX >> 4, blockZ >> 4));
+        return chunk == null ? 0 : chunk[columnIn(blockX, blockZ)];
+    }
+
+    /** The chunks that heights are kept for. */
+    int keptChunks() {
+        return lifts.size();
     }
 
     /** What {@code /abyss audit} lists of each shape, in the order they were found. */
@@ -92,10 +105,10 @@ final class EntranceShapes {
         var summaries = new ArrayList<EntranceShapeSummary>(shapes.size());
         for (EntranceShape shape : shapes) {
             double angle = 2 * Math.PI * shape.turn();
-            double x = cell.centreX() + shape.radius() * Math.cos(angle);
-            double z = cell.centreZ() + shape.radius() * Math.sin(angle);
+            int x = (int) Math.round(cell.centreX() + shape.radius() * Math.cos(angle));
+            int z = (int) Math.round(cell.centreZ() + shape.radius() * Math.sin(angle));
             summaries.add(new EntranceShapeSummary(cell.centreX(), cell.centreZ(), summaries.size(), shape.kind().name().toLowerCase(Locale.ROOT),
-                    (int) Math.floor(x), (int) Math.floor(ConeShape.entranceSurface(settings, cone, bounds, cell, x, z)), (int) Math.floor(z),
+                    x, (int) Math.floor(ConeShape.unevenEntranceSurface(settings, cone, bounds, cell, x, z)), z,
                     (int) Math.round(shape.across()), (int) Math.round(shape.along()), Math.round(shape.height() * 10) / 10.0));
         }
         return List.copyOf(summaries);
