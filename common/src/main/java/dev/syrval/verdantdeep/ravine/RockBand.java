@@ -8,7 +8,10 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** A seam in the outer wall, measured down from the join with the entrance bowl to the hole floor. */
+/**
+ * A seam in the wall of the cone and of the disc domes that cut into it, measured down from the join with the entrance bowl to
+ * the hole floor.
+ */
 public record RockBand(float depth, int halfHeight, BlockState stone) {
     private static final int HEIGHT_HASH = 2_600_000;
     // The furthest column from a chunk's centre is 7.5 blocks away on each axis.
@@ -37,29 +40,35 @@ public record RockBand(float depth, int halfHeight, BlockState stone) {
         int middle = (int) Math.round(rim - depth * (rim - bounds.floorY()));
         int bottom = Math.max(bounds.floorY() + 1, middle - halfHeight - 1);
         int top = Math.min((int) Math.ceil(rim) - 1, middle + halfHeight + 1);
+        if (bottom > top) {
+            return;
+        }
         double movement = settings.wallNoise().maxDisplacement() + discs.walls().reach();
-        // Reject whole chunks outside the possible wall before sampling the noise and shapes.
-        double centre = cell.distanceToCentre(minX + 7.5, minZ + 7.5);
+        double[] even = new double[top - bottom + 1];
+        double narrowest = Double.POSITIVE_INFINITY;
+        double widest = 0;
         for (int y = bottom; y <= top; y++) {
-            double even = ConeShape.evenWallRadius(settings, cone, bounds, y);
-            if (Math.abs(centre - even) > CHUNK_RADIUS + movement + WallShapes.LINING) {
-                continue;
-            }
-            for (int x = minX; x < minX + 16; x++) {
-                for (int z = minZ; z < minZ + 16; z++) {
-                    double radial = cell.distanceToCentre(x, z);
-                    if (Math.abs(radial - even) > movement + WallShapes.LINING) {
-                        continue;
-                    }
-                    double turn = ConeShape.turnOf(cell, x, z);
-                    double wall = even + settings.wallNoise().offset(cell.hash(), ConeShape.around(cone), turn, y)
-                            + discs.walls().offset(turn, y);
-                    if (radial < wall || radial >= wall + WallShapes.LINING || radial <= ConeShape.clearAt(cone, bounds, y)) {
-                        continue;
-                    }
-                    // Stop at a disc's dome, even where it cuts into the wall.
-                    if (Math.abs(y - heightAt(cell, middle, x, z)) <= halfHeight
-                            && Discs.domeDistance(discs.layout(), x, y, z) > 0
+            even[y - bottom] = ConeShape.evenWallRadius(settings, cone, bounds, y);
+            narrowest = Math.min(narrowest, even[y - bottom]);
+            widest = Math.max(widest, even[y - bottom]);
+        }
+        // Reject whole chunks inside the hole or past its last disc before sampling the noise and shapes.
+        double furthest = Math.max(widest + movement, cone.outerRadius() + ConeDiscLayout.PLACING_SLACK) + WallShapes.LINING;
+        double centre = cell.distanceToCentre(minX + 7.5, minZ + 7.5);
+        if (centre < narrowest - movement - CHUNK_RADIUS || centre > furthest + CHUNK_RADIUS) {
+            return;
+        }
+        for (int x = minX; x < minX + 16; x++) {
+            for (int z = minZ; z < minZ + 16; z++) {
+                double radial = cell.distanceToCentre(x, z);
+                if (radial < narrowest - movement || radial > furthest) {
+                    continue;
+                }
+                double turn = ConeShape.turnOf(cell, x, z);
+                int here = heightAt(cell, middle, x, z);
+                for (int y = Math.max(bottom, here - halfHeight); y <= Math.min(top, here + halfHeight); y++) {
+                    if (radial > ConeShape.clearAt(cone, bounds, y)
+                            && isLining(settings, cone, cell, discs, turn, radial - even[y - bottom], movement, x, y, z)
                             && Discs.rockDistance(discs.layout(), settings.discs(), x, y, z) > 1
                             && !discs.falls().isNear(x, y, z)) {
                         sink.accept(x, y, z, stone);
@@ -67,6 +76,27 @@ public record RockBand(float depth, int halfHeight, BlockState stone) {
                 }
             }
         }
+    }
+
+    // Whether a block is among the first few behind the face. Where a disc's dome cuts into the wall, its side is the face.
+    private static boolean isLining(RavineSettings settings, ConeSettings cone, RavineCell cell, CellDiscs discs, double turn,
+                                    double beyondEven, double movement, int x, int y, int z) {
+        if (beyondEven < -movement) {
+            return false;
+        }
+        double behind = beyondEven;
+        if (beyondEven < movement + WallShapes.LINING) {
+            behind -= settings.wallNoise().offset(cell.hash(), ConeShape.around(cone), turn, y) + discs.walls().offset(turn, y);
+            if (behind < 0) {
+                return false;
+            }
+        }
+        double dome = Discs.domeDistance(discs.layout(), x, y, z);
+        if (dome < 0) {
+            return false;
+        }
+        // A dome's roof flattens towards its top, so its rows step in by more than the lining is deep.
+        return Math.min(behind, dome) < WallShapes.LINING || Discs.domeDistance(discs.layout(), x, y - 1, z) < 0;
     }
 
     // Ease the band up or down by one block over long stretches so it stays readable from across the hole.

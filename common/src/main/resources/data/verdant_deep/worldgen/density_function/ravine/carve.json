@@ -4006,7 +4006,7 @@
   },
   "spider_nests": 2,
   "rock_bands": [
-    { "depth": 0.18, "half_height": 3, "stone": { "Name": "minecraft:calcite" } },
+    { "depth": 0.16, "half_height": 3, "stone": { "Name": "minecraft:calcite" } },
     { "depth": 0.50, "half_height": 3, "stone": { "Name": "minecraft:granite" } },
     { "depth": 0.82, "half_height": 3, "stone": { "Name": "minecraft:sandstone" } }
   ],
