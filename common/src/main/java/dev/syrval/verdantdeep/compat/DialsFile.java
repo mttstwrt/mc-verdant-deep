@@ -20,7 +20,7 @@ import java.util.Set;
 /**
  * The file the owner's dials are kept in: {@code verdant_deep.json} in the game's config folder. It is read each time a
  * level loads, so a change is tried by leaving the world and coming back, and only chunks made after that show it. The
- * {@code beehives} dial can also be turned, saved and read again while a level runs (see {@link DialCommand}).
+ * {@code beehives} and {@code spider_nests} dials can also be turned, saved and read again while a level runs (see {@link DialCommand}).
  *
  * <p>The file lists every dial there is: one it lacks is written in at 1, with the values already there kept. A file that
  * cannot be read is left as it is, for the owner to mend, and the level loads with every dial at 1.
@@ -30,10 +30,10 @@ final class DialsFile {
     /** The file's name before the mod was renamed; it is copied to {@link #NAME} once. */
     private static final String LEGACY_NAME = "overgrown_abyss.json";
     private static final String ABOUT = "0 is none, 1 is as the mod ships, 2 is twice as much (holes: 0 to 1). "
-            + "Read when a world loads; only chunks made after that change. In a running world, /abyss dial turns beehives.";
+            + "Read when a world loads; only chunks made after that change. In a running world, /abyss dial turns beehives and spider_nests.";
     // The codec writes its fields in an order of its own. The file has the dials in the order they are described in.
     private static final List<String> ORDER = List.of(
-            "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "hoards", "nests", "rough_ground", "haze", "sun", "growth", "themes");
+            "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "sun", "growth", "themes");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private DialsFile() {}
@@ -68,26 +68,27 @@ final class DialsFile {
         return given;
     }
 
-    /** The beehives dial in {@code folder}'s file, or empty if there is no file that can be read. */
-    static Optional<Float> readBeehives(Path folder) {
+    /** The dials in {@code folder}'s file, or empty if there is no file that can be read. */
+    static Optional<Dials> readLive(Path folder) {
         Path file = folder.resolve(NAME);
-        return Files.exists(file) ? readJson(file).flatMap(json -> parse(file, json)).map(Dials::beehives) : Optional.empty();
+        return Files.exists(file) ? readJson(file).flatMap(json -> parse(file, json)) : Optional.empty();
     }
 
     /**
-     * Writes the beehives dial to {@code folder}'s file and leaves the rest of it as it is, which may have been changed since a
+     * Writes both live dials to {@code folder}'s file and leaves the rest of it as it is, which may have been changed since a
      * level read it. Whether that was done: a file that cannot be read is left for the owner to mend.
      */
-    static boolean saveBeehives(Path folder, float dial) {
+    static boolean saveLive(Path folder, Dials dials) {
         Path file = folder.resolve(NAME);
         if (!Files.exists(file)) {
-            return write(file, Dials.NEUTRAL.withBeehives(dial));
+            return write(file, Dials.NEUTRAL.withLive(dials.beehives(), dials.spiderNests()));
         }
         Optional<JsonElement> json = readJson(file).filter(found -> parse(file, found).isPresent());
         if (json.isEmpty()) {
             return false;
         }
-        json.get().getAsJsonObject().addProperty("beehives", dial);
+        json.get().getAsJsonObject().addProperty("beehives", dials.beehives());
+        json.get().getAsJsonObject().addProperty("spider_nests", dials.spiderNests());
         return write(file, json.get().getAsJsonObject());
     }
 

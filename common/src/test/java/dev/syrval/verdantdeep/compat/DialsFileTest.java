@@ -32,7 +32,7 @@ class DialsFileTest {
 
         assertTrue(read.isNeutral());
         assertEquals(
-                List.of("about", "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "hoards", "nests", "rough_ground", "haze", "sun",
+                List.of("about", "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "sun",
                         "growth", "themes"),
                 List.copyOf(file.keySet()));
         assertEquals(GROWTH, file.getAsJsonObject("growth").keySet());
@@ -61,20 +61,21 @@ class DialsFileTest {
 
 
     @Test
-    void theBeehivesDialIsSavedAloneAndReadAgain(@TempDir Path folder) throws IOException {
-        assertEquals(Optional.empty(), DialsFile.readBeehives(folder), "there is no file yet");
-        assertTrue(DialsFile.saveBeehives(folder, 0));
-        assertEquals(Optional.of(0F), DialsFile.readBeehives(folder));
+    void theLiveDialsAreSavedTogetherAndReadAgain(@TempDir Path folder) throws IOException {
+        assertEquals(Optional.empty(), DialsFile.readLive(folder).map(Dials::beehives), "there is no file yet");
+        assertTrue(DialsFile.saveLive(folder, Dials.NEUTRAL.withLive(0, 1)));
+        assertEquals(Optional.of(0F), DialsFile.readLive(folder).map(Dials::beehives));
 
         // What else the file has stays, names that mean nothing here among it.
         Files.writeString(folder.resolve(DialsFile.NAME), "{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}}");
-        assertEquals(Optional.of(1F), DialsFile.readBeehives(folder), "a dial left out is at 1");
-        assertTrue(DialsFile.saveBeehives(folder, 2.5F));
-        assertEquals(JsonParser.parseString("{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}, \"beehives\": 2.5}"), written(folder));
+        assertEquals(Optional.of(1F), DialsFile.readLive(folder).map(Dials::beehives), "a dial left out is at 1");
+        assertTrue(DialsFile.saveLive(folder, Dials.NEUTRAL.withLive(2.5F, 3)));
+        assertEquals(Optional.of(3F), DialsFile.readLive(folder).map(Dials::spiderNests));
+        assertEquals(JsonParser.parseString("{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}, \"beehives\": 2.5, \"spider_nests\": 3}"), written(folder));
 
         Files.writeString(folder.resolve(DialsFile.NAME), "{ \"roots\": ");
-        assertFalse(DialsFile.saveBeehives(folder, 1));
-        assertEquals(Optional.empty(), DialsFile.readBeehives(folder));
+        assertFalse(DialsFile.saveLive(folder, Dials.NEUTRAL));
+        assertEquals(Optional.empty(), DialsFile.readLive(folder).map(Dials::beehives));
         assertEquals("{ \"roots\": ", Files.readString(folder.resolve(DialsFile.NAME)));
     }
 

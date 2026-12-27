@@ -85,7 +85,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         return new RavineCarve(settings, seed, bounds, sites, Output.ROCK);
     }
 
-    /** The settings the level loaded with. The beehives in them may since have been turned (see {@link #turnBeehives}). */
+    /** The settings the level loaded with. The hives and spider nests in them may since have been turned (see {@link #turnLiveDials}). */
     public RavineSettings settings() {
         return settings;
     }
@@ -126,12 +126,12 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     }
 
     /**
-     * Gives this ravine's holes the beehives of {@code turned}, made of {@code pieces}, while the level runs. {@code turned} may
-     * differ from {@link #settings} in nothing but its themes' beehives. Chunks made from now on follow it. One that is being made
+     * Gives this ravine's holes the hives and spider nests of {@code turned}, made of {@code pieces}, while the level runs. {@code turned} may
+     * differ from {@link #settings} in nothing but its hives and spider nests. Chunks made from now on follow it. One that is being made
      * may have hives by the one and ground by the other.
      */
-    public void turnBeehives(RavineSettings turned, RuinPieces pieces) {
-        sites.turnBeehives(turned, pieces);
+    public void turnLiveDials(RavineSettings turned, RuinPieces pieces) {
+        sites.turnLiveDials(turned, pieces);
     }
 
     /** Falls keep out of {@code buildings}; until then there are none. Called once, before any chunk is built. */
@@ -545,13 +545,13 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
      * answered without building the hole's discs.
      */
     public List<RuinSite> sitesIn(DiscSites which, int minX, int minZ) {
-        if (sites.current().discThemes().stream().allMatch(theme -> which.of(theme).isEmpty())) {
+        if (which == DiscSites.SPIDER_NESTS ? sites.current().dressing().spiderNests() == 0
+                : sites.current().discThemes().stream().allMatch(theme -> which.of(theme).isEmpty())) {
             return List.of();
         }
         return holeAt(minX, minZ)
                 .filter(hole -> hole.cell().distanceToCentre(minX + CHUNK_SIZE / 2.0, minZ + CHUNK_SIZE / 2.0) <= settings.maxReach() + CHUNK_SIZE)
-                .map(hole -> discsOf(hole).stood().of(which).stream()
-                        .map(DiscRuinSites.Placed::site)
+                .map(hole -> discsOf(hole).sitesOf(which)
                         .filter(site -> site.x() >= minX && site.x() < minX + CHUNK_SIZE && site.z() >= minZ && site.z() < minZ + CHUNK_SIZE)
                         .toList())
                 .orElse(List.of());

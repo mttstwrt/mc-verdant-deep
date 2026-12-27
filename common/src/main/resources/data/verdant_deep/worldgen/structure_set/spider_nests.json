@@ -1,0 +1,13 @@
+{
+  "placement": {
+    "type": "verdant_deep:disc_ruins",
+    "sites": "spider_nests",
+    "salt": 1094861644
+  },
+  "structures": [
+    {
+      "structure": "verdant_deep:spider_nests",
+      "weight": 1
+    }
+  ]
+}

@@ -46,7 +46,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
- * The ruins on a level's discs, or their troves or wild beehives where {@code sites} says so: each list is a structure of this one
+ * The ruins on a level's discs, their troves, wild beehives or spider nests where {@code sites} says so: each list is a structure of this one
  * type, so that any can be found by itself. A chunk's start holds one piece for every ruin whose middle is in that chunk. Which ruins
  * those are, where they stand and which element of which pool each is, is decided with the discs themselves (see
  * {@code DiscRuinSites}); this only turns each site into that piece, turned any of four ways, with the middle of its lowest
@@ -108,7 +108,7 @@ public final class DiscRuinsStructure extends Structure {
                 return Optional.empty();
             }
             StructurePoolElement element = elements.get(site.element()).element();
-            Rotation rotation = Rotation.getRandom(RandomSource.create(site.seed()));
+            Rotation rotation = site.rotation().orElseGet(() -> Rotation.getRandom(RandomSource.create(site.seed())));
             // A template is turned about its corner, so where the turned piece lies is found first and its corner then put
             // where that brings the middle of the piece onto the site.
             BoundingBox turned = element.getBoundingBox(templates, BlockPos.ZERO, rotation);
@@ -124,6 +124,10 @@ public final class DiscRuinsStructure extends Structure {
     public void afterPlace(
             WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random, BoundingBox box, ChunkPos chunk,
             PiecesContainer pieces) {
+        // A spider nest has its own sealed floor and loot table. It never stands in a disc pond.
+        if (sites == DiscSites.SPIDER_NESTS) {
+            return;
+        }
         var footprint = ((RavineFootprintHolder) (Object) level.getLevel().getChunkSource().randomState()).verdantDeep$footprint();
         List<PoolElementStructurePiece> here = new ArrayList<>();
         for (StructurePiece piece : pieces.pieces()) {

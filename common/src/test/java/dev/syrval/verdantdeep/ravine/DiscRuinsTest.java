@@ -264,7 +264,7 @@ class DiscRuinsTest {
 
     /** The mod's own hole with the beehives dial at a value. */
     private static RavineSettings dialled(float beehives) throws Exception {
-        return Dials.NEUTRAL.withBeehives(beehives).applyTo(DiscThemeTest.shipped(), Map.of()).getOrThrow();
+        return Dials.NEUTRAL.withLive(beehives, 1).applyTo(DiscThemeTest.shipped(), Map.of()).getOrThrow();
     }
 
     @Test
@@ -290,9 +290,10 @@ class DiscRuinsTest {
         for (float dial : new float[] {0, 4, 1}) {
             RavineSettings now = dialled(dial);
             RuinPieces pieces = JarRuinPieces.of(now);
-            running = running.withBeehivesOf(was, now, LEVEL, cell, pieces);
+            running = running.withLiveDials(was, now, LEVEL, cell, pieces, SurfaceProbe.SOLID);
             CellDiscs loaded = discs(now, 0, pieces);
             assertEquals(loaded.themes(), running.themes(), "themes at " + dial);
+            assertEquals(loaded.spiderNests(), running.spiderNests(), "spider nests at " + dial);
             assertEquals(loaded.stood(), running.stood(), "what stands at " + dial);
             assertEquals(flats(loaded), flats(running), "the level ground at " + dial);
             assertEquals(loaded.falls().falls(), running.falls().falls(), "falls at " + dial);
@@ -314,10 +315,10 @@ class DiscRuinsTest {
         int z = (int) cell.centreZ();
         assertEquals(0, hivesIn(carve, x, z), "loaded with the dial at 0");
         RavineSettings shipped = dialled(1);
-        carve.turnBeehives(shipped, JarRuinPieces.of(shipped));
+        carve.turnLiveDials(shipped, JarRuinPieces.of(shipped));
         assertTrue(hivesIn(carve, x, z) > 0, "turned to 1");
         assertEquals(carve.beehivesAt(x, z).size(), hivesIn(carve, x, z), "as the audit lists them");
-        carve.turnBeehives(none, JarRuinPieces.of(none));
+        carve.turnLiveDials(none, JarRuinPieces.of(none));
         assertEquals(0, hivesIn(carve, x, z), "turned back to 0");
     }
 
@@ -381,7 +382,7 @@ class DiscRuinsTest {
             RavineCell cell = RavineCells.at(SEED, settings, 0, cz).orElseThrow();
             CellDiscs cellDiscs = discs(settings, cz, pieces);
             var all = new ArrayList<Standing>();
-            for (DiscSites which : DiscSites.values()) {
+            for (DiscSites which : List.of(DiscSites.RUINS, DiscSites.TROVES, DiscSites.BEEHIVES)) {
                 List<Standing> here = standing(which, settings, cz, cellDiscs, pieces);
                 found.computeIfAbsent(which, list -> new ArrayList<>()).addAll(here);
                 all.addAll(here);

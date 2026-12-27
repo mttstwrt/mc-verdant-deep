@@ -4004,6 +4004,7 @@
       ]
     }
   },
+  "spider_nests": 2,
   "wall_shapes": {
     "alcoves": {
       "count": 24,
