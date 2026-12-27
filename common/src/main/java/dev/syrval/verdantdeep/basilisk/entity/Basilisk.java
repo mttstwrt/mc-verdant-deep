@@ -161,7 +161,9 @@ public class Basilisk extends Monster {
         // Chunk generation can construct a basilisk off the server thread, so only the game rule is read here; aiStep asks
         // MobGriefing, whose loader events belong on the server thread.
         this.setLeafMalus(level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING));
-        applyScale(BasiliskSize.roll(this.random.nextDouble(), 0.0D), true); // old saves and summons keep this roll
+        // Only the server rolls; old saves and summons keep this roll. A client starts at DATA_SCALE's default, because the server
+        // never sends a value that equals it: a client's own roll would stay as the body size of a smallest-size basilisk.
+        applyScale(level.isClientSide ? BasiliskSize.MIN_SCALE : BasiliskSize.roll(this.random.nextDouble(), 0.0D), true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -321,9 +323,10 @@ public class Basilisk extends Monster {
         restTicks = tag.contains("RestTicks") ? tag.getInt("RestTicks") : -1;
         den = NbtUtils.readBlockPos(tag, "Den").orElse(null);
         // Saved attribute bases were just restored; re-derive them from the size. A save without "Scale"
-        // keeps the roll made at construction and starts at full health.
+        // keeps the roll made at construction. Without a saved size or health (a summon that names only a size) it starts at full health.
         boolean saved = tag.contains("Scale");
-        applyScale(saved ? Mth.clamp(tag.getFloat("Scale"), BasiliskSize.MIN_SCALE, BasiliskSize.MAX_SCALE) : getBasiliskScale(), !saved);
+        applyScale(saved ? Mth.clamp(tag.getFloat("Scale"), BasiliskSize.MIN_SCALE, BasiliskSize.MAX_SCALE) : getBasiliskScale(),
+            !saved || !tag.contains("Health"));
     }
 
     /**
