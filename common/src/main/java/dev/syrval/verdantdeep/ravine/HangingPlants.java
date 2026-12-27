@@ -192,7 +192,7 @@ public final class HangingPlants {
                     reading.biome().map(biome -> biome.value().getBaseTemperature()).orElse(0F),
                     reading.biome().map(biome -> biome.value().hasPrecipitation()).orElse(false),
                     palette == settings.harsh(), palette.plants().stream().map(plant -> plant.kind().getSerializedName()).toList(),
-                    curtains.stream().anyMatch(curtain -> curtain.middle() + curtain.half() > from && curtain.middle() - curtain.half() < to)));
+                    curtains.stream().anyMatch(curtain -> curtain.half() > 0 && curtain.middle() + curtain.half() > from && curtain.middle() - curtain.half() < to)));
         }
         return List.copyOf(summaries);
     }

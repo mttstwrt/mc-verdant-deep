@@ -29,7 +29,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  * A plant is cut short to stay clear of whatever is below it, and left out where water or lava would reach it.
  *
  * <p>Other features hang vines and glow berries from the same rock, by the biome of the caves behind it or of a disc nearby.
- * Under cold or dry ground those are taken down, except in the domes of discs.
+ * Under cold or dry ground those that hang into the hole are taken down, except in the domes of discs.
  */
 final class HangingPlantGrower implements HangingPlants.Sink {
     // From below, the only way a plant can hang is off the rock over it or beside it.
@@ -69,20 +69,29 @@ final class HangingPlantGrower implements HangingPlants.Sink {
     }
 
     private void clearTender(int x, int z, int top, int bottom) {
-        int first = top;
-        // One that hangs from a shelf's rock above the rim comes down past it all the same.
-        while (isTender(level.getBlockState(pos.set(x, first + 1, z)))) {
-            first++;
-        }
-        for (int y = first; y >= bottom; y--) {
-            BlockState plant = level.getBlockState(pos.set(x, y, z));
-            if (!isTender(plant) || isTender(level.getBlockState(pos.set(x, y + 1, z))) || !hangsFromRim(plant, x, y, z) || footprint.isInDome(x, y, z)) {
+        for (int y = top; y >= bottom; y--) {
+            if (!isTender(level.getBlockState(pos.set(x, y, z)))) {
                 continue;
             }
-            // All that hangs from it goes with it, however far down that is.
-            for (int down = y; isTender(level.getBlockState(pos.set(x, down, z))); down--) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            int first = y;
+            // One that hangs from a shelf's rock above the rim comes down past it all the same.
+            while (y == top && isTender(level.getBlockState(pos.set(x, first + 1, z)))) {
+                first++;
             }
+            int last = y;
+            boolean inHole = footprint.isOpen(x, y, z);
+            while (isTender(level.getBlockState(pos.set(x, last - 1, z)))) {
+                last--;
+                inHole |= last >= bottom && footprint.isOpen(x, last, z);
+            }
+            // A cave behind the wall keeps what hangs in it, whatever the ground over it is like.
+            if (inHole && !footprint.isInDome(x, first, z) && hangsFromRim(level.getBlockState(pos.set(x, first, z)), x, first, z)) {
+                // All that hangs from it goes with it, however far down that is.
+                for (int down = first; down >= last; down--) {
+                    level.setBlock(pos.set(x, down, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            y = last;
         }
     }
 
