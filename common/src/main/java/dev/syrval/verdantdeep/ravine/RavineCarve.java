@@ -253,6 +253,12 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                 discsOf(hole).walls().summaries(settings, cone, hole.bounds(), hole.cell()))).orElse(List.of());
     }
 
+    /** The shapes in the slope of the entrance bowl of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
+    public List<EntranceShapeSummary> entranceShapesAt(int x, int z) {
+        return settings.cone().flatMap(cone -> holeAt(x, z).map(hole ->
+                discsOf(hole).walls().entrance().summaries(settings, cone, hole.bounds(), hole.cell()))).orElse(List.of());
+    }
+
     /** The boxes of the buildings the falls of the hole whose cell holds {@code (x, z)} keep out of, or none outside a hole. */
     public List<BoundingBox> buildingsAt(int x, int z) {
         return holeAt(x, z).map(hole -> sites.buildingsOf(hole.cell())).orElse(List.of());

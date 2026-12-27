@@ -16,12 +16,15 @@ import java.util.OptionalDouble;
  * everything inside the mouth, and outside it only what lies above a surface that rises away from the mouth's edge.
  *
  * <p>The cone, the bowl and the cavern are the main cut, and its wall is uneven where the settings say so (see
- * {@link WallNoise}) and has alcoves, shelves, ribs and overhangs (see {@link WallShapes}). The discs' domes have neither. The
- * large shapes are found round everything else in the hole, so whatever lays a hole out asks for its shape without them.
+ * {@link WallNoise}) and has alcoves, shelves, ribs and overhangs (see {@link WallShapes}), and the bowl's slope has outcrops,
+ * slumps and steps (see {@link EntranceShapes}). The discs' domes have none of these. The large shapes are found round
+ * everything else in the hole, so whatever lays a hole out asks for its shape without them.
  */
 final class ConeShape {
     // The cell hash's index for the roughness of the bowl round the mouth.
     private static final int COLLAR_HASH = 700_000;
+    // How often the height of the uneven entrance is worked out again from the one before.
+    private static final int SETTLING = 3;
 
     private ConeShape() {}
 
@@ -54,7 +57,7 @@ final class ConeShape {
             double turn = turnOf(cell, x, z);
             for (double y = bounds.floorY(); y <= bounds.topY(); y++) {
                 double moved = radial - noise.offset(cell.hash(), around(cone), turn, y);
-                if (cutDistance(settings, cone, bounds, cell, radial, moved, x, y, z) > 0) {
+                if (cutDistance(settings, cone, bounds, cell, radial, moved, 0, x, y, z) > 0) {
                     return OptionalDouble.of(y);
                 }
             }
@@ -147,7 +150,7 @@ final class ConeShape {
             // Roots ask for a wall anchor infrequently; invert the same entrance surface rather than anchoring them in air.
             for (int i = 0; i < 14; i++) {
                 double radius = (inside + outside) / 2;
-                double distance = cutDistance(settings, cone, bounds, cell, radius, radius - offset,
+                double distance = cutDistance(settings, cone, bounds, cell, radius, radius - offset, 0,
                         cell.centreX() + radius * Math.cos(angle), y, cell.centreZ() + radius * Math.sin(angle));
                 if (distance < 0) {
                     inside = radius;
@@ -170,7 +173,8 @@ final class ConeShape {
     private static double openDistance(
             RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, DiscLayout layout, WallShapes walls,
             double radial, double x, double y, double z) {
-        double cut = cutDistance(settings, cone, bounds, cell, radial, radial, x, y, z);
+        double lift = walls.entrance().liftAt(x, z);
+        double cut = cutDistance(settings, cone, bounds, cell, radial, radial, lift, x, y, z);
         WallNoise noise = settings.wallNoise();
         // Unevenness moves the wall by no more than its reach, so further from the wall than that and the carve's falloff it
         // changes nothing, and is not worked out.
@@ -182,13 +186,13 @@ final class ConeShape {
             turn = turnOf(cell, x, z);
             shaped = walls.offset(turn, y);
             if (shaped != 0) {
-                cut = cutDistance(settings, cone, bounds, cell, radial, radial - shaped, x, y, z);
+                cut = cutDistance(settings, cone, bounds, cell, radial, radial - shaped, lift, x, y, z);
             }
         }
         if (!noise.layers().isEmpty() && Math.abs(cut) < reach) {
             double around = Double.isNaN(turn) ? turnOf(cell, x, z) : turn;
             double moved = radial - shaped - noise.offset(cell.hash(), around(cone), around, y);
-            cut = cutDistance(settings, cone, bounds, cell, radial, moved, x, y, z);
+            cut = cutDistance(settings, cone, bounds, cell, radial, moved, lift, x, y, z);
         }
         if (shaped < 0) {
             // The shapes keep their distance from the clear air round the axis. This holds whatever the settings.
@@ -200,12 +204,13 @@ final class ConeShape {
     /**
      * The main cut: the hole itself and the cavern at its foot. {@code moved} is the distance from the axis as the wall's
      * unevenness makes it count: moving the point inwards by as much as the wall there is moved outwards.
+     * {@code lift} is how far the bowl's surface is raised there.
      */
     private static double cutDistance(
-            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, double radial, double moved, double x, double y, double z) {
+            RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, double radial, double moved, double lift, double x, double y, double z) {
         double hole = coneDistance(settings, cone, bounds, moved, y);
         if (cone.rim().isPresent() && y > entranceFloor(cone, bounds, cell)) {
-            double bowl = bowlDistance(settings, cone, cone.rim().get().collar(), bounds, cell, radial, moved, x, y, z);
+            double bowl = bowlDistance(settings, cone, cone.rim().get().collar(), bounds, cell, radial, moved, lift, x, y, z);
             hole = Math.min(hole, bowl);
         }
         return Math.min(hole, RavineShape.cavernDistance(settings, bounds, moved, y));
@@ -263,7 +268,8 @@ final class ConeShape {
      * to the surface rather than the vertical gap.
      */
     private static double bowlDistance(
-            RavineSettings settings, ConeSettings cone, RimSettings.Collar collar, RavineBounds bounds, RavineCell cell, double radial, double moved, double x, double y, double z) {
+            RavineSettings settings, ConeSettings cone, RimSettings.Collar collar, RavineBounds bounds, RavineCell cell, double radial, double moved,
+            double lift, double x, double y, double z) {
         double bottom = entranceFloor(cone, bounds, cell);
         double out = moved - radiusAt(settings, cone, bounds, bottom);
         if (out <= 0) {
@@ -275,19 +281,33 @@ final class ConeShape {
         }
         double uphill = bounds.edgeAt(x - cell.centreX(), z - cell.centreZ()) - bounds.topY();
         double t = Math.clamp(out / collar.width(), 0, 1);
-        double surface = entranceSurface(collar, bounds, cell, bottom, out, x, z);
+        double surface = entranceSurface(collar, bounds, cell, bottom, out, x, z) + lift;
         double slope = collar.slopeAt(out) + uphill * 6 * t * (1 - t) / collar.width();
         double under = (surface - y) / Math.sqrt(1 + slope * slope);
         // Where the edge stands above the top, the mouth beside this rock is open too, and may be the nearer air.
         return under > 0 ? Math.min(under, out) : under;
     }
 
-    /** The same bowl surface used by carving and by terrain-following disc placement. */
+    /** The bowl's plain surface, before its shapes, by which discs are placed. */
     static double entranceSurface(RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, double x, double z) {
         RimSettings.Collar collar = cone.rim().orElseThrow().collar();
         double bottom = entranceFloor(cone, bounds, cell);
         double out = Math.max(0, cell.distanceToCentre(x, z) - radiusAt(settings, cone, bounds, bottom));
         return entranceSurface(collar, bounds, cell, bottom, out, x, z);
+    }
+
+    /** The bowl's surface before its shapes, as the wall's unevenness leaves it: on a steep slope several blocks off the plain one. */
+    static double unevenEntranceSurface(RavineSettings settings, ConeSettings cone, RavineBounds bounds, RavineCell cell, double x, double z) {
+        double y = entranceSurface(settings, cone, bounds, cell, x, z);
+        double bottom = entranceFloor(cone, bounds, cell);
+        double inner = cell.distanceToCentre(x, z) - radiusAt(settings, cone, bounds, bottom);
+        double turn = turnOf(cell, x, z);
+        // The unevenness goes by the height it is asked at, which it changes, but only a little at a time.
+        for (int i = 0; i < SETTLING; i++) {
+            double out = Math.max(0, inner - settings.wallNoise().offset(cell.hash(), around(cone), turn, y));
+            y = entranceSurface(cone.rim().orElseThrow().collar(), bounds, cell, bottom, out, x, z);
+        }
+        return y;
     }
 
     private static double entranceSurface(RimSettings.Collar collar, RavineBounds bounds, RavineCell cell,

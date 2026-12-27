@@ -9,12 +9,13 @@ import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The large shapes in one hole's wall (see {@link WallShapeSettings}), found once for its cell and then only read. They are
- * found last, round the discs, roots and falls as those already stand and where the terrain's rock is whole, so having them moves none of the rest. Where shapes
- * share a place the rock of one stands before what another opens, so the wall still has one face along any line from the axis.
+ * The large shapes in one hole's wall (see {@link WallShapeSettings}), with those in the slope of its {@code entrance}, found
+ * once for its cell and then only read. They are found last, round the discs, roots and falls as those already stand and where
+ * the terrain's rock is whole, so having them moves none of the rest. Where shapes share a place the rock of one stands before
+ * what another opens, so the wall still has one face along any line from the axis.
  */
 final class WallShapes {
-    static final WallShapes NONE = new WallShapes(List.of(), 0);
+    static final WallShapes NONE = new WallShapes(List.of(), 0, EntranceShapes.NONE);
     /**
      * Blocks of rock kept whole behind a shape's face, and round the rock that stands out. The terrain's caves and aquifers run
      * through the wall, and would leave a shelf cut in two or an alcove without a floor.
@@ -48,14 +49,16 @@ final class WallShapes {
 
     private final List<WallShape> shapes;
     private final double reach;
+    private final EntranceShapes entrance;
     private final int lowest;
     private final int bands;
     // The shapes in each square of the wall, or null where there is none, which is most of them.
     private final WallShape[][] squares;
 
-    private WallShapes(List<WallShape> shapes, double reach) {
+    private WallShapes(List<WallShape> shapes, double reach, EntranceShapes entrance) {
         this.shapes = List.copyOf(shapes);
         this.reach = reach;
+        this.entrance = entrance;
         this.lowest = shapes.stream().mapToInt(WallShape::lowest).min().orElse(0);
         this.bands = shapes.isEmpty() ? 0 : (shapes.stream().mapToInt(WallShape::highest).max().getAsInt() - lowest) / BAND + 1;
         this.squares = new WallShape[bands * SECTORS][];
@@ -77,20 +80,26 @@ final class WallShapes {
         squares[square] = more;
     }
 
-    /** The shapes of a hole; none without a cone or without shapes in the settings. */
+    /** The shapes of a hole; none in the wall without a cone or without shapes in the settings. */
     static WallShapes of(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, RootLayout roots, DiscFalls falls,
             List<BoundingBox> buildings, SurfaceProbe ground) {
+        EntranceShapes entrance = EntranceShapes.of(settings, bounds, cell, layout, roots, falls, ground);
         if (settings.cone().isEmpty() || settings.dressing().wallShapes().isEmpty()) {
-            return NONE;
+            return new WallShapes(List.of(), 0, entrance);
         }
         WallShapeSettings wanted = settings.dressing().wallShapes().get();
         var planner = new Planner(settings, settings.cone().get(), wanted, bounds, cell, layout, roots, falls, buildings, ground);
-        return new WallShapes(planner.plan(), Math.max(wanted.furthestIn(), wanted.furthestOut()));
+        return new WallShapes(planner.plan(), Math.max(wanted.furthestIn(), wanted.furthestOut()), entrance);
     }
 
     List<WallShape> shapes() {
         return shapes;
+    }
+
+    /** The shapes in the slope of the hole's entrance bowl. */
+    EntranceShapes entrance() {
+        return entrance;
     }
 
     /** The furthest any shape may move the wall, in blocks towards or away from the axis; 0 where there is none. */

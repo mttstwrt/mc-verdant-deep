@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class EntranceSlopeTest {
@@ -87,6 +89,38 @@ class EntranceSlopeTest {
         assertTrue(distance(settings, cone, BOUNDS, cell, wall + 1, y, 0) > 0);
         assertTrue(ConeShape.wallOver(settings, cone, BOUNDS, cell, cell.centreX() + 50, cell.centreZ()).isEmpty(),
                 "a column opened into the entrance cannot hold a hanging root");
+    }
+
+    @Test
+    void theShippedShapesBreakUpTheSlopeAndLeaveTheShelvesAndTheirSupportsAlone() throws Exception {
+        RavineSettings settings = DiscThemeTest.shipped();
+        ConeSettings cone = settings.cone().orElseThrow();
+        for (long seed = 1; seed <= 4; seed++) {
+            RavineCell cell = RavineCells.at(seed, settings, 0, 0).orElseThrow();
+            CellDiscs discs = CellDiscs.of(settings, BOUNDS, cell);
+            EntranceShapes shapes = discs.walls().entrance();
+            Set<String> kinds = shapes.summaries(settings, cone, BOUNDS, cell).stream().map(EntranceShapeSummary::kind).collect(Collectors.toSet());
+            assertEquals(Set.of("outcrop", "slump", "step"), kinds, "every kind has a place in the slope of seed " + seed);
+            for (Disc disc : discs.layout().discs()) {
+                if (!discs.layout().isSurface(disc)) {
+                    continue;
+                }
+                DiscScatter.forEachColumn(disc, DiscTheme.Surface.TOP, (x, z, fromAxis) -> {
+                    double top = disc.topAt(fromAxis);
+                    if (ConeShape.signedDistance(settings, cone, BOUNDS, cell, EMPTY, x, top + 1, z) < 0) {
+                        assertEquals(0, shapes.liftAt(x, z), "a shape at an open shelf's column " + x + ", " + z);
+                    }
+                });
+            }
+        }
+    }
+
+    @Test
+    void shapesNeedABowlThatReachesBelowTheLip() throws Exception {
+        var json = RavineSettings.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, DiscThemeTest.shipped()).getOrThrow().getAsJsonObject();
+        assertTrue(RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).isSuccess());
+        json.getAsJsonObject("cone").getAsJsonObject("rim").getAsJsonObject("collar").addProperty("depth", 0);
+        assertTrue(RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).isError());
     }
 
     @Test

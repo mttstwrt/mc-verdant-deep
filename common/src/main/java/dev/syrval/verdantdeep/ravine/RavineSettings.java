@@ -190,6 +190,9 @@ public record RavineSettings(
     }
 
     private static DataResult<RavineSettings> validateWallShapes(RavineSettings s) {
+        if (s.dressing.entranceShapes().isPresent() && s.cone.filter(EntranceShapes::hasSlope).isEmpty()) {
+            return DataResult.error(() -> "entrance_shapes are only for a cone whose rim.collar has a depth");
+        }
         if (s.dressing.wallShapes().isEmpty()) {
             return DataResult.success(s);
         }

@@ -108,6 +108,7 @@ The `curse` block of `carve.json`. Each player inside a hole has a depth they ar
 | `wall_noise` | how uneven the wall is, as three layers of noise |
 | `rock_bands` | stone across the wall of the cone and of the disc domes cut into it. Each `depth` runs from 0 at the rim where the entrance bowl meets the cone to 1 at the hole floor. The middle row rises or dips by one block. `half_height` adds rows on either side. The defaults are seven rows of calcite at 16%, granite at 50% and sandstone at 82%. Set `stone` to a solid block state. Rock where a wall spring may open keeps its own stone. Remove the list for plain walls. Changes apply to new chunks |
 | `wall_shapes` | the large shapes in a cone's wall: `alcoves`, `shelves`, `ribs` and `overhangs`, each with the most a hole has (`count`), its size round the wall (`across`) and up it (`height`), and how far it moves the wall (`depth`). `clearance` is the room kept round them. They fill the wall that discs, roots, falls, buildings and large caves leave whole, so a crowded hole has fewer. Without the block the wall has none |
+| `entrance_shapes` | the shapes in the slope of the entrance bowl: `outcrops` stand out of it, `slumps` lie under it and `steps` drop at once with nearly level ground above and below. Each has the most a hole has (`count`), its size along the slope (`across`) and up it (`along`), and how far it stands out, sinks or drops (`height`). `clearance` is the room kept to shelves, other discs, roots and falls. They fill the slope that those leave open, so a bowl full of shelves has fewer, and they move nothing else. Needs a `cone.rim.collar.depth` above 0. Without the block the slope is even |
 | `discs` | disc sizes, platform thickness, stem thickness and how much a platform dishes |
 | `disc_themes` | one entry per theme: its biome and the vanilla biome it `inherits`, `weight` and where it may appear (`only`, `by_height`, `by_size`, `by_distance`), `palette`, `water`, `growth`, `ground`, `wildness`, `ruins`, `troves`, `beehives` (lush, jungle and birch) and `gas` |
 | `roots` | how many great and crossing roots, how thick, how they wind, and their wood |
@@ -134,6 +135,7 @@ A `ravine` block in place of `cone` still gives the old long ravine, which is no
 | Giants are never met, or everywhere | `every` of `giant_*` and `glow_bulb*` | down for more, up for fewer |
 | A disc is too dark, or too lit for monsters | `every` of the lights | up for darker, down for lighter |
 | The wall looks bare, or too broken up | `count` of `wall_shapes.shelves`, `ribs`, `overhangs`, `alcoves` | up for more, down for fewer |
+| The entrance slope looks too even, or too broken up | `count` and `height` of `entrance_shapes.outcrops`, `slumps`, `steps` | up for more, down for fewer or flatter |
 | The ground looks flat | `ground.mounds` | `size` first, then `height` and `cover` |
 | Outcrops are in the way | `ground.outcrops.cover` | down, or remove `outcrops` |
 | Too many or too few falls | `falls.count`, `falls.min_drop` | the range; a smaller drop lets more places have one |

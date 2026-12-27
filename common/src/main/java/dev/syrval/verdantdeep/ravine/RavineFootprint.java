@@ -293,6 +293,11 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** The shapes in the slope of the entrance bowl of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#entranceShapesAt}). */
+    default List<EntranceShapeSummary> entranceShapesAt(int x, int z) {
+        return List.of();
+    }
+
     /** The buildings of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#buildingsAt}). */
     default List<BoundingBox> buildingsAt(int x, int z) {
         return List.of();
@@ -363,6 +368,17 @@ public interface RavineFootprint {
             public List<WallShapeSummary> wallShapesAt(int x, int z) {
                 for (Region region : copy) {
                     List<WallShapeSummary> shapes = region.carve().wallShapesAt(x, z);
+                    if (!shapes.isEmpty()) {
+                        return shapes;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public List<EntranceShapeSummary> entranceShapesAt(int x, int z) {
+                for (Region region : copy) {
+                    List<EntranceShapeSummary> shapes = region.carve().entranceShapesAt(x, z);
                     if (!shapes.isEmpty()) {
                         return shapes;
                     }
