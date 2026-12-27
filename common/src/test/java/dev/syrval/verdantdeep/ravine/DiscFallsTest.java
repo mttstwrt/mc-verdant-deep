@@ -110,9 +110,22 @@ class DiscFallsTest {
         assertTrue(started >= 12, started + " falls started in six holes that may each have four");
         assertTrue(wentOn >= 1, "with a chain of 1 none went on from its pool");
         assertTrue(curtains >= 1, "no curtain among them");
-        for (Hole hole : holes(with(Optional.empty()))) {
+    }
+
+    @Test
+    void withoutFallsNoDiscKeepsAThemeThatNeedsOne() throws Exception {
+        RavineSettings none = with(Optional.empty());
+        int needed = 0;
+        for (Hole hole : holes(none)) {
             assertTrue(hole.discs().falls().falls().isEmpty() && hole.discs().falls().columns().isEmpty(), "falls without the setting");
+            DiscLayout layout = hole.discs().layout();
+            List<Optional<DiscTheme>> drawn = DiscThemes.assign(none, DiscThemeTest.LEVEL, hole.cell(), DiscTraits.of(none, hole.cell(), layout.discs()), layout, NaturalBiomes.UNKNOWN);
+            for (int i = 0; i < drawn.size(); i++) {
+                needed += drawn.get(i).filter(DiscTheme::needsFall).isPresent() ? 1 : 0;
+                assertTrue(hole.discs().themes().get(i).filter(DiscTheme::needsFall).isEmpty(), "disc " + i + " needs a fall in a hole that has none");
+            }
         }
+        assertTrue(needed > 0, "no disc was first given a theme that needs a fall");
     }
 
     @Test

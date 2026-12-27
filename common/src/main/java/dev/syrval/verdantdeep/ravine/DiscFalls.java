@@ -176,18 +176,31 @@ final class DiscFalls {
             List<DiscTraits> traits, List<List<DiscGround.Flat>> ruins, RootLayout roots, List<Optional<DiscTerraces.Plan>> terraces,
             List<BoundingBox> buildings) {
         if (settings.falls().isEmpty() || settings.cone().isEmpty()) {
-            return NONE;
+            // Without falls, every disc whose theme needs one is dry.
+            return new DiscFalls(List.of(), List.of(), List.of(), List.of(), Set.of(), dryAmong(themes, List.of()));
         }
         var grower = new Grower(settings, settings.cone().get(), settings.falls().get(), bounds, cell, layout, themes, traits, ruins, roots,
                 terraces.stream().flatMap(Optional::stream).toList(), buildings);
         grower.grow();
-        Set<Integer> dry = grower.dry();
+        Set<Integer> dry = dryAmong(themes, grower.grown);
         // With a disc left dry the hole is found again with other themes, so what does not bear on that is left out.
         if (dry.isEmpty()) {
             grower.growShort();
             grower.spring();
         }
         return new DiscFalls(List.copyOf(grower.taken.values()), grower.grown, grower.sprung, grower.flows, grower.under(), dry);
+    }
+
+    // The discs whose theme needs a fall that have none of these starting from them.
+    private static Set<Integer> dryAmong(List<Optional<DiscTheme>> themes, List<Fall> falls) {
+        var dry = new TreeSet<Integer>();
+        for (int i = 0; i < themes.size(); i++) {
+            int disc = i;
+            if (themes.get(i).filter(DiscTheme::needsFall).isPresent() && falls.stream().noneMatch(fall -> fall.from() == disc)) {
+                dry.add(i);
+            }
+        }
+        return dry;
     }
 
     /**
@@ -354,18 +367,6 @@ final class DiscFalls {
             }
         }
 
-        /** The discs whose theme needs a fall that have none starting from them. */
-        Set<Integer> dry() {
-            var dry = new TreeSet<Integer>();
-            for (int i = 0; i < discs.size(); i++) {
-                int disc = i;
-                if (themes.get(i).filter(DiscTheme::needsFall).isPresent() && grown.stream().noneMatch(fall -> fall.from() == disc)) {
-                    dry.add(i);
-                }
-            }
-            return dry;
-        }
-
         /** Adds the hole's short cascades, from the discs' own water first and then from pools made for them. */
         void growShort() {
             if (falls.shortCascades().isEmpty()) {
@@ -373,6 +374,9 @@ final class DiscFalls {
             }
             FallSettings.ShortCascades cascades = falls.shortCascades().get();
             int wanted = RootRoutes.countFor(cascades.count(), RavineCells.unit(cell.hash(), SHORT_COUNT_DRAW));
+            if (wanted == 0) {
+                return;
+            }
             List<Start> own = starts();
             var order = new ArrayList<>(inOrder(own, start -> 1));
             order.addAll(inOrder(fedStarts(own.size(), this::isBetween, (disc, x, z) -> anglesAllRound(x, z)), start -> 1));
