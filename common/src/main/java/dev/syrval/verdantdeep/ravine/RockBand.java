@@ -70,7 +70,8 @@ public record RockBand(float depth, int halfHeight, BlockState stone) {
                     if (radial > ConeShape.clearAt(cone, bounds, y)
                             && isLining(settings, cone, cell, discs, turn, radial - even[y - bottom], movement, x, y, z)
                             && Discs.rockDistance(discs.layout(), settings.discs(), x, y, z) > 1
-                            && !discs.falls().isNear(x, y, z)) {
+                            && !discs.falls().isNear(x, y, z)
+                            && !discs.falls().isSpringRock(x, y, z)) {
                         sink.accept(x, y, z, stone);
                     }
                 }

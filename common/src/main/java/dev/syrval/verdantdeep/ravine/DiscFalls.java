@@ -17,6 +17,8 @@ import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.IntStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
@@ -121,6 +123,7 @@ final class DiscFalls {
     private final Set<Integer> dry;
     private final Map<Long, List<Flow>> flowsByChunk = new HashMap<>();
     private final Map<Long, List<Spring>> springsByChunk = new HashMap<>();
+    private final Set<Long> springRock = new HashSet<>();
     private final Map<Long, List<Column>> byChunk = new HashMap<>();
     private final Set<Key> held = new HashSet<>();
     // The heights the falls' water spans near each column, by the column's place (see columnOf).
@@ -145,6 +148,13 @@ final class DiscFalls {
             Place first = spring.tries().getFirst();
             springsByChunk.computeIfAbsent(chunkOf(first.x(), first.z()), chunk -> new ArrayList<>()).add(spring);
             keepClear(spring.x(), spring.z(), spring.level(), spring.level(), CLEAR_UNDER);
+            for (Place place : spring.tries()) {
+                long source = BlockPos.asLong(place.x(), place.y(), place.z());
+                springRock.add(source);
+                for (Direction side : Direction.values()) {
+                    springRock.add(BlockPos.offset(source, side));
+                }
+            }
         }
         for (Column column : this.columns) {
             byChunk.computeIfAbsent(chunkOf(column.x(), column.z()), chunk -> new ArrayList<>()).add(column);
@@ -226,6 +236,14 @@ final class DiscFalls {
     /** Calls {@code sink} with each spring whose first place is in the chunk whose lowest corner is {@code (minX, minZ)}. */
     void forEachSpring(int minX, int minZ, Consumer<Spring> sink) {
         springsByChunk.getOrDefault(chunkOf(minX, minZ), List.of()).forEach(sink);
+    }
+
+    /**
+     * Whether a block is one that a spring may take or that touches such a place. A spring only opens among the kinds of rock its
+     * feature accepts, so what recolours the wall leaves these alone.
+     */
+    boolean isSpringRock(int x, int y, int z) {
+        return springRock.contains(BlockPos.asLong(x, y, z));
     }
 
     /** Calls {@code sink} with each column of a fall's water in the chunk whose lowest corner is {@code (minX, minZ)}. */
