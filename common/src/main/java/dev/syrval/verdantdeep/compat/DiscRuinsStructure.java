@@ -46,8 +46,8 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
- * The ruins on a level's discs, or their troves where {@code sites} says so: the two are structures of this one type, so that
- * either can be found by itself. A chunk's start holds one piece for every ruin whose middle is in that chunk. Which ruins
+ * The ruins on a level's discs, or their troves or wild beehives where {@code sites} says so: each list is a structure of this one
+ * type, so that any can be found by itself. A chunk's start holds one piece for every ruin whose middle is in that chunk. Which ruins
  * those are, where they stand and which element of which pool each is, is decided with the discs themselves (see
  * {@code DiscRuinSites}); this only turns each site into that piece, turned any of four ways, with the middle of its lowest
  * layer on the site. Nothing is joined on to a piece, so a jigsaw block in it is left as its final state.

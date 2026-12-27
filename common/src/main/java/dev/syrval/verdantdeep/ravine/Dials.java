@@ -36,6 +36,7 @@ import net.minecraft.util.InclusiveRange;
  * @param springs     how many springs
  * @param ruins       how many ruins stand on discs: on more of the discs first and, once every disc has them, more to a disc
  * @param troves      the same of troves
+ * @param beehives    the same of wild beehives
  * @param hoards      how often a trove is of a kind in the group {@code hoard}, against the kinds in none
  * @param nests       the same for the group {@code nest}; a kind in both is turned by both
  * @param roughGround how much of a disc's top its mounds and outcrops cover
@@ -46,12 +47,12 @@ import net.minecraft.util.InclusiveRange;
  * @param themes      how often a disc gets each theme, by the id of the theme's biome
  */
 public record Dials(
-        float holes, float roots, float falls, float springs, float ruins, float troves, float hoards, float nests, float roughGround, float haze,
-        float sun, Map<String, Float> growth, Map<String, Float> themes) {
+        float holes, float roots, float falls, float springs, float ruins, float troves, float beehives, float hoards, float nests,
+        float roughGround, float haze, float sun, Map<String, Float> growth, Map<String, Float> themes) {
 
-    // The most of anything a dial may ask for, in times what the settings have.
-    private static final float MOST = 10;
-    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), Map.of());
+    /** The most of anything a dial may ask for, in times what the settings have. */
+    public static final float MOST = 10;
+    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), Map.of());
 
     public static final Codec<Dials> CODEC = RecordCodecBuilder.create(i -> i.group(
             dial("holes", 1).forGetter(Dials::holes),
@@ -60,6 +61,7 @@ public record Dials(
             dial("springs", MOST).forGetter(Dials::springs),
             dial("ruins", MOST).forGetter(Dials::ruins),
             dial("troves", MOST).forGetter(Dials::troves),
+            dial("beehives", MOST).forGetter(Dials::beehives),
             dial("hoards", MOST).forGetter(Dials::hoards),
             dial("nests", MOST).forGetter(Dials::nests),
             dial("rough_ground", MOST).forGetter(Dials::roughGround),
@@ -92,9 +94,15 @@ public record Dials(
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /** These dials with another for beehives, the one that can be turned while a level runs. */
+    public Dials withBeehives(float dial) {
+        return new Dials(holes, roots, falls, springs, ruins, troves, dial, hoards, nests, roughGround, haze, sun, growth, themes);
+    }
+
     /** These dials with one at 1 for every name given that they lack, which is how the file is filled in. */
     public Dials withNames(Set<String> growthNames, Set<String> themeNames) {
-        return new Dials(holes, roots, falls, springs, ruins, troves, hoards, nests, roughGround, haze, sun, filled(growth, growthNames), filled(themes, themeNames));
+        return new Dials(
+                holes, roots, falls, springs, ruins, troves, beehives, hoards, nests, roughGround, haze, sun, filled(growth, growthNames), filled(themes, themeNames));
     }
 
     private static Map<String, Float> filled(Map<String, Float> given, Set<String> names) {
@@ -112,6 +120,7 @@ public record Dials(
         all.put("springs", springs);
         all.put("ruins", ruins);
         all.put("troves", troves);
+        all.put("beehives", beehives);
         all.put("hoards", hoards);
         all.put("nests", nests);
         all.put("rough_ground", roughGround);
@@ -165,6 +174,7 @@ public record Dials(
             }
             turnSites(theme, "ruins", ruins);
             turnSites(theme, "troves", troves);
+            turnSites(theme, "beehives", beehives);
             turnKinds(theme, "troves");
             turnGround(theme);
             turnGrowth(theme, growthGroups);

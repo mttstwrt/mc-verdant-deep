@@ -1,0 +1,23 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "verdant_deep:beehive/jungle_great",
+        "processors": "verdant_deep:disc_beehives/keep_roots",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "verdant_deep:beehive/jungle_low",
+        "processors": "verdant_deep:disc_beehives/keep_roots",
+        "projection": "rigid"
+      },
+      "weight": 1
+    }
+  ],
+  "fallback": "minecraft:empty"
+}

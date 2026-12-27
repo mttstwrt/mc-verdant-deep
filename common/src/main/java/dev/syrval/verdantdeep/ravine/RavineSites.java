@@ -18,27 +18,56 @@ final class RavineSites {
     // Columns round a cone's mouth where the ground is read for its lip and its edge.
     static final int RIM_PROBES = 24;
 
+    // Its own but for the beehives in it, which may be turned while the level runs (see Planned).
     private final RavineSettings settings;
     // Null only for the unbound carve the codec produces, which is never asked.
     private final RavineBounds level;
     // Cells are few and each answer costs biome lookups and columns of terrain; the maps are safe to share between worker threads.
     private final ConcurrentHashMap<RavineCell, Optional<RavineBounds>> bounds = new ConcurrentHashMap<>();
-    // The discs of each cell, built once: they never change, and each sample would otherwise rebuild them from hashes.
-    private final ConcurrentHashMap<RavineCell, CellDiscs> discs = new ConcurrentHashMap<>();
+    private volatile Planned planned;
     // The gas of each cell's hole, worked out once from its discs when a player first comes near it.
     private final ConcurrentHashMap<RavineCell, HoleGas> gas = new ConcurrentHashMap<>();
     private volatile LandCheck land = LandCheck.EVERYWHERE;
     private volatile HoleBuildings buildings = HoleBuildings.NONE;
     private volatile Ground ground = new Ground(SurfaceProbe.SOLID, 0);
-    private volatile RuinPieces ruinPieces = RuinPieces.NONE;
     private volatile NaturalBiomes biomes = NaturalBiomes.UNKNOWN;
 
     /** A level's terrain and the height of its sea, which are installed together. */
     private record Ground(SurfaceProbe probe, int seaLevel) {}
 
+    /**
+     * What the cells' discs are made from, and the discs of each cell made from it, built once, since each sample would
+     * otherwise rebuild them from hashes. They are changed together: discs still being built from what was there before are kept
+     * nowhere that is asked again.
+     */
+    private record Planned(RavineSettings settings, RuinPieces pieces, ConcurrentHashMap<RavineCell, CellDiscs> discs) {
+        Planned(RavineSettings settings, RuinPieces pieces) {
+            this(settings, pieces, new ConcurrentHashMap<>());
+        }
+    }
+
     RavineSites(RavineSettings settings, RavineBounds level) {
         this.settings = settings;
         this.level = level;
+        this.planned = new Planned(settings, RuinPieces.NONE);
+    }
+
+    /** The settings with the beehives as they are turned now. */
+    RavineSettings current() {
+        return planned.settings();
+    }
+
+    /**
+     * Gives the holes other beehives, from settings that differ from the current ones in nothing else. Holes already planned
+     * keep all but their hives, and what was made of them stays in the world. Their gas is left as it is too: it lies on
+     * ground that is there. For one thread at a time, while others generate chunks.
+     */
+    void turnBeehives(RavineSettings turned, RuinPieces pieces) {
+        Planned was = planned;
+        var next = new Planned(turned, pieces);
+        was.discs().forEach((cell, discs) -> boundsOf(cell).ifPresent(
+                own -> next.discs().put(cell, discs.withBeehivesOf(was.settings(), turned, own, cell, pieces))));
+        planned = next;
     }
 
     void restrictToLand(LandCheck land) {
@@ -57,7 +86,7 @@ final class RavineSites {
     }
 
     void furnishRuins(RuinPieces pieces) {
-        this.ruinPieces = pieces;
+        this.planned = new Planned(planned.settings(), pieces);
         forget();
     }
 
@@ -68,7 +97,7 @@ final class RavineSites {
 
     private void forget() {
         bounds.clear();
-        discs.clear();
+        planned = new Planned(planned.settings(), planned.pieces());
         gas.clear();
     }
 
@@ -82,7 +111,9 @@ final class RavineSites {
 
     /** The discs of a cell that holds a hole between {@code bounds}, which is what {@link #boundsOf} gave for it. */
     CellDiscs discsOf(RavineCell cell, RavineBounds bounds) {
-        return discs.computeIfAbsent(cell, c -> CellDiscs.of(settings, bounds, c, ground.probe(), ruinPieces, biomes, buildings));
+        Planned current = planned;
+        return current.discs().computeIfAbsent(
+                cell, c -> CellDiscs.of(current.settings(), bounds, c, ground.probe(), current.pieces(), biomes, buildings));
     }
 
     /** The boxes of the buildings that a cell's falls keep out of, worked out again each time. */

@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvi
  *
  * <p>The ground lies on the rock wherever something needs it level: near the rim, whose side shows the platform's own layers;
  * at the disc's water and beside it, which the rock holds in; and round each of its {@code flats}, the places where
- * something was stood on the platform itself or let into it: a ruin, a trove, or the water of a fall. Away from each of those it may rise by a block for each block
+ * something was stood on the platform itself or let into it: a ruin, a trove, a beehive, or the water of a fall. Away from each of those it may rise by a block for each block
  * further, so a mound that one of them cuts into ends in a slope and not a wall.
  *
  * @param index the disc's place in its hole's layout, which its patches are drawn by
@@ -36,7 +36,7 @@ record DiscGround(
         this(disc, hash, index, relief, water, flats, Optional.empty());
     }
 
-    /** The round of ground each ruin and trove stands on with the margin it keeps, for each of a layout's {@code discs} in their order. */
+    /** The round of ground each ruin, trove and beehive stands on with the margin it keeps, for each of a layout's {@code discs} in their order. */
     static List<List<Flat>> roundsOf(int discs, List<DiscRuinSites.Placed> stood) {
         var rounds = new ArrayList<List<Flat>>(discs);
         for (int i = 0; i < discs; i++) {

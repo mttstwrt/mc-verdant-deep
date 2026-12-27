@@ -318,6 +318,34 @@
             ]
           }
         ]
+      },
+      "beehives": {
+        "chance": 0.6,
+        "every": 8600,
+        "loot": {
+          "depth": 2,
+          "distance": 1,
+          "tables": [
+            {
+              "table": "verdant_deep:chests/disc/beehive_1",
+              "from": 0
+            },
+            {
+              "table": "verdant_deep:chests/disc/beehive_2",
+              "from": 0.45
+            },
+            {
+              "table": "verdant_deep:chests/disc/beehive_3",
+              "from": 0.75
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_beehives/lush",
+            "weight": 1
+          }
+        ]
       }
     },
     {
@@ -1022,6 +1050,34 @@
               "hoard",
               "nest"
             ]
+          }
+        ]
+      },
+      "beehives": {
+        "chance": 1,
+        "every": 8600,
+        "loot": {
+          "depth": 2,
+          "distance": 1,
+          "tables": [
+            {
+              "table": "verdant_deep:chests/disc/beehive_1",
+              "from": 0
+            },
+            {
+              "table": "verdant_deep:chests/disc/beehive_2",
+              "from": 0.45
+            },
+            {
+              "table": "verdant_deep:chests/disc/beehive_3",
+              "from": 0.75
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_beehives/jungle",
+            "weight": 1
           }
         ]
       }
@@ -2322,6 +2378,34 @@
               "hoard",
               "nest"
             ]
+          }
+        ]
+      },
+      "beehives": {
+        "chance": 0.4,
+        "every": 8600,
+        "loot": {
+          "depth": 2,
+          "distance": 1,
+          "tables": [
+            {
+              "table": "verdant_deep:chests/disc/beehive_1",
+              "from": 0
+            },
+            {
+              "table": "verdant_deep:chests/disc/beehive_2",
+              "from": 0.45
+            },
+            {
+              "table": "verdant_deep:chests/disc/beehive_3",
+              "from": 0.75
+            }
+          ]
+        },
+        "kinds": [
+          {
+            "pool": "verdant_deep:disc_beehives/birch",
+            "weight": 1
           }
         ]
       }

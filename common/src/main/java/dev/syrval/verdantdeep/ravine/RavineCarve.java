@@ -85,6 +85,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         return new RavineCarve(settings, seed, bounds, sites, Output.ROCK);
     }
 
+    /** The settings the level loaded with. The beehives in them may since have been turned (see {@link #turnBeehives}). */
     public RavineSettings settings() {
         return settings;
     }
@@ -122,6 +123,15 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
      */
     public void furnishRuins(RuinPieces pieces) {
         sites.furnishRuins(pieces);
+    }
+
+    /**
+     * Gives this ravine's holes the beehives of {@code turned}, made of {@code pieces}, while the level runs. {@code turned} may
+     * differ from {@link #settings} in nothing but its themes' beehives. Chunks made from now on follow it. One that is being made
+     * may have hives by the one and ground by the other.
+     */
+    public void turnBeehives(RavineSettings turned, RuinPieces pieces) {
+        sites.turnBeehives(turned, pieces);
     }
 
     /** Falls keep out of {@code buildings}; until then there are none. Called once, before any chunk is built. */
@@ -179,7 +189,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
      * cell has no hole in this level. Reads the discs the carve has already built for the cell.
      */
     public Optional<ChasmStats> statsAt(int x, int z, Function<RuinSite, ChasmStats.Containers> held) {
-        return holeAt(x, z).map(hole -> ChasmStats.of(settings, discsOf(hole), held));
+        return holeAt(x, z).map(hole -> ChasmStats.of(sites.current(), discsOf(hole), held));
     }
 
     /** The discs of the hole whose cell holds {@code (x, z)}, in layout order, or none outside a hole. */
@@ -202,7 +212,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                                 standing.bottom() <= hole.bounds().floorY(), disc.bowl(), shape.floorThickness()))
                         : Optional.empty();
                 summaries.add(new DiscSummary(hole.cell().centreX(), hole.cell().centreZ(), i, disc.x(), disc.z(), disc.floor(),
-                        disc.radius(), ChasmStats.labelOf(settings, cellDiscs.themes().get(i)), support, stem));
+                        disc.radius(), ChasmStats.labelOf(sites.current(), cellDiscs.themes().get(i)), support, stem));
             }
             return List.copyOf(summaries);
         }).orElse(List.of());
@@ -225,6 +235,15 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                         fall.level(), fall.level() - fall.drop() - 1, fall.width(), goesOn ? OptionalInt.of(i + 1) : OptionalInt.empty()));
             }
             return List.copyOf(summaries);
+        }).orElse(List.of());
+    }
+
+    /** The wild beehives of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
+    public List<BeehiveSummary> beehivesAt(int x, int z) {
+        return holeAt(x, z).map(hole -> {
+            CellDiscs cellDiscs = discsOf(hole);
+            return cellDiscs.stood().beehives().stream().map(placed -> new BeehiveSummary(hole.cell().centreX(), hole.cell().centreZ(), placed.disc(),
+                    ChasmStats.labelOf(sites.current(), cellDiscs.themes().get(placed.disc())), placed.site())).toList();
         }).orElse(List.of());
     }
 
@@ -521,17 +540,18 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     }
 
     /**
-     * The ruins or the troves whose middle is in the chunk whose lowest corner is {@code (minX, minZ)}. See
+     * The pieces of one of the lists whose middle is in the chunk whose lowest corner is {@code (minX, minZ)}. See
      * {@link DiscRuinSites}. Structure starts are asked for in every chunk of a level, so a chunk out of the hole's reach is
      * answered without building the hole's discs.
      */
     public List<RuinSite> sitesIn(DiscSites which, int minX, int minZ) {
-        if (settings.discThemes().stream().allMatch(theme -> which.of(theme).isEmpty())) {
+        if (sites.current().discThemes().stream().allMatch(theme -> which.of(theme).isEmpty())) {
             return List.of();
         }
         return holeAt(minX, minZ)
                 .filter(hole -> hole.cell().distanceToCentre(minX + CHUNK_SIZE / 2.0, minZ + CHUNK_SIZE / 2.0) <= settings.maxReach() + CHUNK_SIZE)
-                .map(hole -> discsOf(hole).sites(which).stream()
+                .map(hole -> discsOf(hole).stood().of(which).stream()
+                        .map(DiscRuinSites.Placed::site)
                         .filter(site -> site.x() >= minX && site.x() < minX + CHUNK_SIZE && site.z() >= minZ && site.z() < minZ + CHUNK_SIZE)
                         .toList())
                 .orElse(List.of());

@@ -242,16 +242,19 @@ class DialsTest {
     }
 
     @Test
-    void ruinsAndTrovesAtNoneAreTakenAwayEachByItsOwnDial() throws Exception {
+    void ruinsTrovesAndBeehivesAtNoneAreTakenAwayEachByItsOwnDial() throws Exception {
         List<DiscTheme> was = DiscThemeTest.shipped().discThemes();
         List<DiscTheme> noRuins = turned("{\"ruins\": 0}").discThemes();
         List<DiscTheme> noTroves = turned("{\"troves\": 0}").discThemes();
+        List<DiscTheme> noBeehives = turned("{\"beehives\": 0}").discThemes();
 
         for (int i = 0; i < was.size(); i++) {
             assertTrue(noRuins.get(i).ruins().isEmpty());
             assertEquals(was.get(i).troves(), noRuins.get(i).troves());
             assertTrue(noTroves.get(i).troves().isEmpty());
             assertEquals(was.get(i).ruins(), noTroves.get(i).ruins());
+            assertEquals(was.get(i).sites().beehives(), noTroves.get(i).sites().beehives());
+            assertEquals(new DiscTheme.Sites(was.get(i).ruins(), was.get(i).troves(), Optional.empty()), noBeehives.get(i).sites());
         }
         assertTrue(was.stream().anyMatch(theme -> theme.ruins().isPresent()) && was.stream().anyMatch(theme -> theme.troves().isPresent()));
     }

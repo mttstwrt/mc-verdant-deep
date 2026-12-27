@@ -184,7 +184,7 @@ public interface RavineFootprint {
      */
     void forEachInheritingDisc(int minX, int minZ, DiscPlotSink sink);
 
-    /** The ruins or the troves that stand on discs with their middle in the chunk whose lowest corner is {@code (minX, minZ)}. */
+    /** The pieces of one of the lists that stand on discs with their middle in the chunk whose lowest corner is {@code (minX, minZ)}. */
     List<RuinSite> sitesIn(DiscSites which, int minX, int minZ);
 
     /** How many carves the level's ravines come from; each has its own grid of cells, at most one hole in each. */
@@ -280,6 +280,11 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** The wild beehives of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#beehivesAt}). */
+    default List<BeehiveSummary> beehivesAt(int x, int z) {
+        return List.of();
+    }
+
     /** The large shapes in the wall of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#wallShapesAt}). */
     default List<WallShapeSummary> wallShapesAt(int x, int z) {
         return List.of();
@@ -335,6 +340,17 @@ public interface RavineFootprint {
                     List<FallSummary> falls = region.carve().fallsAt(x, z);
                     if (!falls.isEmpty()) {
                         return falls;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public List<BeehiveSummary> beehivesAt(int x, int z) {
+                for (Region region : copy) {
+                    List<BeehiveSummary> beehives = region.carve().beehivesAt(x, z);
+                    if (!beehives.isEmpty()) {
+                        return beehives;
                     }
                 }
                 return List.of();

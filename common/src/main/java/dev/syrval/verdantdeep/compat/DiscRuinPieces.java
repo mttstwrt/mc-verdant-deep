@@ -39,7 +39,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProc
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
 /**
- * What a level's ruins and troves are made of (see {@link RuinPieces}), found once when the level loads: the pieces of each
+ * What a level's ruins, troves and beehives are made of (see {@link RuinPieces}), found once when the level loads: the pieces of each
  * kind's template pool, each measured from its own template, and for the structures a theme borrows by tag the pool and the
  * depth their own files start them with.
  *
@@ -148,7 +148,7 @@ final class DiscRuinPieces {
         this.templates = templates;
     }
 
-    /** The pieces the ruins and the troves of {@code themes} are made of in a level with these registries and templates. */
+    /** The pieces the ruins, the troves and the beehives of {@code themes} are made of in a level with these registries and templates. */
     static RuinPieces of(RegistryAccess registries, Templates templates, List<DiscTheme> themes) {
         var level = new DiscRuinPieces(registries, templates);
         var byRuins = new HashMap<DiscRuins, List<RuinPieces.Kind>>();

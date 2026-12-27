@@ -31,6 +31,9 @@ import net.minecraft.world.level.storage.loot.LootTable;
  * {@link DiscSites}), once every ruin of the cell stands: so a theme given troves keeps each of its ruins where it was, and a
  * trove keeps clear of them. A trove also keeps clear of the hole's roots, which a ruin does not: no piece replaces a root's
  * wood, so a ruin is built round one that passes through it, and of a trove's few blocks nothing would be left.
+ *
+ * <p>A theme's wild beehives come last, by the rules for troves, once the hole's falls are found as well: they keep clear of the
+ * ruins, the troves and the falls' water, and none of those is moved or left out for a hive.
  */
 final class DiscRuinSites {
     static final int MAX_PER_DISC = 6;
@@ -59,39 +62,82 @@ final class DiscRuinSites {
 
     private DiscRuinSites() {}
 
-    /** A ruin or a trove, which disc of the layout it stands on, and the radius of the round of ground kept for it. */
-    record Placed(int disc, RuinSite site, double radius) {}
+    /**
+     * A ruin, a trove or a beehive, which disc of the layout it stands on, the radius of the round of ground kept for it, and the
+     * highest block kept clear for its piece.
+     */
+    record Placed(int disc, RuinSite site, double radius, int top) {
 
-    /** What stands in a cell: its ruins and its troves, each with the disc it stands on, in the order of those discs. */
-    record Stood(List<Placed> ruins, List<Placed> troves) {
+        // Two of one disc are kept apart whatever their heights, as its ground between them is one slope.
+        private boolean isNear(int otherDisc, Round other, int otherBottom, int otherTop) {
+            return (disc == otherDisc || site.y() - 1 <= otherTop && top >= otherBottom)
+                    && other.distanceTo(site.x() + 0.5, site.z() + 0.5) < radius + other.radius() + MARGIN;
+        }
+    }
+
+    /** What stands in a cell: its ruins, its troves and its beehives, each with the disc it stands on, in the order of those discs. */
+    record Stood(List<Placed> ruins, List<Placed> troves, List<Placed> beehives) {
+        static final Stood NOTHING = new Stood(List.of(), List.of(), List.of());
+
         Stood {
             ruins = List.copyOf(ruins);
             troves = List.copyOf(troves);
+            beehives = List.copyOf(beehives);
+        }
+
+        Stood withBeehives(List<Placed> beehives) {
+            return new Stood(ruins, troves, beehives);
+        }
+
+        /** Whether a place is on the ground kept for a beehive or under its crown, on whichever disc. */
+        boolean isByABeehive(int x, int y, int z) {
+            for (Placed hive : beehives) {
+                if (y >= hive.site().y() - 1 && y <= hive.top() && Math.hypot(x - hive.site().x(), z - hive.site().z()) < hive.radius() + MARGIN) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        List<Placed> of(DiscSites which) {
+            return switch (which) {
+                case RUINS -> ruins;
+                case TROVES -> troves;
+                case BEEHIVES -> beehives;
+            };
         }
 
         List<Placed> all() {
             var all = new ArrayList<>(ruins);
             all.addAll(troves);
+            all.addAll(beehives);
             return all;
         }
     }
 
-    /** Every ruin and every trove in a cell whose hole has these {@code roots}. */
+    /** The ruins and troves of a cell whose hole has these {@code roots}. */
     static Stood onDiscs(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, List<Optional<DiscTheme>> themes,
             List<DiscTraits> traits, RuinPieces pieces, RootLayout roots) {
         return onDiscs(settings, bounds, cell, layout, themes, traits, pieces, roots, layout.discs().stream().map(disc -> List.<DiscGround.Flat>of()).toList());
     }
 
-    /** Every ruin and every trove in a cell, none of them on the rounds of each disc's ground that are {@code kept} for something else. */
+    /** The ruins and troves of a cell, none of them on the rounds of each disc's ground that are {@code kept} for something else. */
     static Stood onDiscs(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, List<Optional<DiscTheme>> themes,
             List<DiscTraits> traits, RuinPieces pieces, RootLayout roots, List<List<DiscGround.Flat>> kept) {
-        var hole = new Hole(settings, bounds, cell, layout, roots, kept);
+        // The falls are found round what stands here, so there are none yet to keep clear of.
+        var hole = new Hole(settings, bounds, cell, layout, roots, kept, DiscFalls.NONE);
         // Discs of one layer run into one another, so a ruin keeps clear of those on every disc and not only of its own.
-        var standing = new ArrayList<Standing>();
-        List<Placed> ruins = hole.stand(DiscSites.RUINS, themes, traits, pieces, standing);
-        return new Stood(ruins, hole.stand(DiscSites.TROVES, themes, traits, pieces, standing));
+        List<Placed> ruins = hole.stand(DiscSites.RUINS, themes, traits, pieces, List.of());
+        return new Stood(ruins, hole.stand(DiscSites.TROVES, themes, traits, pieces, ruins), List.of());
+    }
+
+    /** The beehives of a cell, clear of what has {@code stood} there and of the water of its {@code falls}. */
+    static List<Placed> beehives(
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, List<Optional<DiscTheme>> themes,
+            List<DiscTraits> traits, RuinPieces pieces, RootLayout roots, List<List<DiscGround.Flat>> kept, Stood stood, DiscFalls falls) {
+        return new Hole(settings, bounds, cell, layout, roots, kept, falls).stand(DiscSites.BEEHIVES, themes, traits, pieces, stood.all());
     }
 
     private static int base(DiscSites which, int disc) {
@@ -114,7 +160,7 @@ final class DiscRuinSites {
     }
 
     /**
-     * A disc that holds ruins: which of its theme's two lists they are of, its place in the layout, its theme, the loot
+     * A disc that holds ruins: which of its theme's lists they are of, its place in the layout, its theme, the loot
      * of the theme's own ruins in that list, and the traits of the disc, which the table of each site is chosen by.
      */
     private record Host(DiscSites which, int index, Disc disc, DiscTheme theme, DiscRuins.Loot loot, DiscTraits traits) {}
@@ -129,16 +175,6 @@ final class DiscRuinSites {
     private record Size(double radius, int height, int sink) {
         static Size of(RuinPieces.Piece piece) {
             return new Size(piece.radius(), piece.height(), piece.sink());
-        }
-    }
-
-    /** A ruin that has been stood: its disc, its round, and the heights its piece lies between. */
-    private record Standing(int disc, Round round, int bottom, int top) {
-
-        // Two ruins of one disc are kept apart whatever their heights, as its ground between them is one slope.
-        boolean isNear(int otherDisc, Round other, int otherBottom, int otherTop) {
-            return (disc == otherDisc || bottom <= otherTop && top >= otherBottom)
-                    && round.distanceTo(other.centreX(), other.centreZ()) < round.radius() + other.radius() + MARGIN;
         }
     }
 
@@ -163,11 +199,13 @@ final class DiscRuinSites {
         }
     }
 
-    private record Hole(RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, RootLayout roots, List<List<DiscGround.Flat>> kept) {
+    private record Hole(RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, RootLayout roots, List<List<DiscGround.Flat>> kept,
+            DiscFalls falls) {
 
-        /** One of the two lists on every disc whose theme has it, in the order of the discs; each piece stood is added to {@code standing}. */
-        List<Placed> stand(DiscSites which, List<Optional<DiscTheme>> themes, List<DiscTraits> traits, RuinPieces pieces, List<Standing> standing) {
+        /** One of the lists on every disc whose theme has it, in the order of the discs, clear of what is {@code already} there. */
+        List<Placed> stand(DiscSites which, List<Optional<DiscTheme>> themes, List<DiscTraits> traits, RuinPieces pieces, List<Placed> already) {
             var sites = new ArrayList<Placed>();
+            var standing = new ArrayList<>(already);
             for (int i = 0; i < layout.discs().size(); i++) {
                 Optional<DiscTheme> theme = themes.get(i);
                 Optional<DiscRuins> ruins = theme.flatMap(which::of);
@@ -184,7 +222,7 @@ final class DiscRuinSites {
             return sites;
         }
 
-        private void ruinsOn(Host host, DiscRuins ruins, List<RuinPieces.Kind> kinds, double height, List<Standing> standing, List<Placed> sites) {
+        private void ruinsOn(Host host, DiscRuins ruins, List<RuinPieces.Kind> kinds, double height, List<Placed> standing, List<Placed> sites) {
             Disc disc = host.disc();
             var offered = new ArrayList<Offered>(kinds.size());
             for (int i = 0; i < kinds.size(); i++) {
@@ -203,13 +241,16 @@ final class DiscRuinSites {
             for (int ruin = 0; ruin < wanted; ruin++) {
                 long draws = RavineCells.bits(cell.hash(), base(host.which(), host.index()) + 1 + ruin);
                 List<Offered> order = inOrder(offered, Offered::weight, kind -> RavineCells.unit(draws, FIRST_KIND_DRAW + kind.index()));
-                standOne(host, order, draws, standing).ifPresent(sites::add);
+                standOne(host, order, draws, standing).ifPresent(placed -> {
+                    sites.add(placed);
+                    standing.add(placed);
+                });
             }
         }
 
         // One ruin: the first piece with room, of the kinds in the order given and of each kind's pieces in an order drawn by
         // their weights in its pool.
-        private Optional<Placed> standOne(Host host, List<Offered> kinds, long draws, List<Standing> standing) {
+        private Optional<Placed> standOne(Host host, List<Offered> kinds, long draws, List<Placed> standing) {
             var full = new HashSet<Size>();
             for (Offered kind : kinds) {
                 long order = RavineCells.bits(draws, -1 - kind.index());
@@ -229,17 +270,16 @@ final class DiscRuinSites {
 
         // A piece at the first of the places drawn for its ruin where it has room.
         private Optional<Placed> place(
-                Host host, RuinPieces.Piece piece, boolean ownLoot, long draws, List<Standing> standing) {
+                Host host, RuinPieces.Piece piece, boolean ownLoot, long draws, List<Placed> standing) {
             for (int attempt = 0; attempt < TRIES; attempt++) {
                 Round round = roundAt(host.disc(), piece, draws, attempt);
                 OptionalInt ground = groundFor(host, piece, round, standing);
                 if (ground.isPresent()) {
-                    standing.add(new Standing(host.index(), round, ground.getAsInt() - piece.sink(), topOver(ground.getAsInt(), piece)));
                     long seed = RavineCells.bits(draws, SEED_DRAW);
                     Optional<ResourceKey<LootTable>> loot = ownLoot
                             ? host.loot().tableFor(host.traits(), RavineCells.unit(draws, LOOT_DRAW)) : Optional.empty();
                     var site = new RuinSite(round.x(), ground.getAsInt() + 1 - piece.sink(), round.z(), piece.pool(), piece.element(), seed, loot);
-                    return Optional.of(new Placed(host.index(), site, round.radius()));
+                    return Optional.of(new Placed(host.index(), site, round.radius(), topOver(ground.getAsInt(), piece)));
                 }
             }
             return Optional.empty();
@@ -258,7 +298,7 @@ final class DiscRuinSites {
         }
 
         /** The height of the lowest ground in a round, which the piece stands on, or empty if the round has no room for it. */
-        private OptionalInt groundFor(Host host, RuinPieces.Piece piece, Round round, List<Standing> standing) {
+        private OptionalInt groundFor(Host host, RuinPieces.Piece piece, Round round, List<Placed> standing) {
             Disc disc = host.disc();
             double fromAxis = round.distanceTo(disc.x(), disc.z());
             // Putting the middle on a whole block may have moved the round out past the rim's margin.
@@ -277,7 +317,10 @@ final class DiscRuinSites {
                     || !isRockUnder(round, lowest, piece.sink()) || !isOpenOver(round, lowest, top)) {
                 return OptionalInt.empty();
             }
-            if (host.which() == DiscSites.TROVES && isRooted(round, lowest + 1 - piece.sink(), top)) {
+            if (host.which() != DiscSites.RUINS && isRooted(round, lowest + 1 - piece.sink(), top)) {
+                return OptionalInt.empty();
+            }
+            if (falls.isNear(round.centreX(), round.centreZ(), round.radius(), lowest, top)) {
                 return OptionalInt.empty();
             }
             return OptionalInt.of(lowest);
