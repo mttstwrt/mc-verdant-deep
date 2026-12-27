@@ -23,6 +23,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -63,7 +64,7 @@ public final class DiscGrower {
 
     private DiscGrower() {}
 
-    public static void grow(WorldGenLevel level, ChunkAccess chunk, ChunkGenerator generator) {
+    public static void grow(WorldGenLevel level, ChunkAccess chunk, ChunkGenerator generator, StructureManager structures) {
         RavineFootprint footprint = ((RavineFootprintHolder) (Object) level.getLevel().getChunkSource().randomState()).verdantDeep$footprint();
         if (footprint == RavineFootprint.NONE) {
             return;
@@ -86,6 +87,7 @@ public final class DiscGrower {
         if (thawed) {
             freezeAgain(level, generator, chunkPos, draws);
         }
+        footprint.forEachRockBandBlock(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), new RockBandPainter(level, structures, chunkPos));
         // Before the hole's own springs open, so that what the wall lets out is told apart from them.
         WallBowls.catchLeaks(level, footprint, chunkPos, draws);
         openSprings(level, generator, footprint, chunkPos, draws);
