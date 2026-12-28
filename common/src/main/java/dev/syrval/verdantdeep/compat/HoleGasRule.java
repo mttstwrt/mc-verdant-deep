@@ -3,6 +3,7 @@ package dev.syrval.verdantdeep.compat;
 import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.ravine.HoleGas;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
+import dev.syrval.volumetrics.api.VolumetricsApi;
 import dev.syrval.volumetrics.api.extend.ChunkPlacements;
 import dev.syrval.volumetrics.api.extend.ChunkView;
 import dev.syrval.volumetrics.api.extend.PlacementRule;
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * Gives the holes their gas from the server, as the gas library's placement rule: for each chunk of a server level that
  * loads, the library asks for the inputs of the hole whose cell holds it that belong to that chunk (see
  * {@link HoleGasInputs}), adds them scoped to the chunk, sends them to the players who track it, ends them when it unloads
- * and asks again when it loads again. So this mod has no chunk event of its own, ticks nothing and holds no handle.
+ * and asks again when it loads again. The chasm field instead lasts while any part is loaded and changes with its shelter.
  *
  * <p>A hole's gas is worked out the first time a chunk of its cell loads, off the server thread, since that can mean building
  * its discs and reading terrain (about 170 ms for a large hole). Its chunks that load meanwhile hand the library that work
@@ -29,7 +30,12 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class HoleGasRule implements PlacementRule {
     /** What a chunk that waited for its hole does once the hole is worked out. */
-    private static final Then<HoleGasInputs> PLACE = (inputs, chunk, out) -> inputs.placeIn(out, chunk.pos());
+    private static void placeReady(HoleGasInputs inputs, ChunkView chunk, ChunkPlacements out) {
+        inputs.placeIn(out, chunk.pos());
+        if (inputs.haze != null) {
+            ((HazeSurvey.Holder) chunk.level()).verdantDeep$survey().load(inputs.haze, chunk);
+        }
+    }
 
     @Override
     public Side side() {
@@ -43,7 +49,11 @@ public final class HoleGasRule implements PlacementRule {
             return null;
         }
         RavineFootprint footprint = RavineFootprintHolder.of(server);
-        return footprint.carveCount() == 0 ? null : new LevelHoles(footprint);
+        if (footprint.carveCount() == 0) {
+            return null;
+        }
+        ((HazeSurvey.Holder) server).verdantDeep$startSurvey(new HazeSurvey(server, VolumetricsApi.owner(VerdantDeep.MOD_ID).server(server)));
+        return new LevelHoles(footprint);
     }
 
     /** The holes of one level as far as they are known, by carve and then by cell. The server thread only. */
@@ -71,9 +81,9 @@ public final class HoleGasRule implements PlacementRule {
                 }
                 HoleGasInputs ready = hole.getNow(null);
                 if (ready == null) {
-                    out.later(hole, PLACE);
+                    out.later(hole, HoleGasRule::placeReady);
                 } else {
-                    ready.placeIn(out, pos);
+                    placeReady(ready, chunk, out);
                 }
             }
         }
@@ -94,7 +104,7 @@ public final class HoleGasRule implements PlacementRule {
     }
 
     private static void log(RavineFootprint.HoleGasAt hole, HoleGasInputs made, long nanos) {
-        VerdantDeep.LOGGER.info("The hole at ({}, {}) places {} gas sources, {} pulls and {} haze in {} chunks (worked out in {} ms)",
+        VerdantDeep.LOGGER.info("The hole at ({}, {}) places {} gas sources, {} pulls and {} disc banks in {} chunks (worked out in {} ms)",
                 (int) hole.x(), (int) hole.z(), made.sources, made.pulls, made.fogs, made.chunks(), nanos / 1_000_000);
         if (made.dropped > 0) {
             VerdantDeep.LOGGER.warn("That hole has {} more gas sources than the {} placed; its themes spread gas too thickly",
