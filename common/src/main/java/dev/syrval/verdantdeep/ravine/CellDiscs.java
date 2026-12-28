@@ -42,7 +42,12 @@ record CellDiscs(
     static CellDiscs of(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, SurfaceProbe ground, RuinPieces pieces, NaturalBiomes biomes,
             HoleBuildings buildings) {
-        DiscLayout layout = DiscLayouts.of(settings, bounds, cell, ground);
+        return of(settings, bounds, cell, ground, pieces, biomes, buildings, DiscLayouts.of(settings, bounds, cell, ground));
+    }
+
+    static CellDiscs of(
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, SurfaceProbe ground, RuinPieces pieces, NaturalBiomes biomes,
+            HoleBuildings buildings, DiscLayout layout) {
         List<DiscTraits> traits = DiscTraits.of(settings, cell, layout.discs());
         List<Optional<DiscTheme>> themes = DiscThemes.assign(settings, bounds, cell, traits, layout, biomes);
         RootLayout roots = RootLayout.of(settings, bounds, cell, layout, ground);

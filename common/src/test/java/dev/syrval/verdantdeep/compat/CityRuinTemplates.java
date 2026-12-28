@@ -1,7 +1,11 @@
 package dev.syrval.verdantdeep.compat;
 
+import static dev.syrval.verdantdeep.compat.RavineCityStructure.FALL;
+import static dev.syrval.verdantdeep.compat.RavineCityStructure.SPRING;
+import static dev.syrval.verdantdeep.compat.RavineCityStructure.bed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.syrval.verdantdeep.compat.RavineCityStructure.Section;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -23,19 +27,18 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
-import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.world.level.block.state.properties.SlabType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Makes the city's broken aqueduct and ruined arcade: run with {@code WRITE_CITY_RUINS=1} to write them into the mod's resources.
+ * Makes the city's central pool, aqueducts and ruined arcade: run with {@code WRITE_CITY_RUINS=1} to write them into the mod's resources.
  *
- * <p>Both are built from the same {@link #column} and {@link #arch}, 8 blocks apart, so that they look like one builder's work.
+ * <p>The aqueducts and arcade are built from the same {@link #column} and {@link #arch}, 8 blocks apart, so that they look like one builder's work.
  * They use the deepslate blocks of vanilla's city pieces, which the city's processors turn into its own stone. Layer 0 is level
  * with the ground beside the city's walls, so a floor there is walked on without a step. The columns' feet are the polished
  * deepslate of layer 0, which {@link FootingProcessor} carries on down where the ground is lower.
@@ -64,107 +67,218 @@ class CityRuinTemplates {
 
     @Test
     void templates() throws IOException {
-        Path folder = Path.of("src/main/resources/data/verdant_deep/structure/city");
-        for (String name : new String[] {"aqueduct", "arcade"}) {
-            Path path = folder.resolve(name + ".nbt");
-            CompoundTag built = build(name);
-            if ("1".equals(System.getenv("WRITE_CITY_RUINS"))) {
-                Files.createDirectories(folder);
-                NbtIo.writeCompressed(built, path);
+        check("arcade", new CityRuinTemplates().arcade());
+        check("pool", new CityRuinTemplates().pool());
+        for (boolean wet : new boolean[] {true, false}) {
+            var line = new CityRuinTemplates();
+            line.aqueduct(wet);
+            Section[] sections = Section.values();
+            for (int i = 0; i < sections.length; i++) {
+                Section section = sections[i];
+                int end = i + 1 < sections.length ? sections[i + 1].start : line.size.getX();
+                check(section.template(wet), line.slice(section.start, end).save(new BlockPos(end - section.start, 1, line.size.getZ())));
             }
-            assertEquals(built, NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap()));
         }
     }
 
-    static CompoundTag build(String name) {
-        return name.equals("aqueduct")
-                ? new CityRuinTemplates().aqueduct()
-                : new CityRuinTemplates().arcade();
+    private static void check(String name, CompoundTag built) throws IOException {
+        Path path = Path.of("src/main/resources/data/verdant_deep/structure/city", name + ".nbt");
+        if ("1".equals(System.getenv("WRITE_CITY_RUINS"))) {
+            Files.createDirectories(path.getParent());
+            NbtIo.writeCompressed(built, path);
+        }
+        assertEquals(built, NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap()));
     }
 
-    // Aqueduct: two tiers of arches along x with the channel on top, 9 wide with a clear row on either side.
+    private static final BlockState WATER = Blocks.WATER.defaultBlockState();
+    private static final BlockState LAMP = Blocks.SEA_LANTERN.defaultBlockState();
+    private static final BlockState INLAY = Blocks.DARK_PRISMARINE.defaultBlockState();
 
-    private static final int AQUEDUCT_LENGTH = 37;
-    private static final int LOWER_CAPITAL = 7;
+    // A stepped octagonal basin. The top course is level with the feet of the piers.
+    private CompoundTag pool() {
+        int r = RavineCityStructure.POOL_RADIUS;
+        size = new BlockPos(2 * r + 1, 5, 2 * r + 1);
+        for (int x = -r; x <= r; x++) {
+            for (int z = -r; z <= r; z++) {
+                int a = Math.abs(x);
+                int b = Math.abs(z);
+                int ring = Math.max(Math.max(a, b), (a + b) * 7 / 10);
+                if (ring > r) {
+                    continue;
+                }
+                int bed = ring <= 8 ? 0 : ring <= 10 ? 1 : ring <= 12 ? 2 : 4;
+                fill(x + r, 0, z + r, x + r, bed, z + r, BRICK);
+                boolean ray = a == b || a == 0 || b == 0;
+                BlockState tile = ring == 13 || ring == 10 || ring == 4 || ray ? INLAY : TRIM;
+                if (ray && (ring == 4 || ring == 10 || ring == 14)) {
+                    tile = LAMP;
+                } else if (ring == 0 || ring == 14 && (a + b) % 3 == 0) {
+                    tile = CARVED;
+                }
+                put(x + r, bed, z + r, tile);
+                if (bed < 4) {
+                    fill(x + r, bed + 1, z + r, x + r, 3, z + r, WATER);
+                    put(x + r, 4, z + r, AIR);
+                }
+            }
+        }
+        return slice(0, size.getX()).save(size);
+    }
+
+    // Draw one continuous line before cutting it into templates, so stairs and hanging vines agree across seams.
+    private static final int LOWER_CAPITAL = 5;
     private static final int DECK = LOWER_CAPITAL + ARCH + 1;
-    private static final int UPPER_CAPITAL = DECK + 4;
-    private static final int CHANNEL = UPPER_CAPITAL + ARCH + 1;
+    private static final int MIDDLE = RavineCityStructure.HALF_WIDTH;
+    private static final int BREACH = 80;
 
-    private CompoundTag aqueduct() {
-        size = new BlockPos(AQUEDUCT_LENGTH, CHANNEL + 4, 9);
-        int middle = 4;
-        for (int x = 2; x < AQUEDUCT_LENGTH; x += BAY) {
-            for (int z : new int[] {middle - 2, middle + 2}) {
-                column(x, 0, z, LOWER_CAPITAL);
-                column(x, DECK, z, UPPER_CAPITAL);
-            }
-            // The columns stand against the faces of a solid pier.
-            fill(x - 1, 0, middle - 1, x + 1, 0, middle + 1, TRIM);
-            fill(x - 1, 1, middle - 1, x + 1, DECK - 1, middle + 1, BRICK);
-            fill(x - 1, DECK + 1, middle - 1, x + 1, CHANNEL - 1, middle + 1, BRICK);
+    private void aqueduct(boolean wet) {
+        size = new BlockPos(140, SPRING + 3, 2 * MIDDLE + 1);
+        for (int x = 16; x <= 128; x += BAY) {
+            pier(x);
         }
-        for (int x = 2 - BAY; x < AQUEDUCT_LENGTH; x += BAY) {
-            for (int z = middle - 2; z <= middle + 2; z++) {
-                boolean face = Math.abs(z - middle) == 2;
-                arch(x, LOWER_CAPITAL, z, Direction.EAST, face);
-                arch(x, UPPER_CAPITAL, z, Direction.EAST, face);
-            }
+        for (int x = 8; x < 128; x += BAY) {
+            span(x);
         }
-        for (int x = 0; x < AQUEDUCT_LENGTH; x++) {
-            ledge(x, DECK, middle);
-            ledge(x, CHANNEL, middle);
-            for (int side : new int[] {-2, 2}) {
-                fill(x, CHANNEL + 1, middle + side, x, CHANNEL + 2, middle + side, BRICK);
-                if (noise(x, 4, side) > 0.3) {
-                    put(x, CHANNEL + 3, middle + side, Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState());
-                }
-            }
-            for (int z = middle - 1; z <= middle + 1; z++) {
-                put(x, CHANNEL, z, noise(x, 1, z) < 0.35 ? SILT : TRIM);
-                if (noise(x, 2, z) < 0.3) {
-                    put(x, CHANNEL + 1, z, MOSS);
-                }
-            }
+        for (int x = 11; x < FALL; x++) {
+            ledge(x, DECK, MIDDLE);
+            ledge(x, bed(x), MIDDLE);
         }
-        blocks.keySet().removeIf(pos -> pos.getX() < 0 || pos.getX() >= AQUEDUCT_LENGTH || pos.getY() > aqueductTop(pos));
-        dropLoose();
-        fallenChannel();
-        rubble(23, 0, 1.8, 1);
-        rubble(15, 1, 1.6, 1);
-        return finish();
+        if (!wet) {
+            blocks.keySet().removeIf(pos -> pos.getY() > brokenTop(pos));
+            dropLoose();
+            fallenChannel();
+            rubble(BREACH + 5, 0, 1.8, 1);
+            rubble(BREACH - 3, 1, 1.6, 1);
+        }
+        intake(wet);
+        blocks.keySet().removeIf(pos -> pos.getX() < 11);
+        dress();
+        channel(wet);
+        if (!wet) {
+            dropLoose();
+        }
     }
 
-    /** The highest layer left standing. The channel is gone between the second pier and the fourth, and the third is a stump. */
-    private static int aqueductTop(BlockPos pos) {
-        int x = pos.getX();
-        int y = pos.getY();
-        int rough = (int) (noise(x / 2, y, pos.getZ()) * 3);
-        // The channel's own courses reach out furthest over the gap.
-        int reach = y >= CHANNEL ? 3 - (y - CHANNEL) / 2 + (noise(x < 18 ? 0 : 1, 8, pos.getZ()) > 0.5 ? 1 : 0) : y >= UPPER_CAPITAL ? (y - UPPER_CAPITAL) / 2 : 0;
-        if (x <= 11 + reach || x >= 25 - reach) {
-            return CHANNEL + 3;
+    private void pier(int x) {
+        for (int z : new int[] {MIDDLE - 2, MIDDLE + 2}) {
+            column(x, 0, z, LOWER_CAPITAL);
+            if (x >= 40) {
+                column(x, DECK, z, bed(x) - ARCH - 1);
+            }
         }
-        if (x <= 14) {
-            return DECK;
+        fill(x - 1, 0, MIDDLE - 1, x + 1, 0, MIDDLE + 1, TRIM);
+        fill(x - 1, 1, MIDDLE - 1, x + 1, bed(x) - 1, MIDDLE + 1, BRICK);
+    }
+
+    private void span(int x) {
+        int upper = bed(x) - ARCH - 1;
+        for (int z = MIDDLE - 2; z <= MIDDLE + 2; z++) {
+            boolean face = Math.abs(z - MIDDLE) == 2;
+            arch(x, LOWER_CAPITAL, z, Direction.EAST, face);
+            if (x >= 40) {
+                arch(x, upper, z, Direction.EAST, face);
+            }
+            for (int step = 0; step < BAY; step++) {
+                int bottom = x >= 40 ? upper + ARCH + 1 : DECK + 1;
+                for (int y = bottom; y < bed(x + step); y++) {
+                    put(x + step, y, z, face && step == BAY / 2 ? CARVED : BRICK);
+                }
+            }
         }
-        if (x <= 16) {
-            return DECK - rough / 2;
+    }
+
+    private void channel(boolean wet) {
+        for (int x = 11; x <= FALL; x++) {
+            int y = bed(x);
+            for (int z = MIDDLE - 2; z <= MIDDLE + 2; z++) {
+                if (!wet && brokenTop(new BlockPos(x, y, z)) < y) {
+                    continue;
+                }
+                boolean edge = Math.abs(z - MIDDLE) == 2;
+                put(x, y, z, !wet && noise(x, 1, z) < 0.35 ? SILT : TRIM);
+                if (edge) {
+                    put(x, y + 1, z, x % BAY == 0 ? CARVED : BRICK);
+                    put(x, y + 2, z, BRICK);
+                    if (x % BAY == 0) {
+                        put(x, y + 3, z, Blocks.SOUL_LANTERN.defaultBlockState());
+                    } else if (noise(x, 4, z) > 0.3) {
+                        put(x, y + 3, z, Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState());
+                    }
+                } else if (wet) {
+                    int run = (FALL - x) % 7;
+                    put(x, y + 1, z, flow(run == 0 ? 8 : run));
+                    put(x, y + 2, z, run == 0 ? flow(7) : AIR);
+                    put(x, y + 3, z, AIR);
+                } else {
+                    put(x, y + 1, z, noise(x, 2, z) < 0.3 ? MOSS : AIR);
+                }
+            }
         }
-        if (x <= 20) {
-            return LOWER_CAPITAL + 1 + rough;
+        if (wet) {
+            for (int z = MIDDLE - 1; z <= MIDDLE + 1; z++) {
+                fill(10, 1, z, 10, bed(11), z, flow(8));
+                put(10, bed(11) + 1, z, flow(7));
+                fill(FALL, bed(FALL) + 1, z, FALL, SPRING - 1, z, flow(8));
+                put(FALL, SPRING, z, flow(1));
+            }
         }
-        return x >= 23 && y >= LOWER_CAPITAL + 1 + (24 - x) * 2 ? DECK : 0;
+    }
+
+    private static BlockState flow(int level) {
+        return WATER.setValue(LiquidBlock.LEVEL, level);
+    }
+
+    // The last arches run into the hillside under a recessed spring. The cap and jambs contain the only sources.
+    private void intake(boolean wet) {
+        for (int x = FALL; x < size.getX(); x++) {
+            ledge(x, DECK, MIDDLE);
+            ledge(x, bed(x), MIDDLE);
+            // Run the spring housing into the rock even where the slope recedes behind its mouth.
+            if (x > FALL + 3) {
+                int width = 2 + (int) (noise(x, 2, 0) * 2);
+                for (int z = MIDDLE - width; z <= MIDDLE + width; z++) {
+                    int top = SPRING + (int) (noise(x, 3, z) * 3) - Math.abs(z - MIDDLE);
+                    fill(x, bed(x) + 1, z, x, top, z, Blocks.DEEPSLATE.defaultBlockState());
+                }
+            }
+            if (x >= 128) {
+                fill(x, 0, MIDDLE - 2, x, 0, MIDDLE + 2, TRIM);
+                fill(x, 1, MIDDLE - 2, x, bed(x) - 1, MIDDLE + 2, BRICK);
+            }
+        }
+        fill(FALL + 1, bed(FALL) + 1, 2, FALL + 3, SPRING + 1, 6, BRICK);
+        for (int z : new int[] {2, 6}) {
+            column(FALL + 1, bed(FALL), z, SPRING + 1);
+            put(FALL, SPRING, z, CARVED);
+            put(FALL, SPRING + 1, z, LAMP);
+        }
+        fill(FALL, SPRING + 1, 3, FALL, SPRING + 1, 5, TRIM);
+        put(FALL, SPRING + 1, MIDDLE, CARVED);
+        fill(FALL + 1, SPRING, 3, FALL + 1, SPRING, 5, wet ? WATER : SILT);
+        fill(FALL - 3, bed(FALL) + 4, 3, FALL, SPRING, 5, AIR);
+    }
+
+    private static int brokenTop(BlockPos pos) {
+        int distance = Math.abs(pos.getX() - BREACH);
+        int rough = (int) (noise(pos.getX() / 2, 8, pos.getZ()) * 3);
+        if (distance >= 7 || pos.getY() >= bed(pos.getX()) && distance >= 3 + rough) {
+            return Integer.MAX_VALUE;
+        }
+        if (distance <= 1) {
+            return LOWER_CAPITAL + rough + 1;
+        }
+        return distance <= 3 ? 0 : DECK - rough;
     }
 
     // A length of the channel lies across the gap where it fell, broken in two, so that both faces look into its end.
     private void fallenChannel() {
         for (int z = 1; z <= 8; z++) {
             int lift = z >= 5 ? 1 : 0;
-            fill(20, 1, z, 24, 1 + lift, z, BRICK);
-            fill(21, 1 + lift, z, 23, 1 + lift, z, noise(0, 12, z) < 0.6 ? SILT : TRIM);
-            fill(20, 2 + lift, z, 20, z == 4 || z == 8 ? 2 : 3 + lift, z, BRICK);
-            fill(24, 2 + lift, z, 24, z == 1 || z == 5 ? 2 + lift : 3 + lift, z, BRICK);
-            put(21 + z % 3, 2 + lift, z, MOSS);
+            fill(BREACH + 2, 0, z, BREACH + 6, 1 + lift, z, BRICK);
+            fill(BREACH + 3, 1 + lift, z, BREACH + 5, 1 + lift, z, noise(0, 12, z) < 0.6 ? SILT : TRIM);
+            fill(BREACH + 2, 2 + lift, z, BREACH + 2, z == 4 || z == 8 ? 2 : 3 + lift, z, BRICK);
+            fill(BREACH + 6, 2 + lift, z, BREACH + 6, z == 1 || z == 5 ? 2 + lift : 3 + lift, z, BRICK);
+            put(BREACH + 3 + z % 3, 2 + lift, z, MOSS);
         }
     }
 
@@ -215,7 +329,11 @@ class CityRuinTemplates {
         rubble(30, south + 1, 2.2, 2);
         rubble(22, south, 1.8, 1);
         rubble(33, north, 1.8, 1);
-        return finish();
+        dress();
+        var layout = slice(0, size.getX());
+        layout.jigsaw(0, 1, size.getZ() / 2, "west_up", "minecraft:connect_structure");
+        layout.jigsaw(size.getX() / 2, 1, 0, "north_up", "minecraft:connect_structure");
+        return layout.save(size);
     }
 
     /** The highest layer left standing. The walk is whole at its near end; the south side goes first, then the fourth row and fifth. */
@@ -352,11 +470,7 @@ class CityRuinTemplates {
         return (mixed >>> 40) / (double) (1 << 24);
     }
 
-    /**
-     * Adds vines, the corners of the stairs and the joints. The city can join a piece in the middle of its west end or of its north
-     * side, just above the ground.
-     */
-    private CompoundTag finish() {
+    private void dress() {
         var bare = new LinkedHashMap<>(blocks);
         bare.forEach((pos, state) -> {
             for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -386,16 +500,19 @@ class CityRuinTemplates {
             }
             return shaped;
         });
+    }
+
+    private TemplateLayout slice(int start, int end) {
         var layout = new TemplateLayout();
         blocks.forEach((pos, state) -> {
             if (!within(pos)) {
                 throw new IllegalStateException(state + " outside the piece at " + pos);
             }
-            layout.block(pos.getX(), pos.getY(), pos.getZ(), BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), properties(state));
+            if (pos.getX() >= start && pos.getX() < end) {
+                layout.block(pos.getX() - start, pos.getY(), pos.getZ(), BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), properties(state));
+            }
         });
-        layout.jigsaw(0, 1, size.getZ() / 2, "west_up", "minecraft:connect_structure");
-        layout.jigsaw(size.getX() / 2, 1, 0, "north_up", "minecraft:connect_structure");
-        return layout.save(size);
+        return layout;
     }
 
     private boolean within(BlockPos pos) {

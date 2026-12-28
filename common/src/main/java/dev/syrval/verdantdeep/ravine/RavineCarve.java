@@ -458,7 +458,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
             return false;
         }
         return holeAt(x, z).filter(hole -> DiscBlocks.standingStemAt(settings, settings.cone().get(), hole.bounds(), hole.cell(),
-                discsOf(hole).layout(), x, y, z)).isPresent();
+                sites.layoutOf(hole.cell(), hole.bounds()), x, y, z)).isPresent();
     }
 
     /** See {@link RavineFootprint#forEachDiscBlockToMend} and {@link DiscBlocks#forEachToMend}. */

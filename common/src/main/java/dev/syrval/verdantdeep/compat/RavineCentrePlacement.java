@@ -8,6 +8,7 @@ import java.util.Optional;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
@@ -15,7 +16,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 
 /**
- * One structure-start chunk per ravine cell, at the ravine centre. It extends the vanilla random-spread placement
+ * The city has five starts, but map searches should always lead to the pool. It extends the vanilla random-spread placement
  * only because {@code /locate} and map lookups special-case that class; the grid is the ravine cell grid, not the
  * spacing and separation fields, which are placeholders. The ravine settings are read lazily because the density
  * function may not be loaded yet when this codec runs.
@@ -49,6 +50,14 @@ public final class RavineCentrePlacement extends RandomSpreadStructurePlacement 
     @Override
     public ChunkPos getPotentialStructureChunk(long seed, int chunkX, int chunkZ) {
         return RavineCells.centreChunk(seed, RavineCarve.settingsOf(ravine.value()), chunkX, chunkZ);
+    }
+
+    @Override
+    protected boolean isPlacementChunk(ChunkGeneratorStructureState state, int x, int z) {
+        ChunkPos centre = getPotentialStructureChunk(state.getLevelSeed(), x, z);
+        int dx = Math.abs(x - centre.x);
+        int dz = Math.abs(z - centre.z);
+        return dx == 0 && dz == 0 || (dx == 0 || dz == 0) && dx + dz == RavineCityStructure.ARM_CHUNKS;
     }
 
     @Override

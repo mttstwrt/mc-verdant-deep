@@ -24,6 +24,8 @@ final class RavineSites {
     private final RavineBounds level;
     // Cells are few and each answer costs biome lookups and columns of terrain; the maps are safe to share between worker threads.
     private final ConcurrentHashMap<RavineCell, Optional<RavineBounds>> bounds = new ConcurrentHashMap<>();
+    // A city has to route its channels around stems before the disc falls can be planned around the city.
+    private final ConcurrentHashMap<RavineCell, DiscLayout> layouts = new ConcurrentHashMap<>();
     private volatile Planned planned;
     // The gas of each cell's hole, worked out once from its discs when a player first comes near it.
     private final ConcurrentHashMap<RavineCell, HoleGas> gas = new ConcurrentHashMap<>();
@@ -99,6 +101,7 @@ final class RavineSites {
 
     private void forget() {
         bounds.clear();
+        layouts.clear();
         planned = new Planned(planned.settings(), planned.pieces());
         gas.clear();
         hangingPlants.clear();
@@ -112,11 +115,15 @@ final class RavineSites {
         return bounds.computeIfAbsent(cell, this::survey);
     }
 
+    DiscLayout layoutOf(RavineCell cell, RavineBounds bounds) {
+        return layouts.computeIfAbsent(cell, c -> DiscLayouts.of(settings, bounds, c, ground.probe()));
+    }
+
     /** The discs of a cell that holds a hole between {@code bounds}, which is what {@link #boundsOf} gave for it. */
     CellDiscs discsOf(RavineCell cell, RavineBounds bounds) {
         Planned current = planned;
         return current.discs().computeIfAbsent(
-                cell, c -> CellDiscs.of(current.settings(), bounds, c, ground.probe(), current.pieces(), biomes, buildings));
+                cell, c -> CellDiscs.of(current.settings(), bounds, c, ground.probe(), current.pieces(), biomes, buildings, layoutOf(c, bounds)));
     }
 
     /** The boxes of the buildings that a cell's falls keep out of, worked out again each time. */
