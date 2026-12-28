@@ -12,16 +12,17 @@ import net.minecraft.resources.ResourceLocation;
  * Where one hole gives off gas: from its discs, as each theme lists (see {@link DiscTheme.Gas}), at its falls and springs, and
  * over its cavern's floor, and the fog that fills its air (see {@link GasSettings}). It is worked out from the same hashes and
  * shapes as the rest of the hole, not from the world's blocks, so a source may stand where a player has since built; the gas
- * library only feeds the open cells it finds.
+ * library only feeds the open cells it finds. The broad haze is a maximum, reduced by the server from live rock samples.
  *
  * @param sources the hole's sources, at most {@link #MAX_SOURCES}
- * @param fogs    the hole's fogs, at most {@link #MAX_FOGS}
+ * @param haze    the broad field and the wall it depends on
+ * @param fogs    local disc banks
  * @param flows   where the gas on the hole's discs drifts toward its axis, one per disc with theme gas or a simulated bank, at most
  *                {@link #MAX_FLOWS}
  * @param dropped how many more sources there were, left out so that what a hole places stays bounded
  */
-public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> flows, int dropped) {
-    public static final HoleGas NONE = new HoleGas(List.of(), List.of(), List.of(), 0);
+public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<GasFog> fogs, List<GasFlow> flows, int dropped) {
+    public static final HoleGas NONE = new HoleGas(List.of(), Optional.empty(), List.of(), List.of(), 0);
     /** The most sources one hole places. */
     public static final int MAX_SOURCES = 4096;
     /** The most fogs one hole places. */
@@ -48,7 +49,7 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
         if (flows.size() > MAX_FLOWS) {
             throw new IllegalArgumentException("A hole has at most " + MAX_FLOWS + " flows, got " + flows.size());
         }
-        if (fogs.size() > MAX_FOGS) {
+        if (fogs.size() + (haze.isPresent() ? 1 : 0) > MAX_FOGS) {
             throw new IllegalArgumentException("A hole has at most " + MAX_FOGS + " fogs, got " + fogs.size());
         }
     }
@@ -58,8 +59,10 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
         List<GasFog> fogs = new ArrayList<>();
         // The hole's own first: there are few of them, and a cap that bites takes the last of the themes' many.
         float surfaceRate = settings.dressing().gas().map(GasSettings::surfaceRate).orElse(1F);
+        Optional<Haze> haze = settings.dressing().gas().flatMap(GasSettings::fog)
+                .filter(fog -> fog.bottomDensity() > 0 || fog.topDensity() > 0)
+                .map(fog -> haze(settings, bounds, cell, fog));
         settings.dressing().gas().ifPresent(gas -> {
-            gas.fog().ifPresent(fog -> fogs.add(fromFog(settings, fog, bounds, cell)));
             gas.falls().ifPresent(falls -> fromFalls(falls, discs, surfaceRate, found));
             gas.springs().ifPresent(springs -> fromSprings(springs, discs, surfaceRate, found));
             fromCavern(settings, gas.cavern(), bounds, cell, found);
@@ -68,7 +71,7 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
         List<GasFlow> flows = fromDiscs(bounds, cell, discs, settings.dressing().gas().flatMap(GasSettings::discFog),
                 settings.dressing().gas().map(GasSettings::pullSpeed).orElse(0.4F), fogs);
         int dropped = Math.max(0, found.size() - MAX_SOURCES);
-        return new HoleGas(found.subList(0, found.size() - dropped), fogs, flows, dropped);
+        return new HoleGas(found.subList(0, found.size() - dropped), haze, fogs, flows, dropped);
     }
 
     // A disc's simulated bank shares the pull already used by its theme's gas. Drawing the bank and the force together
@@ -82,7 +85,7 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
             Optional<DiscTheme> theme = discs.themes().get(i);
             var media = new LinkedHashSet<ResourceLocation>();
             theme.ifPresent(found -> found.gas().forEach(gas -> media.add(gas.medium())));
-            if (fog.isPresent() && fogs.size() < MAX_FOGS && !discs.layout().isSurface(disc)
+            if (fog.isPresent() && fogs.size() < MAX_FOGS - 1 && !discs.layout().isSurface(disc)
                     && theme.filter(DiscTheme::holdsLava).isEmpty()) {
                 GasFog bank = discFog(fog.get(), bounds, cell, disc, i);
                 fogs.add(bank);
@@ -207,6 +210,24 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
     // What share of its rate a source on a disc gives: less on a surface disc.
     private static float rateOn(CellDiscs discs, int disc, float surfaceRate) {
         return discs.layout().isSurface(discs.layout().discs().get(disc)) ? surfaceRate : 1;
+    }
+
+    /** Sample below the open bowl and above the city floor. The drawn cone extends past both. */
+    public record Haze(GasFog fog, int floor, int ceiling, List<Double> wallRadii) {
+        public static final int COLUMN_HEIGHT = 12;
+        public static final int STRIDE = 4;
+    }
+
+    private static Haze haze(RavineSettings settings, RavineBounds bounds, RavineCell cell, GasSettings.Fog fog) {
+        GasFog shape = fromFog(settings, fog, bounds, cell);
+        double roof = settings.cone().map(cone -> ConeShape.entranceFloor(cone, bounds, cell))
+                .orElse((double) bounds.floorY() + settings.cavernHeight());
+        int ceiling = (int) Math.min(roof, shape.y() + shape.height());
+        List<Double> walls = new ArrayList<>();
+        for (int y = bounds.floorY() + 1; y + Haze.COLUMN_HEIGHT < ceiling; y += Haze.STRIDE) {
+            walls.add(settings.cone().isPresent() ? wallAt(settings, settings.cone().get(), bounds, y) : (double) settings.cavernRadius());
+        }
+        return new Haze(shape, bounds.floorY(), ceiling, List.copyOf(walls));
     }
 
     // Of a cone, from round its base and the cavern at the floor to round its mouth at the top, or to its above_entrance over

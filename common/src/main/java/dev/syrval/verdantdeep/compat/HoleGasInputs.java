@@ -34,26 +34,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * One hole's gas (see {@link HoleGas}) as the gas library's inputs, sorted by the chunk each belongs to, which the library
- * scopes it to when {@link HoleGasRule} adds it there: its sources, a pull toward the hole's axis over each disc that gives off
- * gas, and its haze. Built once per hole, off the server thread; after that a chunk that loads costs one hash probe here and
- * the library's own work for each input it holds, and nothing is made per chunk. Nothing ticks: the library ends each input
- * when its chunk unloads, and sends what it holds to the players who track that chunk (the haze, a placed field, to everyone
- * in the level).
- *
- * <ul>
- *   <li>A source is scoped to the chunk of its anchor. Sources of equal definition share one {@link Source} instance, so the
- *   library's payloads write each kind of source of a hole once however many there are.</li>
- *   <li>A pull is anchored on the hole's axis, since a {@code toward} force draws to the upright line through its anchor, with
- *   its region moved out over the disc; it is scoped to the chunk of the disc's middle, so it reaches the players near the
- *   disc.</li>
- *   <li>The haze is scoped to the chunk of the hole's middle, which any player in or over a hole has loaded at the usual view
- *   distances: the cone's mouth is 45 blocks round and its cavern 136.</li>
- * </ul>
- */
+/** Chunk-scoped sources, pulls and disc banks, plus the survey plan for the independently updated chasm field. */
 final class HoleGasInputs {
-    static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0);
+    static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, null);
     private static final float PULL_REACH = 6F;
     private static final float PULL_TAPER = 4F;
 
@@ -64,8 +47,10 @@ final class HoleGasInputs {
     final int pulls;
     final int fogs;
     final int dropped;
+    final HazePlan haze;
 
-    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, int sources, int pulls, int fogs, int dropped) {
+    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, int sources, int pulls, int fogs, int dropped, HazePlan haze) {
+        this.haze = haze;
         this.byChunk = byChunk;
         this.sources = sources;
         this.pulls = pulls;
@@ -99,7 +84,8 @@ final class HoleGasInputs {
         }
         Long2ObjectOpenHashMap<ChunkInputs> byChunk = new Long2ObjectOpenHashMap<>(chunks.size());
         chunks.forEach((key, building) -> byChunk.put((long) key, building.build()));
-        return new HoleGasInputs(byChunk, gas.sources().size(), gas.flows().size(), fogs, gas.dropped());
+        return new HoleGasInputs(byChunk, gas.sources().size(), gas.flows().size(), fogs, gas.dropped(),
+                gas.haze().map(HazePlan::new).orElse(null));
     }
 
     /** How many chunks hold some of it. */
@@ -138,7 +124,7 @@ final class HoleGasInputs {
 
     // inside(the round shape, thinning over its edge) times its profile up the height, which the library draws in one step: by
     // the same share each block from the bottom density to the top one, or evenly where either is 0.
-    private static PlacedField fieldOf(GasFog fog) {
+    static PlacedField fieldOf(GasFog fog) {
         float bottom = (float) fog.y();
         float top = bottom + fog.height();
         Field profile;

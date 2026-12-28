@@ -8,11 +8,11 @@ How to tune the holes, the basilisk and the curse. Words follow the [project glo
 - **Single plants:** what one plant is made of (a vine's length, a cap's width) is its own file under `worldgen/configured_feature/disc/`.
 - **Gas:** each gas type is a file under `data/verdant_deep/volumetrics/medium/`. Where gas comes from is the `gas` block of `carve.json`.
 - **Checking what is live:** the log lines `Ravine settings:`, `Roots:`, `Falls:`, `Dials:` and `Curse:` at world load show the values in use. A value outside its range fails the load with a message that names it.
-- **Only new chunks change.** In an explored world, new ground meets old at a seam.
+- **Terrain changes apply to new chunks.** In an explored world, new ground meets old at a seam.
 
 ## Dials
 
-For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads. `beehives` and `spider_nests` can also be turned while the world runs, with `/abyss dial`.
+For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads. `beehives`, `spider_nests` and `shelter` can also be turned while the world runs, with `/abyss dial`.
 
 | Dial | What it turns |
 |---|---|
@@ -23,6 +23,8 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 | `spider_nests` | at 1, each hole tries for two under discs and two in the wall. The number scales with the dial and depends on room. 0 removes both kinds. The small nest troves have their own dial below |
 | `hoards`, `nests` | the weight of trove kinds in those groups |
 | `rough_ground` | how much of a disc's top has mounds and outcrops. Terrace pools stay |
+| `haze` | the chasm haze density when the world loads |
+| `shelter` | how much each column of rock contributes to chasm haze. Lower it to clear the air with a smaller breach. At 0 the chasm haze disappears. Disc mist is independent |
 | `sun` | how far out from under the hole's mouth sun-fed growth reaches. On a surface shelf sun-fed growth (its trees) grows wherever the sky is open over the ground instead |
 | `growth.lights`, `growth.giants`, `growth.rim` | how often the plants in the tag `#verdant_deep:dial/<name>` grow |
 | `themes.<biome id>` | that theme's weight |
@@ -35,11 +37,17 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 |---|---|
 | `/abyss stats` | what the hole you are in holds |
 | `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with spider nests (position, pool and rotation), the holes' wild beehives (theme, position and loot table), the blocks of the hole's roots, a list of each hole's falls and the layers they start and land on, the large shapes in its wall (centre, width, height, depth and floor), the biome, temperature and precipitation outside each few blocks of its rim with what may hang there (`rim`) and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
-| `/abyss dial` | shows both live dials. Use `/abyss dial spider_nests <value>` or `/abyss dial beehives <value>` for new chunks. Spider nests keep clear of hives, so changing hives can move a planned spider nest. The game settles what stands in a chunk while it is up to 8 chunks beyond the finished land, so structures that near to explored land may already be settled |
-| `/abyss dial save`, `reload`, `reset` | saves both live dials to `config/verdant_deep.json` and leaves the rest of the file as it is, reads both from there again, or resets both to 1 without touching the file |
+| `/abyss dial` | shows the live dials. Use `/abyss dial shelter <value>` to change haze in loaded holes. Use `/abyss dial spider_nests <value>` or `/abyss dial beehives <value>` for new chunks. Spider nests keep clear of hives, so changing hives can move a planned spider nest. The game settles what stands in a chunk while it is up to 8 chunks beyond the finished land, so structures that near to explored land may already be settled |
+| `/abyss dial save`, `reload`, `reset` | saves all live dials to `config/verdant_deep.json` and leaves the rest of the file as it is, reads them from there again, or resets them to 1 without touching the file |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
+
+## Chasm haze
+
+A narrow tunnel has little effect. Open a side of the chasm and the haze thins there first. The server samples rock every four blocks in two height bands below the bowl. Each quarter of a band needs substantial cover. Five solid samples three blocks apart up a column count towards it. A single roof or pillar is too little. Rebuilding thick walls inside the old outline brings haze back.
+
+Unvisited terrain counts as the expected wall. After visiting a chunk the server keeps its last reading with the world, including when that chunk unloads. An edit that bypasses ordinary Minecraft block updates appears on the next chunk load. The survey is approximate and does not keep enclosed rooms clear.
 
 ## Jungle steam
 
