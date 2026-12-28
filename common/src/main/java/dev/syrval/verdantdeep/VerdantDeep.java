@@ -15,10 +15,12 @@ import dev.syrval.verdantdeep.basilisk.BasiliskTuningCommand;
 import dev.syrval.verdantdeep.basilisk.client.BasiliskClient;
 import dev.syrval.verdantdeep.compat.AbyssAuditCommand;
 import dev.syrval.verdantdeep.compat.AbyssStatsCommand;
+import dev.syrval.verdantdeep.compat.ClearAboveProcessor;
 import dev.syrval.verdantdeep.compat.CurseTicker;
 import dev.syrval.verdantdeep.compat.DialCommand;
 import dev.syrval.verdantdeep.compat.DiscRuinsPlacement;
 import dev.syrval.verdantdeep.compat.DiscRuinsStructure;
+import dev.syrval.verdantdeep.compat.FootingProcessor;
 import dev.syrval.verdantdeep.compat.HoleGasRule;
 import dev.syrval.verdantdeep.compat.KeepStemsProcessor;
 import dev.syrval.verdantdeep.compat.NestedProcessorListProcessor;
@@ -65,6 +67,8 @@ public final class VerdantDeep {
         processorTypes.register("swap_blocks", () -> SwapBlocksProcessor.TYPE);
         processorTypes.register("processor_list", () -> NestedProcessorListProcessor.TYPE);
         processorTypes.register("keep_stems", () -> KeepStemsProcessor.TYPE);
+        processorTypes.register("footing", () -> FootingProcessor.TYPE);
+        processorTypes.register("clear_above", () -> ClearAboveProcessor.TYPE);
         processorTypes.register();
 
         BasiliskEntities.register();

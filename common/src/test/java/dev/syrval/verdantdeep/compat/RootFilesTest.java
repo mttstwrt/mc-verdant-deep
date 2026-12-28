@@ -23,7 +23,8 @@ import org.junit.jupiter.api.Test;
  */
 class RootFilesTest {
     private static final String CARVE = "/data/verdant_deep/worldgen/density_function/ravine/carve.json";
-    private static final String TAG = "/data/verdant_deep/tags/block/ruins_cannot_replace.json";
+    private static final String TAGS = "/data/verdant_deep/tags/block/";
+    private static final String OWN_TAG = "#verdant_deep:";
     private static final String LISTS = "/data/verdant_deep/worldgen/processor_list/";
     private static final List<String> EVERY_LIST = List.of("city/generic", "city/ice_box", "city/start", "city/walls", "disc_ruins/outpost", "disc_ruins/overgrown");
 
@@ -34,9 +35,17 @@ class RootFilesTest {
         }
     }
 
-    private static Set<String> tagged() throws IOException {
+    // What a block tag of the mod names, with the mod's own tags inside it opened; another namespace's tags stay as they are.
+    private static Set<String> tagged(String tag) throws IOException {
         var values = new HashSet<String>();
-        json(TAG).getAsJsonArray("values").forEach(value -> values.add(value.getAsString()));
+        for (JsonElement value : json(TAGS + tag + ".json").getAsJsonArray("values")) {
+            String name = value.getAsString();
+            if (name.startsWith(OWN_TAG)) {
+                values.addAll(tagged(name.substring(OWN_TAG.length())));
+            } else {
+                values.add(name);
+            }
+        }
         return values;
     }
 
@@ -90,7 +99,7 @@ class RootFilesTest {
             }
         }
         assertFalse(woods.isEmpty());
-        Set<String> tagged = tagged();
+        Set<String> tagged = tagged("ruins_cannot_replace");
         assertTrue(tagged.containsAll(woods), woods + " are not all in " + tagged);
         assertTrue(tagged.contains("#minecraft:features_cannot_replace"), "and what vanilla's own structures leave alone still is");
     }

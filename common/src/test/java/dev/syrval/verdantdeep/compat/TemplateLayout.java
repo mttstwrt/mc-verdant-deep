@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -102,8 +103,27 @@ final class TemplateLayout {
         put(x, y, z, state(BuiltInRegistries.BLOCK.getKey(Blocks.SPAWNER).toString(), Map.of()), nbt);
     }
 
+    /** A joint where another piece of a structure can attach this one. It leaves nothing behind. */
+    void jigsaw(int x, int y, int z, String orientation, String name) {
+        var nbt = new CompoundTag();
+        nbt.putString("id", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(BlockEntityType.JIGSAW).toString());
+        nbt.putString("name", name);
+        nbt.putString("target", "minecraft:empty");
+        nbt.putString("pool", "minecraft:empty");
+        nbt.putString("joint", "rollable");
+        nbt.putString("final_state", "minecraft:structure_void");
+        nbt.putInt("placement_priority", 0);
+        nbt.putInt("selection_priority", 0);
+        put(x, y, z, state(BuiltInRegistries.BLOCK.getKey(Blocks.JIGSAW).toString(), Map.of("orientation", orientation)), nbt);
+    }
+
     CompoundTag save() {
-        int[] size = new int[3];
+        return save(Vec3i.ZERO);
+    }
+
+    /** Saves a template that is at least as large as {@code least}, for one with empty space round its blocks. */
+    CompoundTag save(Vec3i least) {
+        int[] size = {least.getX(), least.getY(), least.getZ()};
         for (CompoundTag block : blocks.values()) {
             ListTag pos = block.getList("pos", 3);
             for (int i = 0; i < 3; i++) {
