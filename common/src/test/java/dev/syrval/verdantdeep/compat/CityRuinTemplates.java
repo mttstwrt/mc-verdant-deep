@@ -89,7 +89,7 @@ class CityRuinTemplates {
                 check(lengths[i].template(), line.length(lengths[i].start, i + 1 < lengths.length ? lengths[i + 1].start : Channel.LAST));
             }
         }
-        for (int drop = Aqueduct.LEAST_DROP; drop <= Aqueduct.GREATEST_DROP; drop++) {
+        for (int drop = Aqueduct.LOW_DROP; drop <= Aqueduct.GREATEST_DROP; drop++) {
             check(Aqueduct.fallTemplate(drop), new CityRuinTemplates().fall(drop));
         }
     }
@@ -312,7 +312,8 @@ class CityRuinTemplates {
                 double rough = noise(x, 13, z);
                 int bottom = drop - 1 - Math.min(x - SPOUT_FACE + 1, 7) + Math.max(0, aside - 1) + (int) (rough * 2);
                 int top = drop + 1 + Math.min(x - SPOUT_FACE, 3) - Math.max(0, aside - 2) + (int) (noise(x, 14, z) * 2);
-                fill(x, bottom, z, x, Math.min(top, size.getY() - 1), z, Blocks.DEEPSLATE.defaultBlockState());
+                // Nothing in layer 0, where the footings would carry it down to the ground.
+                fill(x, Math.max(bottom, 1), z, x, Math.min(top, size.getY() - 1), z, Blocks.DEEPSLATE.defaultBlockState());
             }
         }
         fill(2, drop - 2, MIDDLE - 2, 4, drop + 1, MIDDLE + 2, BRICK);

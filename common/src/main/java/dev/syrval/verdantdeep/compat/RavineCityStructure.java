@@ -46,7 +46,7 @@ public final class RavineCityStructure extends CityStructure {
 
     @Override
     List<PoolElementStructurePiece> pieces(GenerationContext context, Site site, Optional<Direction> arm) {
-        return arm.map(out -> line(context, Aqueduct.on(site, out)))
+        return arm.map(out -> line(context, Aqueduct.of(site).get(out)))
                 .orElseGet(() -> List.of(piece(context, startPool.value().getRandomTemplate(context.random()),
                         site.paving().offset(-POOL_RADIUS, -POOL_DEPTH, -POOL_RADIUS), Rotation.NONE)));
     }

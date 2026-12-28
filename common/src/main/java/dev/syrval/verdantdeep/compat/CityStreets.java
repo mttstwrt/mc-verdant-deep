@@ -75,9 +75,10 @@ final class CityStreets {
         var fronts = new ArrayList<Row>();
         var sides = new ArrayList<Row>();
         int first = random.nextInt(2);
+        Map<Direction, Aqueduct> lines = Aqueduct.of(site);
         for (Direction out : Direction.Plane.HORIZONTAL) {
             // At the paving's next layer, which is where people walk.
-            BlockPos origin = Aqueduct.on(site, out).origin().above();
+            BlockPos origin = lines.get(out).origin().above();
             int[] distances = STREETS[out.getAxis() == Direction.Axis.X ? first : 1 - first].clone();
             for (int i = 0; i < distances.length; i++) {
                 distances[i] += random.nextIntBetweenInclusive(-STREET_JITTER, STREET_JITTER);

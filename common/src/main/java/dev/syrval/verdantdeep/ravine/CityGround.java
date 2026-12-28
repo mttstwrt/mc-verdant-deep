@@ -10,4 +10,7 @@ public interface CityGround {
 
     /** Whether a block belongs to a standing stem. */
     boolean isStem(int x, int y, int z);
+
+    /** Whether a block is in a disc or what holds it up, or less than {@code margin} blocks from its platform. */
+    boolean isDisc(int x, int y, int z, int margin);
 }

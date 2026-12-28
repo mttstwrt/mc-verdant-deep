@@ -485,6 +485,13 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
             public boolean isStem(int x, int y, int z) {
                 return standingStemAt(x, y, z);
             }
+
+            @Override
+            public boolean isDisc(int x, int y, int z, int margin) {
+                DiscShape shape = settings.discs();
+                return sites.layoutOf(hole.cell(), hole.bounds()).near(x, z).stream().anyMatch(disc ->
+                        disc.platformDistance(shape, x, y, z) < margin || disc.supportDistance(shape, x, y, z) < 0);
+            }
         }));
     }
 
