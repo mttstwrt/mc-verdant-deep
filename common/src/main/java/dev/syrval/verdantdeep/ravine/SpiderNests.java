@@ -33,12 +33,13 @@ final class SpiderNests {
     private final RootLayout roots;
     private final DiscFalls falls;
     private final WallShapes walls;
+    private final WallRuins wallRuins;
     private final SurfaceProbe ground;
     private final List<DiscRuinSites.Placed> buildings;
     private final List<RuinSite> nests = new ArrayList<>();
 
     private SpiderNests(RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout,
-                        RootLayout roots, DiscFalls falls, WallShapes walls, DiscRuinSites.Stood stood, SurfaceProbe ground) {
+                        RootLayout roots, DiscFalls falls, WallShapes walls, WallRuins wallRuins, DiscRuinSites.Stood stood, SurfaceProbe ground) {
         this.settings = settings;
         this.cone = settings.cone().orElseThrow();
         this.bounds = bounds;
@@ -47,17 +48,18 @@ final class SpiderNests {
         this.roots = roots;
         this.falls = falls;
         this.walls = walls;
+        this.wallRuins = wallRuins;
         this.ground = ground;
         this.buildings = stood.all();
     }
 
     static List<RuinSite> plan(RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout,
-                               RootLayout roots, DiscFalls falls, WallShapes walls, DiscRuinSites.Stood stood, SurfaceProbe ground) {
+                               RootLayout roots, DiscFalls falls, WallShapes walls, WallRuins wallRuins, DiscRuinSites.Stood stood, SurfaceProbe ground) {
         float count = settings.dressing().spiderNests();
         if (count == 0 || settings.cone().isEmpty()) {
             return List.of();
         }
-        var hole = new SpiderNests(settings, bounds, cell, layout, roots, falls, walls, stood, ground);
+        var hole = new SpiderNests(settings, bounds, cell, layout, roots, falls, walls, wallRuins, stood, ground);
         int base = DiscSites.SPIDER_NESTS.hashBase();
         for (int i = 0; i < count; i++) {
             for (int kind = 0; kind < 2; kind++) {
@@ -112,9 +114,7 @@ final class SpiderNests {
                     continue;
                 }
             }
-            Rotation turn = Math.abs(dx) > Math.abs(dz)
-                    ? (dx > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90)
-                    : (dz > 0 ? Rotation.CLOCKWISE_180 : Rotation.NONE);
+            Rotation turn = WallRuins.facing(dx, dz);
             Direction front = turn.rotate(Direction.NORTH);
             if (fits(x, y, z, front, hanging) && (hanging || hasBacking(x, y, z, front))) {
                 nests.add(new RuinSite(x, y, z, hanging ? HANGING : WALL, 0, seed, Optional.empty(), Optional.of(turn)));
@@ -146,6 +146,9 @@ final class SpiderNests {
             if (Math.hypot(other.x() - x, other.z() - z) < 22) {
                 return false;
             }
+        }
+        if (wallRuins.isNear(x, z, 8, y, y + ROOF)) {
+            return false;
         }
         // A roof can meet the underside, but never cut through a platform or stem.
         for (Disc disc : layout.near(x, z)) {

@@ -7,6 +7,7 @@ import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.verdantdeep.ravine.RuinSite;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -46,7 +47,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
- * The ruins on a level's discs, their troves, wild beehives or spider nests where {@code sites} says so: each list is a structure of this one
+ * The ruins on a level's discs, their troves, wild beehives, spider nests or the pieces of its wall ruins where {@code sites} says so: each list is a structure of this one
  * type, so that any can be found by itself. A chunk's start holds one piece for every ruin whose middle is in that chunk. Which ruins
  * those are, where they stand and which element of which pool each is, is decided with the discs themselves (see
  * {@code DiscRuinSites}); this only turns each site into that piece, turned any of four ways, with the middle of its lowest
@@ -137,9 +138,25 @@ public final class DiscRuinsStructure extends Structure {
             }
         }
         if (!here.isEmpty()) {
-            LongSet held = heldWater(footprint, box);
+            // An alcove keeps clear of all the water a hole lays.
+            LongSet held = sites == DiscSites.WALL_RUINS ? LongSets.EMPTY_SET : heldWater(footprint, box);
             for (PoolElementStructurePiece ruin : here) {
                 drain(level, ruin.getBoundingBox(), box, held);
+                if (sites == DiscSites.WALL_RUINS) {
+                    clearDripstone(level, ruin.getBoundingBox(), box, footprint);
+                }
+            }
+        }
+    }
+
+    // Dripstone grows across alcoves, and would bar the way between the two pieces of a wall ruin.
+    private static void clearDripstone(WorldGenLevel level, BoundingBox piece, BoundingBox box, RavineFootprint footprint) {
+        for (BlockPos pos : BlockPos.betweenClosed(
+                Math.max(piece.minX(), box.minX()), piece.minY() + 1, Math.max(piece.minZ(), box.minZ()),
+                Math.min(piece.maxX(), box.maxX()), piece.maxY(), Math.min(piece.maxZ(), box.maxZ()))) {
+            BlockState state = level.getBlockState(pos);
+            if ((state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK)) && footprint.holdsWallRuinAt(pos.getX(), pos.getY(), pos.getZ())) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
     }

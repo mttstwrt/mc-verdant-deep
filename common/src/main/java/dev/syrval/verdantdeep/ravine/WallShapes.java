@@ -114,10 +114,11 @@ final class WallShapes {
 
     /** How far outwards the wall is moved, {@code turn} of the way round the axis (0 to 1) and at height {@code y}. */
     double offset(double turn, double y) {
-        return offset(turn, y, null);
+        return offsetWithout(null, turn, y);
     }
 
-    private double offset(double turn, double y, WallShape without) {
+    /** What {@link #offset} would be if one of the shapes were not there. */
+    double offsetWithout(WallShape without, double turn, double y) {
         if (!reachHeight(y)) {
             return 0;
         }
@@ -155,7 +156,7 @@ final class WallShapes {
                     if (shape.kind() == WallShape.Kind.ALCOVE) {
                         // The wall round its opening may itself be set back, over a shelf.
                         double turn = shape.turn() + aside / shape.around();
-                        moved -= Math.max(0, offset(turn - Math.floor(turn), y, shape));
+                        moved -= Math.max(0, offsetWithout(shape, turn - Math.floor(turn), y));
                     } else {
                         moved = -moved;
                     }

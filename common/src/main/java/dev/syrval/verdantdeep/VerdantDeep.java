@@ -27,6 +27,7 @@ import dev.syrval.verdantdeep.compat.NestedProcessorListProcessor;
 import dev.syrval.verdantdeep.compat.RavineCentrePlacement;
 import dev.syrval.verdantdeep.compat.RavineCityStructure;
 import dev.syrval.verdantdeep.compat.SwapBlocksProcessor;
+import dev.syrval.verdantdeep.compat.WithinAlcoveProcessor;
 import dev.syrval.verdantdeep.ravine.RavineCarve;
 import dev.syrval.volumetrics.api.VolumetricsApi;
 import net.minecraft.core.registries.Registries;
@@ -69,6 +70,7 @@ public final class VerdantDeep {
         processorTypes.register("keep_stems", () -> KeepStemsProcessor.TYPE);
         processorTypes.register("footing", () -> FootingProcessor.TYPE);
         processorTypes.register("clear_above", () -> ClearAboveProcessor.TYPE);
+        processorTypes.register("within_alcove", () -> WithinAlcoveProcessor.TYPE);
         processorTypes.register();
 
         BasiliskEntities.register();

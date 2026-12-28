@@ -12,7 +12,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
 /**
- * What one cell's hole holds: its discs, how many carry each theme, its ruins, troves, wild beehives and spider nests,
+ * What one cell's hole holds: its discs, how many carry each theme, its ruins, troves, wild beehives, spider nests and wall ruins,
  * and the chests, barrels, spawners and decorated pots they place. Excludes the city and other structures. Built from the cell's discs and a function that says what a piece holds, so it needs no level.
  *
  * @param discs      the number of discs
@@ -21,9 +21,10 @@ import net.minecraft.nbt.Tag;
  * @param troves     the number of troves
  * @param beehives   the number of wild beehives
  * @param spiderNests the number of spider nests
+ * @param wallRuins  the number of ruins in alcoves of the wall
  * @param containers what all of those hold between them
  */
-public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int troves, int beehives, int spiderNests, Containers containers) {
+public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int troves, int beehives, int spiderNests, int wallRuins, Containers containers) {
     public ChasmStats {
         themes = Collections.unmodifiableMap(new LinkedHashMap<>(themes));
     }
@@ -75,7 +76,11 @@ public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int 
         for (RuinSite nest : cell.spiderNests()) {
             containers = containers.plus(held.apply(nest));
         }
-        return new ChasmStats(cell.layout().discs().size(), themes, stood.ruins().size(), stood.troves().size(), stood.beehives().size(), cell.spiderNests().size(), containers);
+        for (RuinSite piece : cell.sites(DiscSites.WALL_RUINS)) {
+            containers = containers.plus(held.apply(piece));
+        }
+        return new ChasmStats(cell.layout().discs().size(), themes, stood.ruins().size(), stood.troves().size(), stood.beehives().size(),
+                cell.spiderNests().size(), cell.wallRuins().ruins().size(), containers);
     }
 
     // A theme has no name of its own: its biome tells it apart, and a theme with none is known by its place in the settings.
@@ -91,7 +96,7 @@ public record ChasmStats(int discs, Map<String, Integer> themes, int ruins, int 
         List<String> lines = new ArrayList<>();
         lines.add("Discs: " + discs);
         themes.forEach((label, count) -> lines.add("  " + label + ": " + count));
-        lines.add("Ruins: " + ruins + ", troves: " + troves + ", beehives: " + beehives + ", spider nests: " + spiderNests);
+        lines.add("Ruins: " + ruins + ", troves: " + troves + ", beehives: " + beehives + ", spider nests: " + spiderNests + ", wall ruins: " + wallRuins);
         lines.add("Chests: " + containers.chests() + ", barrels: " + containers.barrels() + ", spawners: " + containers.spawners() + ", pots: " + containers.pots());
         return lines;
     }

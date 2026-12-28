@@ -160,6 +160,7 @@ public record Dials(
         times(settings, "chance", holes, 0, 1);
         times(settings, "spider_nests", spiderNests, 0, 40);
         turnRoots(settings, growthGroups);
+        turnWallRuins(settings);
         at(settings, "falls").ifPresent(found -> count(found, falls, FallSettings.MOST));
         at(settings, "falls", "short_cascades").ifPresent(found -> count(found, falls, FallSettings.MOST));
         at(settings, "falls", "springs").ifPresent(found -> count(found, springs, FallSettings.MOST));
@@ -183,6 +184,14 @@ public record Dials(
             turnGround(theme);
             turnGrowth(theme, growthGroups);
         }
+    }
+
+    private void turnWallRuins(JsonObject settings) {
+        if (ruins == 0) {
+            settings.remove("wall_ruins");
+            return;
+        }
+        at(settings, "wall_ruins").ifPresent(found -> times(found, "share", ruins, 0, 1));
     }
 
     private void turnRoots(JsonObject settings, Map<String, Set<String>> growthGroups) {

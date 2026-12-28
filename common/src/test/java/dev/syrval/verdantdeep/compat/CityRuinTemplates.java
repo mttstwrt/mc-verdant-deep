@@ -47,20 +47,20 @@ class CityRuinTemplates {
     }
 
     /** From one column to the next. An arch spans the 5 blocks between their capitals. */
-    private static final int BAY = 8;
+    static final int BAY = 8;
     /** From the layer of the capitals to the keystone. */
-    private static final int ARCH = 4;
+    static final int ARCH = 4;
 
-    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
-    private static final BlockState BRICK = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
-    private static final BlockState TRIM = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
-    private static final BlockState CARVED = Blocks.CHISELED_DEEPSLATE.defaultBlockState();
-    private static final BlockState RUBBLE = Blocks.COBBLED_DEEPSLATE.defaultBlockState();
+    static final BlockState AIR = Blocks.AIR.defaultBlockState();
+    static final BlockState BRICK = Blocks.DEEPSLATE_BRICKS.defaultBlockState();
+    static final BlockState TRIM = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+    static final BlockState CARVED = Blocks.CHISELED_DEEPSLATE.defaultBlockState();
+    static final BlockState RUBBLE = Blocks.COBBLED_DEEPSLATE.defaultBlockState();
     private static final BlockState SILT = Blocks.MOSS_BLOCK.defaultBlockState();
-    private static final BlockState MOSS = Blocks.MOSS_CARPET.defaultBlockState();
+    static final BlockState MOSS = Blocks.MOSS_CARPET.defaultBlockState();
 
-    private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
-    private BlockPos size;
+    final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+    BlockPos size;
 
     @Test
     void templates() throws IOException {
@@ -250,7 +250,7 @@ class CityRuinTemplates {
     // The shared parts.
 
     /** A round-looking shaft on a stepped foot, with a capital that spreads to carry an arch on every side. */
-    private void column(int x, int foot, int z, int capital) {
+    void column(int x, int foot, int z, int capital) {
         if (foot == 0) {
             fill(x - 1, 0, z - 1, x + 1, 0, z + 1, TRIM);
             ring(x, 1, z, Half.BOTTOM);
@@ -274,7 +274,7 @@ class CityRuinTemplates {
     }
 
     /** A round arch from the capital at a column to the next one, one block thick, with the wall over it up to its keystone. */
-    private void arch(int x, int capital, int z, Direction along, boolean keystone) {
+    void arch(int x, int capital, int z, Direction along, boolean keystone) {
         for (int step = 0; step <= BAY; step++) {
             int fromEnd = Math.min(step, BAY - step);
             for (int up = 1; up <= ARCH; up++) {
@@ -297,7 +297,7 @@ class CityRuinTemplates {
     }
 
     // Takes out whatever the breaks left hanging in the air.
-    private void dropLoose() {
+    void dropLoose() {
         var held = new HashSet<BlockPos>();
         var next = new ArrayDeque<BlockPos>();
         blocks.keySet().stream().filter(pos -> pos.getY() == 0).forEach(next::add);
@@ -312,7 +312,7 @@ class CityRuinTemplates {
         blocks.keySet().retainAll(held);
     }
 
-    private void rubble(int x, int z, double radius, int height) {
+    void rubble(int x, int z, double radius, int height) {
         int reach = (int) Math.ceil(radius);
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
@@ -331,32 +331,38 @@ class CityRuinTemplates {
         }
     }
 
-    private static BlockState stair(Block block, Direction facing, Half half) {
+    static BlockState stair(Block block, Direction facing, Half half) {
         return block.defaultBlockState().setValue(StairBlock.FACING, facing).setValue(StairBlock.HALF, half);
     }
 
-    private void put(int x, int y, int z, BlockState state) {
+    void put(int x, int y, int z, BlockState state) {
         blocks.put(new BlockPos(x, y, z), state);
     }
 
-    private void fill(int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {
+    void fill(int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {
         for (BlockPos pos : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
             blocks.put(pos.immutable(), state);
         }
     }
 
     /** From 0 to 1, the same every time for a position. */
-    private static double noise(int x, int y, int z) {
+    static double noise(int x, int y, int z) {
         long mixed = (x * 73428767L ^ y * 912931L ^ z * 42317861L) * 0x9E3779B97F4A7C15L;
         mixed = (mixed ^ mixed >>> 31) * 0xBF58476D1CE4E5B9L;
         return (mixed >>> 40) / (double) (1 << 24);
     }
 
-    /**
-     * Adds vines, the corners of the stairs and the joints. The city can join a piece in the middle of its west end or of its north
-     * side, just above the ground.
-     */
+    /** The city can join a piece in the middle of its west end or of its north side, just above the ground. */
     private CompoundTag finish() {
+        dress();
+        TemplateLayout layout = layout();
+        layout.jigsaw(0, 1, size.getZ() / 2, "west_up", "minecraft:connect_structure");
+        layout.jigsaw(size.getX() / 2, 1, 0, "north_up", "minecraft:connect_structure");
+        return layout.save(size);
+    }
+
+    /** Adds vines and the corners of the stairs. */
+    void dress() {
         var bare = new LinkedHashMap<>(blocks);
         bare.forEach((pos, state) -> {
             for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -386,6 +392,9 @@ class CityRuinTemplates {
             }
             return shaped;
         });
+    }
+
+    TemplateLayout layout() {
         var layout = new TemplateLayout();
         blocks.forEach((pos, state) -> {
             if (!within(pos)) {
@@ -393,9 +402,7 @@ class CityRuinTemplates {
             }
             layout.block(pos.getX(), pos.getY(), pos.getZ(), BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), properties(state));
         });
-        layout.jigsaw(0, 1, size.getZ() / 2, "west_up", "minecraft:connect_structure");
-        layout.jigsaw(size.getX() / 2, 1, 0, "north_up", "minecraft:connect_structure");
-        return layout.save(size);
+        return layout;
     }
 
     private boolean within(BlockPos pos) {
