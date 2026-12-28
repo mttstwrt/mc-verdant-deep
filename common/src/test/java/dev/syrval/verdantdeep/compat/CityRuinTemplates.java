@@ -117,8 +117,8 @@ class CityRuinTemplates {
                 }
                 put(x + r, bed, z + r, tile);
                 if (bed < 4) {
-                    fill(x + r, bed + 1, z + r, x + r, 3, z + r, WATER);
-                    put(x + r, 4, z + r, AIR);
+                    // Meet the falling water directly. Template placement need not schedule a fluid tick over air.
+                    fill(x + r, bed + 1, z + r, x + r, 4, z + r, WATER);
                 }
             }
         }
