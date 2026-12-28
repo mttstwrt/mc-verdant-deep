@@ -45,9 +45,9 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 
 ## Chasm haze
 
-A narrow tunnel has little effect. Open a side of the chasm and the haze thins there first. The server samples rock every four blocks in two height bands below the bowl. Each quarter of a band needs substantial cover. Five solid samples three blocks apart up a column count towards it. A single roof or pillar is too little. Rebuilding thick walls inside the old outline brings haze back.
+A narrow tunnel has little effect. Each quarter of the chasm, in each of two height bands below the bowl, is compared with the rock it had when the server first saw it. With 60% or more of that rock left the haze is full, and at 20% it is gone. Open a side of the chasm and the haze thins there first. The server samples rock every four blocks. Five solid samples three blocks apart up a column count towards it. A single roof or pillar is too little. Rebuilding thick walls inside the old outline brings haze back.
 
-Unvisited terrain counts as the expected wall. After visiting a chunk the server keeps its last reading with the world, including when that chunk unloads. An edit that bypasses ordinary Minecraft block updates appears on the next chunk load. The survey is approximate and does not keep enclosed rooms clear.
+Unvisited terrain counts as intact. After visiting a chunk the server keeps its first and last readings with the world, including when that chunk unloads. In a world explored before this version, the first reading is the terrain as it stands on the next visit, so earlier digging counts as natural. An edit that bypasses ordinary Minecraft block updates appears on the next chunk load. The survey is approximate and does not keep enclosed rooms clear.
 
 ## Jungle steam
 

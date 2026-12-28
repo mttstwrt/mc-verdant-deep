@@ -135,8 +135,9 @@ public final class HazeSurvey {
 
     private final class Hole {
         final HazePlan plan;
-        final Long2ObjectOpenHashMap<int[]> known;
+        final Long2ObjectOpenHashMap<Cover> known;
         final int[] counts = new int[HazePlan.REGIONS];
+        final int[] natural = new int[HazePlan.REGIONS];
         int chunks;
         long densities;
         Handle<PlacedField> lower;
@@ -146,33 +147,47 @@ public final class HazeSurvey {
             this.plan = plan;
             known = history.holes.computeIfAbsent(plan.key, ignored -> new Long2ObjectOpenHashMap<>());
             plan.expected.long2ObjectEntrySet().fastForEach(entry -> {
-                int[] initial = known.getOrDefault(entry.getLongKey(), entry.getValue());
+                Cover initial = coverOf(entry.getLongKey());
                 for (int i = 0; i < counts.length; i++) {
-                    counts[i] += initial[i];
+                    counts[i] += initial.now[i];
+                    natural[i] += initial.natural[i];
                 }
             });
             changed.add(this);
         }
 
+        // A chunk never seen counts as the planned wall, both now and naturally.
+        private Cover coverOf(long chunk) {
+            Cover seen = known.get(chunk);
+            if (seen != null) {
+                return seen;
+            }
+            int[] planned = plan.expected.get(chunk);
+            return new Cover(planned, planned);
+        }
+
         void read(ChunkPos pos, HazePlan.Blocks blocks) {
             long key = pos.toLong();
-            int[] previous = known.getOrDefault(key, plan.expected.get(key));
+            boolean first = !known.containsKey(key);
+            Cover previous = coverOf(key);
             int[] observed = new int[counts.length];
             sites += plan.sample(pos, blocks, observed);
             surveyed++;
-            if (Arrays.equals(previous, observed)) {
+            if (!first && Arrays.equals(previous.now, observed)) {
                 return;
             }
+            Cover cover = new Cover(observed, first ? observed : previous.natural);
             for (int i = 0; i < counts.length; i++) {
-                counts[i] += observed[i] - previous[i];
+                counts[i] += cover.now[i] - previous.now[i];
+                natural[i] += cover.natural[i] - previous.natural[i];
             }
-            known.put(key, observed);
+            known.put(key, cover);
             history.setDirty();
             changed.add(this);
         }
 
         void publish() {
-            long next = plan.densities(counts, LiveDials.of(level).getFirst().dials().shelter());
+            long next = plan.densities(counts, natural, LiveDials.of(level).getFirst().dials().shelter());
             if (next == densities) {
                 return;
             }
@@ -181,7 +196,7 @@ public final class HazeSurvey {
                 upper = replace(upper, plan.field(next, true));
                 densities = next;
                 if (VerdantDeep.LOGGER.isDebugEnabled()) {
-                    VerdantDeep.LOGGER.debug("Haze {} densities {} counts {}", plan.key, Long.toHexString(next), counts);
+                    VerdantDeep.LOGGER.debug("Haze {} densities {} counts {} natural {}", plan.key, Long.toHexString(next), counts, natural);
                 }
             } catch (IllegalArgumentException error) {
                 close();
@@ -210,19 +225,23 @@ public final class HazeSurvey {
         }
     }
 
+    /** A chunk's columns per region now and when it was first seen, before players dug there. */
+    private record Cover(int[] now, int[] natural) {}
+
     private static final class History extends SavedData {
-        final Map<String, Long2ObjectOpenHashMap<int[]>> holes = new HashMap<>();
+        final Map<String, Long2ObjectOpenHashMap<Cover>> holes = new HashMap<>();
 
         static History read(CompoundTag tag, HolderLookup.Provider registries) {
             History result = new History();
             for (String key : tag.getAllKeys()) {
-                var chunks = new Long2ObjectOpenHashMap<int[]>();
+                var chunks = new Long2ObjectOpenHashMap<Cover>();
                 ListTag list = tag.getList(key, Tag.TAG_COMPOUND);
                 for (int i = 0; i < list.size(); i++) {
                     CompoundTag entry = list.getCompound(i);
                     int[] counts = entry.getIntArray("counts");
-                    if (counts.length == HazePlan.REGIONS) {
-                        chunks.put(entry.getLong("chunk"), counts);
+                    int[] natural = entry.getIntArray("natural");
+                    if (counts.length == HazePlan.REGIONS && natural.length == HazePlan.REGIONS) {
+                        chunks.put(entry.getLong("chunk"), new Cover(counts, natural));
                     }
                 }
                 result.holes.put(key, chunks);
@@ -237,7 +256,8 @@ public final class HazeSurvey {
                 chunks.long2ObjectEntrySet().fastForEach(entry -> {
                     CompoundTag chunk = new CompoundTag();
                     chunk.putLong("chunk", entry.getLongKey());
-                    chunk.putIntArray("counts", entry.getValue());
+                    chunk.putIntArray("counts", entry.getValue().now);
+                    chunk.putIntArray("natural", entry.getValue().natural);
                     list.add(chunk);
                 });
                 tag.put(key, list);

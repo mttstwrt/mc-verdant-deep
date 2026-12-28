@@ -7,6 +7,7 @@ import dev.syrval.verdantdeep.ravine.GasFog;
 import dev.syrval.verdantdeep.ravine.HoleGas;
 import dev.syrval.volumetrics.api.field.PlacedField;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,10 +17,11 @@ import org.jetbrains.annotations.Nullable;
 final class HazePlan {
     static final int REGIONS = 8;
     private static final int STEPS = 16;
-    // The open bowl and the upper discs leave less of the nominal wall at the top.
-    private static final double MIN_COVER = 0.10;
-    private static final double FULL_LOWER = 0.45;
-    private static final double FULL_UPPER = 0.21;
+    // Shares of the rock a quarter had when first seen, so uneven natural walls all start at full haze.
+    private static final double MIN_COVER = 0.20;
+    private static final double FULL_COVER = 0.60;
+    // Below this share of the planned wall a quarter is naturally open, and too few columns to judge alone.
+    private static final double OPEN = 0.05;
     private static final double MAX_SHIFT = 0.55;
     private static final int INTACT = 0x01010101 * STEPS;
     private final GasFog fog;
@@ -108,15 +110,19 @@ final class HazePlan {
     }
 
     // Pack the eight quantised densities so a tunnel generally needs no field update or packet.
-    long densities(int[] counts, float shelter) {
+    long densities(int[] counts, int[] natural, float shelter) {
+        double whole = share(IntStream.of(counts).sum(), IntStream.of(natural).sum());
         long result = 0;
         for (int i = 0; i < REGIONS; i++) {
-            double share = counts[i] * (double) shelter / Math.max(1, full[i]);
-            double saturation = i < 4 ? FULL_LOWER : FULL_UPPER;
-            int steps = (int) Math.round(STEPS * Math.clamp((share - MIN_COVER) / (saturation - MIN_COVER), 0, 1));
+            double share = shelter * (natural[i] <= OPEN * full[i] ? whole : share(counts[i], natural[i]));
+            int steps = (int) Math.round(STEPS * Math.clamp((share - MIN_COVER) / (FULL_COVER - MIN_COVER), 0, 1));
             result |= (long) steps << (i * 8);
         }
         return result;
+    }
+
+    private static double share(int count, int natural) {
+        return count / (double) Math.max(1, natural);
     }
 
     // The pinned renderer crashes on general field programs. Use its fused fog path throughout.
