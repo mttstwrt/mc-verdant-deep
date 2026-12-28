@@ -25,7 +25,7 @@ disagree, the sources jar wins. The library's spec is the kit's `plan/research/v
 
 ## What this mod uses
 
-All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs` and `compat/HazeSurvey`:
+All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `compat/BankSpills` and `compat/HazeSurvey`:
 
 - `VolumetricsApi.owner("verdant_deep").registerPlacementRule(id, new HoleGasRule())` (`@Experimental`): a server rule.
   The library calls its placer (`start(level)`, null for a level with no ravine carve) for each chunk of a server level
@@ -34,8 +34,11 @@ All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs` and `
   loads again; the library owns those chunk placements.
 - `out.add(Source, Attachment.at(pos))` for each source: a medium, a shape relative to the anchor (`Cylinder` standing on
   it, `Sphere` centred on it), `Source.Rate`, and a `velocity` up for a `rise`. Equal sources are one instance, so a
-  payload writes each kind once. A dense disc bank's spills are such sources with a sideways `velocity`, which pushes
-  their gas over the disc edge. They are added for the bank's own chunk, so they end with the bank.
+  payload writes each kind once.
+- A dense disc bank's spills are sources with a sideways `velocity`, which pushes their gas over the disc edge. The library
+  sends a source scoped to a chunk to that chunk's players only, and a disc edge can be four chunks from the bank's own
+  chunk. So `compat/BankSpills` adds them with `owner.server(level).add` for the level, which sends each to the players
+  tracking the chunk it stands in, and closes their handles when the bank's chunk unloads.
 - `out.add(Force, ...)` with a `Toward` kind for the pull over each disc: anchored on the hole's axis (the line it pulls
   to), its region a `Cylinder` moved out over the disc, `media` the disc's gases, added for the chunk of the disc's
   middle.

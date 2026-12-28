@@ -106,7 +106,7 @@ public final class VerdantDeep {
 
     // The holes' gas is placed by the server through the gas library, a required dependency, which sends it to the players
     // near it and draws it on their clients. The library calls the rule for each chunk of a server level that loads and owns
-    // local banks and sources. HazeSurvey owns the changing chasm field.
+    // local banks and sources. HazeSurvey owns the changing chasm field, and BankSpills the mist that spills from dense banks.
     private static void registerGas() {
         VolumetricsApi.owner(MOD_ID).registerPlacementRule(id("hole_gas"), new HoleGasRule());
     }

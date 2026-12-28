@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBank> banks, List<GasFlow> flows, int dropped) {
     public static final HoleGas NONE = new HoleGas(List.of(), Optional.empty(), List.of(), List.of(), 0);
-    /** The most sources one hole places. */
+    /** The most sources one hole places. Its dense banks' spills come on top, {@link GasSettings.Spill#most()} at most for each. */
     public static final int MAX_SOURCES = 4096;
     /** The most fogs one hole places. */
     public static final int MAX_FOGS = 257;

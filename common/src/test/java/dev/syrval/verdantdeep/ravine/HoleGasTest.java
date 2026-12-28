@@ -3,6 +3,7 @@ package dev.syrval.verdantdeep.ravine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.JsonOps;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -130,5 +131,16 @@ class HoleGasTest {
             }
         }
         assertTrue(spilling > 0, "no bank spills");
+    }
+
+    // The fingers of a bank differ in rate, and the library refuses a source above its limit, which would cost the hole all its gas.
+    @Test
+    void aSpillAtTheHighestRateStaysWithinTheLibrarysLimit() throws Exception {
+        var json = RavineSettings.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, DiscThemeTest.shipped()).getOrThrow().getAsJsonObject();
+        json.getAsJsonObject("gas").getAsJsonObject("disc_fog").getAsJsonObject("spill").addProperty("rate", GasSettings.MOST_RATE);
+        RavineSettings settings = RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+        List<GasSpill> spills = gasOf(settings, DiscThemeTest.VANILLA, 0).banks().stream().flatMap(bank -> bank.spills().stream()).toList();
+        assertTrue(spills.stream().anyMatch(spill -> spill.rate() == GasSettings.MOST_RATE), "no spill reaches the limit");
+        assertTrue(spills.stream().allMatch(spill -> spill.rate() <= GasSettings.MOST_RATE), () -> "over the limit: " + spills);
     }
 }

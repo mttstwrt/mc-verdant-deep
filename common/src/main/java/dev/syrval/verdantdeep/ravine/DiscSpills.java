@@ -177,7 +177,8 @@ final class DiscSpills {
                 ground = Math.max(ground, discs.grounds().get(i).topBlockAt((int) Math.floor(x), (int) Math.floor(z)));
             }
         }
-        return new GasSpill(spill.medium(), x, ground + 1, z, radius, spill.height(), (float) (spill.rate() * share),
+        float rate = Math.min(GasSettings.MOST_RATE, (float) (spill.rate() * share));
+        return new GasSpill(spill.medium(), x, ground + 1, z, radius, spill.height(), rate,
                 (float) (Math.cos(edge.angle()) * spill.push()), (float) (Math.sin(edge.angle()) * spill.push()));
     }
 }
