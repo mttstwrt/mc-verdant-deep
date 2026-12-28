@@ -1,5 +1,6 @@
 package dev.syrval.verdantdeep.mixin;
 
+import dev.syrval.verdantdeep.compat.BankSpills;
 import dev.syrval.verdantdeep.compat.HazeSurvey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -13,9 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** The placement rule sees loads only. Observe committed edits (including /fill) and flush before the last chunk read. */
 @Mixin(ServerLevel.class)
-abstract class ServerLevelMixin implements HazeSurvey.Holder {
+abstract class ServerLevelMixin implements HazeSurvey.Holder, BankSpills.Holder {
     @Unique
     private HazeSurvey verdantDeep$survey;
+    @Unique
+    private BankSpills verdantDeep$spills;
 
     public HazeSurvey verdantDeep$survey() {
         return verdantDeep$survey;
@@ -23,6 +26,14 @@ abstract class ServerLevelMixin implements HazeSurvey.Holder {
 
     public void verdantDeep$startSurvey(HazeSurvey survey) {
         verdantDeep$survey = survey;
+    }
+
+    public BankSpills verdantDeep$spills() {
+        return verdantDeep$spills;
+    }
+
+    public void verdantDeep$startSpills(BankSpills spills) {
+        verdantDeep$spills = spills;
     }
 
     @Inject(method = "onBlockStateChange", at = @At("HEAD"))
@@ -36,6 +47,9 @@ abstract class ServerLevelMixin implements HazeSurvey.Holder {
     private void verdantDeep$unload(LevelChunk chunk, CallbackInfo ci) {
         if (verdantDeep$survey != null) {
             verdantDeep$survey.unload(chunk);
+        }
+        if (verdantDeep$spills != null) {
+            verdantDeep$spills.unload(chunk.getPos());
         }
     }
 
