@@ -1,9 +1,11 @@
 package dev.syrval.verdantdeep.compat;
 
+import dev.syrval.verdantdeep.ravine.DiscBank;
 import dev.syrval.verdantdeep.ravine.GasFlow;
 import dev.syrval.verdantdeep.ravine.GasFog;
 import dev.syrval.verdantdeep.ravine.GasShape;
 import dev.syrval.verdantdeep.ravine.GasSource;
+import dev.syrval.verdantdeep.ravine.GasSpill;
 import dev.syrval.verdantdeep.ravine.HoleGas;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.volumetrics.api.VolumetricsRegistries;
@@ -34,42 +36,33 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * One hole's gas (see {@link HoleGas}) as the gas library's inputs, sorted by the chunk each belongs to, which the library
- * scopes it to when {@link HoleGasRule} adds it there: its sources, a pull toward the hole's axis over each disc that gives off
- * gas, and its haze. Built once per hole, off the server thread; after that a chunk that loads costs one hash probe here and
- * the library's own work for each input it holds, and nothing is made per chunk. Nothing ticks: the library ends each input
- * when its chunk unloads, and sends what it holds to the players who track that chunk (the haze, a placed field, to everyone
- * in the level).
- *
- * <ul>
- *   <li>A source is scoped to the chunk of its anchor. Sources of equal definition share one {@link Source} instance, so the
- *   library's payloads write each kind of source of a hole once however many there are.</li>
- *   <li>A pull is anchored on the hole's axis, since a {@code toward} force draws to the upright line through its anchor, with
- *   its region moved out over the disc; it is scoped to the chunk of the disc's middle, so it reaches the players near the
- *   disc.</li>
- *   <li>The haze is scoped to the chunk of the hole's middle, which any player in or over a hole has loaded at the usual view
- *   distances: the cone's mouth is 45 blocks round and its cavern 136.</li>
- * </ul>
- */
+/** Chunk-scoped sources, pulls and disc banks, plus the survey plan for the independently updated chasm field. */
 final class HoleGasInputs {
-    static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0);
+    static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, 0, null);
     private static final float PULL_REACH = 6F;
     private static final float PULL_TAPER = 4F;
 
     // By ChunkPos.asLong. A hash map: a hole's inputs touch a few hundred of the thousands of chunks round it, and each chunk
     // that loads asks once.
     private final Long2ObjectMap<ChunkInputs> byChunk;
+    // By the chunk of the bank they spill from.
+    private final Long2ObjectMap<List<BankSpills.Placed>> spillsByBankChunk;
     final int sources;
     final int pulls;
     final int fogs;
+    final int spills;
     final int dropped;
+    final HazePlan haze;
 
-    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, int sources, int pulls, int fogs, int dropped) {
+    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, Long2ObjectMap<List<BankSpills.Placed>> spillsByBankChunk,
+                          int sources, int pulls, int fogs, int spills, int dropped, HazePlan haze) {
+        this.haze = haze;
         this.byChunk = byChunk;
+        this.spillsByBankChunk = spillsByBankChunk;
         this.sources = sources;
         this.pulls = pulls;
         this.fogs = fogs;
+        this.spills = spills;
         this.dropped = dropped;
     }
 
@@ -90,16 +83,26 @@ final class HoleGasInputs {
             chunks.computeIfAbsent(chunkOf(flow.x(), flow.z()), key -> new Building()).add(pull, Attachment.at(new Vec3(hole.x(), flow.y(), hole.z())));
         }
         int fogs = 0;
-        for (GasFog fog : gas.fogs()) {
+        int spills = 0;
+        Long2ObjectOpenHashMap<List<BankSpills.Placed>> spillsByBankChunk = new Long2ObjectOpenHashMap<>();
+        for (DiscBank bank : gas.banks()) {
+            GasFog fog = bank.fog();
             if (fog.bottomDensity() > 0 || fog.topDensity() > 0) {
-                // The field uses world coordinates; its lifetime belongs to its centre chunk.
-                chunks.computeIfAbsent(chunkOf(fog.x(), fog.z()), key -> new Building()).add(fieldOf(fog), Attachment.at(Vec3.ZERO));
+                // The field uses world coordinates; its lifetime belongs to its centre chunk, and its spills last as long as it does.
+                long centre = chunkOf(fog.x(), fog.z());
+                chunks.computeIfAbsent(centre, key -> new Building()).add(fieldOf(fog), Attachment.at(Vec3.ZERO));
                 fogs++;
+                for (GasSpill spill : bank.spills()) {
+                    spillsByBankChunk.computeIfAbsent(centre, key -> new ArrayList<>())
+                            .add(new BankSpills.Placed(sourceOf(spill), Attachment.at(new Vec3(spill.x(), spill.y(), spill.z()))));
+                    spills++;
+                }
             }
         }
         Long2ObjectOpenHashMap<ChunkInputs> byChunk = new Long2ObjectOpenHashMap<>(chunks.size());
         chunks.forEach((key, building) -> byChunk.put((long) key, building.build()));
-        return new HoleGasInputs(byChunk, gas.sources().size(), gas.flows().size(), fogs, gas.dropped());
+        return new HoleGasInputs(byChunk, spillsByBankChunk, gas.sources().size(), gas.flows().size(), fogs, spills, gas.dropped(),
+                gas.haze().map(HazePlan::new).orElse(null));
     }
 
     /** How many chunks hold some of it. */
@@ -127,6 +130,11 @@ final class HoleGasInputs {
         }
     }
 
+    /** The spills of the banks {@link #placeIn} adds for the chunk. */
+    List<BankSpills.Placed> spillsOf(ChunkPos bankChunk) {
+        return spillsByBankChunk.getOrDefault(bankChunk.toLong(), List.of());
+    }
+
     private static Source sourceOf(GasSource source) {
         Field shape = switch (source.shape()) {
             case GasShape.Cylinder cylinder -> new Cylinder(Vec3.ZERO, cylinder.height(), cylinder.radius());
@@ -136,9 +144,14 @@ final class HoleGasInputs {
         return source.rise() == 0 ? made : made.withVelocity(new Vec3(0, source.rise(), 0));
     }
 
+    private static Source sourceOf(GasSpill spill) {
+        Field shape = new Cylinder(Vec3.ZERO, spill.height(), spill.radius());
+        return Source.of(medium(spill.medium()), shape, new Source.Rate(spill.rate())).withVelocity(new Vec3(spill.pushX(), 0, spill.pushZ()));
+    }
+
     // inside(the round shape, thinning over its edge) times its profile up the height, which the library draws in one step: by
     // the same share each block from the bottom density to the top one, or evenly where either is 0.
-    private static PlacedField fieldOf(GasFog fog) {
+    static PlacedField fieldOf(GasFog fog) {
         float bottom = (float) fog.y();
         float top = bottom + fog.height();
         Field profile;

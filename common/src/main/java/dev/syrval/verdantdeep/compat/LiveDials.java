@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
 
-/** Hives and spider nests are planned after the terrain. Both dials can change on the server thread while a level runs. */
+/** Hive, spider nest and shelter dials can change on the server thread while a level runs. */
 public final class LiveDials {
     private final RavineCarve carve;
     // As the level's files have them, before any dial: each turn starts from these.
@@ -37,12 +37,17 @@ public final class LiveDials {
         return dials;
     }
 
-    /** Turns the live dials for the chunks made from now on. An error, if the settings it gives do not hold, changes nothing. */
-    DataResult<RavineSettings> turn(float beehives, float spiderNests) {
-        Dials turned = dials.withLive(beehives, spiderNests);
-        return turned.applyTo(loaded, growthGroups).ifSuccess(settings -> {
+    DataResult<Dials> turn(Dials desired) {
+        Dials turned = dials.withLive(desired.beehives(), desired.spiderNests(), desired.shelter());
+        // A haze adjustment needs neither a settings round trip nor a rebuild of cached disc layouts.
+        if (turned.beehives() == dials.beehives() && turned.spiderNests() == dials.spiderNests()) {
+            dials = turned;
+            return DataResult.success(turned);
+        }
+        return turned.applyTo(loaded, growthGroups).map(settings -> {
             carve.turnLiveDials(settings, pieces.apply(settings));
             dials = turned;
+            return turned;
         });
     }
 }

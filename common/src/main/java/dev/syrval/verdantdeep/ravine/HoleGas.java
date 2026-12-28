@@ -12,17 +12,18 @@ import net.minecraft.resources.ResourceLocation;
  * Where one hole gives off gas: from its discs, as each theme lists (see {@link DiscTheme.Gas}), at its falls and springs, and
  * over its cavern's floor, and the fog that fills its air (see {@link GasSettings}). It is worked out from the same hashes and
  * shapes as the rest of the hole, not from the world's blocks, so a source may stand where a player has since built; the gas
- * library only feeds the open cells it finds.
+ * library only feeds the open cells it finds. The broad haze is a maximum, reduced by the server from live rock samples.
  *
  * @param sources the hole's sources, at most {@link #MAX_SOURCES}
- * @param fogs    the hole's fogs, at most {@link #MAX_FOGS}
+ * @param haze    the broad field and the wall it depends on
+ * @param banks   the mist over each underground disc, with the spills of the dense ones
  * @param flows   where the gas on the hole's discs drifts toward its axis, one per disc with theme gas or a simulated bank, at most
  *                {@link #MAX_FLOWS}
  * @param dropped how many more sources there were, left out so that what a hole places stays bounded
  */
-public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> flows, int dropped) {
-    public static final HoleGas NONE = new HoleGas(List.of(), List.of(), List.of(), 0);
-    /** The most sources one hole places. */
+public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBank> banks, List<GasFlow> flows, int dropped) {
+    public static final HoleGas NONE = new HoleGas(List.of(), Optional.empty(), List.of(), List.of(), 0);
+    /** The most sources one hole places. Its dense banks' spills come on top, {@link GasSettings.Spill#most()} at most for each. */
     public static final int MAX_SOURCES = 4096;
     /** The most fogs one hole places. */
     public static final int MAX_FOGS = 257;
@@ -43,49 +44,57 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
 
     public HoleGas {
         sources = List.copyOf(sources);
-        fogs = List.copyOf(fogs);
+        banks = List.copyOf(banks);
         flows = List.copyOf(flows);
         if (flows.size() > MAX_FLOWS) {
             throw new IllegalArgumentException("A hole has at most " + MAX_FLOWS + " flows, got " + flows.size());
         }
-        if (fogs.size() > MAX_FOGS) {
-            throw new IllegalArgumentException("A hole has at most " + MAX_FOGS + " fogs, got " + fogs.size());
+        if (banks.size() + (haze.isPresent() ? 1 : 0) > MAX_FOGS) {
+            throw new IllegalArgumentException("A hole has at most " + MAX_FOGS + " fogs, got " + banks.size());
         }
     }
 
     static HoleGas of(RavineSettings settings, RavineBounds bounds, RavineCell cell, CellDiscs discs) {
         List<GasSource> found = new ArrayList<>();
-        List<GasFog> fogs = new ArrayList<>();
+        List<DiscBank> banks = new ArrayList<>();
         // The hole's own first: there are few of them, and a cap that bites takes the last of the themes' many.
         float surfaceRate = settings.dressing().gas().map(GasSettings::surfaceRate).orElse(1F);
+        Optional<Haze> haze = settings.dressing().gas().flatMap(GasSettings::fog)
+                .filter(fog -> fog.bottomDensity() > 0 || fog.topDensity() > 0)
+                .map(fog -> haze(settings, bounds, cell, fog));
         settings.dressing().gas().ifPresent(gas -> {
-            gas.fog().ifPresent(fog -> fogs.add(fromFog(settings, fog, bounds, cell)));
             gas.falls().ifPresent(falls -> fromFalls(falls, discs, surfaceRate, found));
             gas.springs().ifPresent(springs -> fromSprings(springs, discs, surfaceRate, found));
             fromCavern(settings, gas.cavern(), bounds, cell, found);
         });
         fromThemes(settings, cell, discs, surfaceRate, found);
-        List<GasFlow> flows = fromDiscs(bounds, cell, discs, settings.dressing().gas().flatMap(GasSettings::discFog),
-                settings.dressing().gas().map(GasSettings::pullSpeed).orElse(0.4F), fogs);
+        List<GasFlow> flows = fromDiscs(settings, bounds, cell, discs, settings.dressing().gas().flatMap(GasSettings::discFog),
+                settings.dressing().gas().map(GasSettings::pullSpeed).orElse(0.4F), banks);
         int dropped = Math.max(0, found.size() - MAX_SOURCES);
-        return new HoleGas(found.subList(0, found.size() - dropped), fogs, flows, dropped);
+        return new HoleGas(found.subList(0, found.size() - dropped), haze, banks, flows, dropped);
     }
 
     // A disc's simulated bank shares the pull already used by its theme's gas. Drawing the bank and the force together
     // keeps them in the same chunk and ties the force to the same deterministic roll.
     private static List<GasFlow> fromDiscs(
-            RavineBounds bounds, RavineCell cell, CellDiscs discs, Optional<GasSettings.DiscFog> fog, float speed, List<GasFog> fogs) {
+            RavineSettings settings, RavineBounds bounds, RavineCell cell, CellDiscs discs, Optional<GasSettings.DiscFog> fog, float speed,
+            List<DiscBank> banks) {
         List<Disc> all = discs.layout().discs();
         List<GasFlow> flows = new ArrayList<>();
+        Optional<DiscSpills> spills = fog.flatMap(GasSettings.DiscFog::spill).map(spill -> new DiscSpills(spill, settings, bounds, cell, discs));
         for (int i = 0; i < all.size(); i++) {
             Disc disc = all.get(i);
             Optional<DiscTheme> theme = discs.themes().get(i);
             var media = new LinkedHashSet<ResourceLocation>();
             theme.ifPresent(found -> found.gas().forEach(gas -> media.add(gas.medium())));
-            if (fog.isPresent() && fogs.size() < MAX_FOGS && !discs.layout().isSurface(disc)
+            if (fog.isPresent() && banks.size() < MAX_FOGS - 1 && !discs.layout().isSurface(disc)
                     && theme.filter(DiscTheme::holdsLava).isEmpty()) {
-                GasFog bank = discFog(fog.get(), bounds, cell, disc, i);
-                fogs.add(bank);
+                boolean drawnDense = isDense(fog.get(), bounds, cell, disc, i);
+                List<GasSpill> spill = drawnDense && spills.isPresent() ? spills.get().of(i) : List.of();
+                // Every dense bank spills, so a disc closed in by the wall all round has ordinary mist.
+                boolean dense = drawnDense && (spills.isEmpty() || !spill.isEmpty());
+                GasFog bank = discFog(fog.get(), cell, disc, i, dense);
+                banks.add(new DiscBank(bank, dense, spill));
                 if (bank.simulated()) {
                     media.add(bank.medium());
                 }
@@ -99,10 +108,13 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
     }
 
     // Independent hashes keep the ordinary thickness and rare bank selection stable across reloads.
-    private static GasFog discFog(GasSettings.DiscFog fog, RavineBounds bounds, RavineCell cell, Disc disc, int index) {
+    private static boolean isDense(GasSettings.DiscFog fog, RavineBounds bounds, RavineCell cell, Disc disc, int index) {
         double depth = Math.clamp((bounds.topY() - disc.floor()) / (bounds.topY() - bounds.floorY()), 0, 1);
         double chance = fog.shallowChance() + depth * (fog.deepChance() - fog.shallowChance());
-        boolean dense = RavineCells.unit(cell.hash(), DISC_FOG_HASH_BASE + 2 * index) < chance;
+        return RavineCells.unit(cell.hash(), DISC_FOG_HASH_BASE + 2 * index) < chance;
+    }
+
+    private static GasFog discFog(GasSettings.DiscFog fog, RavineCell cell, Disc disc, int index, boolean dense) {
         double draw = RavineCells.unit(cell.hash(), DISC_FOG_HASH_BASE + 2 * index + 1);
         float density = dense ? fog.denseDensity() * (float) (0.7 + 0.3 * draw)
                 : (float) (fog.minDensity() + draw * (fog.maxDensity() - fog.minDensity()));
@@ -207,6 +219,30 @@ public record HoleGas(List<GasSource> sources, List<GasFog> fogs, List<GasFlow> 
     // What share of its rate a source on a disc gives: less on a surface disc.
     private static float rateOn(CellDiscs discs, int disc, float surfaceRate) {
         return discs.layout().isSurface(discs.layout().discs().get(disc)) ? surfaceRate : 1;
+    }
+
+    /**
+     * Sample below the open bowl and above the city floor. The drawn cone extends past both. The hole answers only for the
+     * chunks of its own cell, {@code cellSize} blocks wide, so rock beyond it is left out.
+     */
+    public record Haze(GasFog fog, int floor, int ceiling, List<Double> wallRadii, int cellSize) {
+        public static final int COLUMN_HEIGHT = 12;
+        public static final int STRIDE = 4;
+    }
+
+    private static Haze haze(RavineSettings settings, RavineBounds bounds, RavineCell cell, GasSettings.Fog fog) {
+        GasFog shape = fromFog(settings, fog, bounds, cell);
+        double roof = settings.cone().map(cone -> ConeShape.entranceFloor(cone, bounds, cell))
+                .orElse((double) bounds.floorY() + settings.cavernHeight());
+        int ceiling = (int) Math.min(roof, shape.y() + shape.height());
+        List<Double> walls = new ArrayList<>();
+        int y = bounds.floorY() + 1;
+        // A cavern lower than a column still has rock round it: the first columns then stand through its roof.
+        do {
+            walls.add(settings.cone().isPresent() ? wallAt(settings, settings.cone().get(), bounds, y) : (double) settings.cavernRadius());
+            y += Haze.STRIDE;
+        } while (y + Haze.COLUMN_HEIGHT < ceiling);
+        return new Haze(shape, bounds.floorY(), ceiling, List.copyOf(walls), settings.cellSize());
     }
 
     // Of a cone, from round its base and the cavern at the floor to round its mouth at the top, or to its above_entrance over

@@ -3959,7 +3959,8 @@
       "shallow_chance": 0.08,
       "deep_chance": 0.45,
       "height": 9,
-      "sharp": { "medium": "verdant_deep:sharp_mist", "chance": 0.25 }
+      "sharp": { "medium": "verdant_deep:sharp_mist", "chance": 0.25 },
+      "spill": { "medium": "verdant_deep:spilling_mist", "spacing": 13, "most": 5, "inset": 1, "radius": 2.5, "height": 2, "rate": 0.9, "push": 1.5 }
     }
   },
   "sun": {

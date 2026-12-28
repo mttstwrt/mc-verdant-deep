@@ -1,0 +1,17 @@
+{
+  "_note": "What a dense disc bank spills over its disc edge. Motion is the Volumetrics disc mist recipe's (VOL-099): it sinks, gathers and thins out on the way down. Colour follows dense_mist, which it falls out of. Tune live with /volumetrics tune medium verdant_deep:spilling_mist <path> <value>.",
+  "motion": { "diffusion": 0.25, "decay": 0.075, "drift": { "y": -1.8 } },
+  "optics": {
+    "extinction": 1.0,
+    "albedo": "#D8E4E0",
+    "phase": { "forward": 0.5, "back": -0.25, "blend": 0.25 },
+    "emission": { "strength": 0.04 },
+    "ambient": 1.0,
+    "lamps": 0.8
+  },
+  "detail": {
+    "wisps": { "scale": 0.16, "speed": 1.4, "strength": 0.8 },
+    "edge": { "preset": "volumetrics:billowing", "threshold": 0.025, "fill": 0.1 },
+    "flow": { "strength": 0.8 }
+  }
+}

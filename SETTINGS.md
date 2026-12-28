@@ -8,11 +8,11 @@ How to tune the holes, the basilisk and the curse. Words follow the [project glo
 - **Single plants:** what one plant is made of (a vine's length, a cap's width) is its own file under `worldgen/configured_feature/disc/`.
 - **Gas:** each gas type is a file under `data/verdant_deep/volumetrics/medium/`. Where gas comes from is the `gas` block of `carve.json`.
 - **Checking what is live:** the log lines `Ravine settings:`, `Roots:`, `Falls:`, `Dials:` and `Curse:` at world load show the values in use. A value outside its range fails the load with a message that names it.
-- **Only new chunks change.** In an explored world, new ground meets old at a seam.
+- **Terrain changes apply to new chunks.** In an explored world, new ground meets old at a seam.
 
 ## Dials
 
-For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads. `beehives` and `spider_nests` can also be turned while the world runs, with `/abyss dial`.
+For more or less of a thing without editing `carve.json`. The file is `config/verdant_deep.json` in the game's folder (in Prism, the instance's `.minecraft/config`; on a server, beside `server.properties`). The mod writes it the first time a world loads, with every dial at 1. 0 is none, 1 is as shipped, 2 is twice as much; `holes` goes from 0 to 1 and the rest from 0 to 10. It is read when a world loads. `beehives`, `spider_nests` and `shelter` can also be turned while the world runs, with `/abyss dial`.
 
 | Dial | What it turns |
 |---|---|
@@ -23,6 +23,8 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 | `spider_nests` | at 1, each hole tries for two under discs and two in the wall. The number scales with the dial and depends on room. 0 removes both kinds. The small nest troves have their own dial below |
 | `hoards`, `nests` | the weight of trove kinds in those groups |
 | `rough_ground` | how much of a disc's top has mounds and outcrops. Terrace pools stay |
+| `haze` | the chasm haze density when the world loads |
+| `shelter` | how much each column of rock contributes to chasm haze. Lower it to clear the air with a smaller breach. At 0 the chasm haze disappears. Disc mist is independent |
 | `sun` | how far out from under the hole's mouth sun-fed growth reaches. On a surface shelf sun-fed growth (its trees) grows wherever the sky is open over the ground instead |
 | `growth.lights`, `growth.giants`, `growth.rim` | how often the plants in the tag `#verdant_deep:dial/<name>` grow |
 | `themes.<biome id>` | that theme's weight |
@@ -35,17 +37,29 @@ A dial at 0 removes entries from a growth list, which moves the plants listed af
 |---|---|
 | `/abyss stats` | what the hole you are in holds |
 | `/abyss audit <x1> <z1> <x2> <z2>` | writes what generation planned for the discs in those chunks, with spider nests (position, pool and rotation), the holes' wild beehives (theme, position and loot table), the blocks of the hole's roots, a list of each hole's falls and the layers they start and land on, the large shapes in its wall (centre, width, height, depth and floor), the ruins in its alcoves (kind, pieces, how many discs across the hole have a clear line to it and the nearest such place), the biome, temperature and precipitation outside each few blocks of its rim with what may hang there (`rim`) and the boxes of its city's pieces, to `verdant_deep_audit/` beside the server's files, to compare with a saved world. Loads no chunks |
-| `/abyss dial` | shows both live dials. Use `/abyss dial spider_nests <value>` or `/abyss dial beehives <value>` for new chunks. Spider nests keep clear of hives, so changing hives can move a planned spider nest. The game settles what stands in a chunk while it is up to 8 chunks beyond the finished land, so structures that near to explored land may already be settled |
-| `/abyss dial save`, `reload`, `reset` | saves both live dials to `config/verdant_deep.json` and leaves the rest of the file as it is, reads both from there again, or resets both to 1 without touching the file |
+| `/abyss dial` | shows the live dials. Use `/abyss dial shelter <value>` to change haze in loaded holes. Use `/abyss dial spider_nests <value>` or `/abyss dial beehives <value>` for new chunks. Spider nests keep clear of hives, so changing hives can move a planned spider nest. The game settles what stands in a chunk while it is up to 8 chunks beyond the finished land, so structures that near to explored land may already be settled |
+| `/abyss dial save`, `reload`, `reset` | saves all live dials to `config/verdant_deep.json` and leaves the rest of the file as it is, reads them from there again, or resets them to 1 without touching the file |
 | `/abyss basilisk` | lists the basilisk values; `<name>` explains one, `<name> <value>` sets it for every basilisk at once |
 | `/abyss basilisk save`, `reload`, `reset` | writes the values to `config/verdant_deep_basilisk.json`, reads the file again, or goes back to the shipped values without touching the file |
 | `/volumetrics tune medium verdant_deep:<gas type> <setting> <value>` | tunes a gas type live. Copy the result into its file under `volumetrics/medium/` |
+
+## Chasm haze
+
+A narrow tunnel has little effect. Each quarter of the chasm, in each of two height bands below the bowl, is compared with the rock it had when the server first saw it. With 60% or more of that rock left the haze is full, and at 20% it is gone. Open a side of the chasm and the haze draws back from there first. Openings on opposite sides leave a narrow column in the middle, and it goes with the last of the rock. The server samples rock every four blocks. Five solid samples three blocks apart up a column count towards it. A single roof or pillar is too little. Rebuilding thick walls inside the old outline brings haze back.
+
+Unvisited terrain counts as intact. After visiting a chunk the server keeps its first and last readings with the world, including when that chunk unloads. In a world explored before this version, the first reading is the terrain as it stands on the next visit, so earlier digging counts as natural. An edit that bypasses ordinary Minecraft block updates appears on the next chunk load. The survey is approximate and does not keep enclosed rooms clear.
 
 ## Jungle steam
 
 The ground and water of jungle discs, which only grow inside the hole, give off `verdant_deep:steam`. It rises at 2 blocks per second and turns into `verdant_deep:mist` at `converts.0.rate`, 2.0 by default. On a seed-11 disc, steam was about half of the plume at the ground, a sixth of it 8 blocks up and gone 16 blocks up. It turns more slowly near the ground, where the air is already full of mist. The transition follows each disc's ground because it depends on time, not on a world height as the library's `above` setting would.
 
 For a taller column of steam, try `/volumetrics tune medium verdant_deep:steam converts.0.rate 1.2`. At 0.55 steam never fully turned into mist. Use `/volumetrics tune medium verdant_deep:steam save` to keep the change or `/volumetrics tune medium verdant_deep:steam reset` to restore the defaults.
+
+## Mist over the disc edge
+
+A disc whose mist was drawn dense also spills it over its disc edge, in up to `most` fingers about `spacing` blocks apart. The first stand on the side that faces the middle of the hole. These and the size of each finger are in `gas.disc_fog.spill` of `carve.json`. Without that block the mist stays on the disc. A finger needs open air below the edge. Roots and leaves can hold one back, so a disc with fewer than three clear places also uses its next best ones. A disc closed in by the wall on every side has nowhere to spill and gets ordinary mist instead of dense mist.
+
+How the mist falls and how thick it looks is the gas type `verdant_deep:spilling_mist`. Try `/volumetrics tune medium verdant_deep:spilling_mist optics.extinction 0.5` for thinner falls (1.0 as shipped), and `motion.decay` for how soon they thin out: lower reaches further down. The server's debug log lists each hole's dense banks with their spills.
 
 ## The basilisk
 
@@ -116,7 +130,7 @@ The `curse` block of `carve.json`. Each player inside a hole has a depth they ar
 | `roots` | how many great and crossing roots, how thick, how they wind, and their wood |
 | `falls` | how many falls (at most: each needs a lower disc to land on, with its way down clear of roots, ruins and the city), their width, the smallest drop, plunge pools, how far a cascade runs (`chain`, `max_steps`), wide falls (`curtain`), springs, and the short cascades added between the surface discs and the lowest layer (`short_cascades`: how many, how wide, and the chance that one has a second fall). Water from higher up never lands on the lowest layer of discs |
 | `wall_bowls` | what happens to the terrain's water and lava where the wall cuts into it |
-| `gas` | the haze, spray at the falls, mist at springs and over discs, cavern mist, and how gas drifts towards the middle |
+| `gas` | the haze, spray at the falls, mist at springs and over discs, how dense disc mist rolls over the disc edge (`disc_fog.spill`), cavern mist, and how gas drifts towards the middle |
 | `sun` | how far sun-fed growth reaches from under the mouth; a surface shelf's sun is the open sky |
 | `environment` | biomes no hole opens in, and the cavern's biome |
 | `curse` | see above |
@@ -132,6 +146,7 @@ A `ravine` block in place of `cone` still gives the old long ravine, which is no
 | The disc edge is so overgrown its layers are hidden | `every` of `rim_vines`, `rim_leaves`, `rim_roots` | up |
 | A disc is too thick to walk through | the theme's `wildness.max` | down to 1 or less |
 | Every disc of a theme looks alike | `wildness` | `min` and `max` further apart |
+| Mist falling off the discs hides too much, or is hardly there | `rate` and `most` of `gas.disc_fog.spill` | down for less, up for more. See [Mist over the disc edge](#mist-over-the-disc-edge) |
 | Too few spider nests | `spider_nests` | raise it for more. Look for webbed landings under discs or in the wall. Use `/locate structure verdant_deep:spider_nests` to find a nearby nest |
 | Wild beehives are never met, or everywhere | the `beehives` dial; for one theme, `beehives.chance` and `every` | chance up, or `every` down, for more. Hives stand last, in the room that ruins, troves and falls leave. Jungle discs leave little, so its chance is already 1, and a higher dial gives each disc more hives to try for. `/locate structure verdant_deep:disc_beehives` finds one |
 | Giants are never met, or everywhere | `every` of `giant_*` and `glow_bulb*` | down for more, up for fewer |

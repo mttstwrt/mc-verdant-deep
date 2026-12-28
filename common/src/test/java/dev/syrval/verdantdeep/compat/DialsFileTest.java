@@ -32,7 +32,7 @@ class DialsFileTest {
 
         assertTrue(read.isNeutral());
         assertEquals(
-                List.of("about", "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "sun",
+                List.of("about", "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "shelter", "sun",
                         "growth", "themes"),
                 List.copyOf(file.keySet()));
         assertEquals(GROWTH, file.getAsJsonObject("growth").keySet());
@@ -69,9 +69,9 @@ class DialsFileTest {
         // What else the file has stays, names that mean nothing here among it.
         Files.writeString(folder.resolve(DialsFile.NAME), "{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}}");
         assertEquals(Optional.of(1F), DialsFile.readLive(folder).map(Dials::beehives), "a dial left out is at 1");
-        assertTrue(DialsFile.saveLive(folder, Dials.NEUTRAL.withLive(2.5F, 3)));
+        assertTrue(DialsFile.saveLive(folder, Dials.NEUTRAL.withLive(2.5F, 3, 0.75F)));
         assertEquals(Optional.of(3F), DialsFile.readLive(folder).map(Dials::spiderNests));
-        assertEquals(JsonParser.parseString("{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}, \"beehives\": 2.5, \"spider_nests\": 3}"), written(folder));
+        assertEquals(JsonParser.parseString("{\"roots\": 0.5, \"mine\": \"kept\", \"growth\": {\"of_another_pack\": 3}, \"beehives\": 2.5, \"spider_nests\": 3, \"shelter\": 0.75}"), written(folder));
 
         Files.writeString(folder.resolve(DialsFile.NAME), "{ \"roots\": ");
         assertFalse(DialsFile.saveLive(folder, Dials.NEUTRAL));
