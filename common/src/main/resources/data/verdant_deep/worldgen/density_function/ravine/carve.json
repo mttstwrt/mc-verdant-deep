@@ -4006,6 +4006,10 @@
     }
   },
   "spider_nests": 2,
+  "wall_ruins": {
+    "share": 0.25,
+    "least": 2
+  },
   "rock_bands": [
     { "depth": 0.16, "half_height": 3, "stone": { "Name": "minecraft:calcite" } },
     { "depth": 0.50, "half_height": 3, "stone": { "Name": "minecraft:granite" } },

@@ -16,6 +16,7 @@ import dev.syrval.verdantdeep.ravine.FallSummary;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.verdantdeep.ravine.RimPlantSummary;
 import dev.syrval.verdantdeep.ravine.RuinSite;
+import dev.syrval.verdantdeep.ravine.WallRuinSummary;
 import dev.syrval.verdantdeep.ravine.WallShapeSummary;
 import java.io.IOException;
 import java.io.Writer;
@@ -44,7 +45,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * {@code /abyss audit <x1> <z1> <x2> <z2>}: writes what generation planned for the discs of the chunks those columns touch to
  * {@code verdant_deep_audit/} beside the server's files, for comparing with a saved world. Per chunk: the blocks given a disc's
  * material, the ground over platforms, the blocks of the hole's roots, each column of disc water, each fall's still and
- * falling water, and the places tried for the hole's springs; with the discs, the falls, the wild beehives, the large shapes in the wall,
+ * falling water, and the places tried for the hole's springs; with the discs, the falls, the wild beehives, the large shapes in the wall and the ruins in its alcoves,
  * the shapes in the entrance's slope, the biomes round the rim with what may hang under it, and the boxes of the buildings of each
  * hole met. It reads the footprint alone, so it needs no chunk loaded and generates none, and it runs on a background thread, since a
  * hole is a few hundred chunks of planning.
@@ -115,6 +116,7 @@ public final class AbyssAuditCommand {
                 List<RuinSite> nests = new ArrayList<>();
                 List<BeehiveSummary> beehives = new ArrayList<>();
                 List<WallShapeSummary> wallShapes = new ArrayList<>();
+                List<WallRuinSummary> wallRuins = new ArrayList<>();
                 List<EntranceShapeSummary> entranceShapes = new ArrayList<>();
                 List<RimPlantSummary> rimPlants = new ArrayList<>();
                 Set<BoundingBox> buildings = new LinkedHashSet<>();
@@ -130,6 +132,7 @@ public final class AbyssAuditCommand {
                         if (met) {
                             beehives.addAll(footprint.beehivesAt(cx << 4, cz << 4));
                             wallShapes.addAll(footprint.wallShapesAt(cx << 4, cz << 4));
+                            wallRuins.addAll(footprint.wallRuinsAt(cx << 4, cz << 4));
                             entranceShapes.addAll(footprint.entranceShapesAt(cx << 4, cz << 4));
                             rimPlants.addAll(footprint.rimPlantsAt(cx << 4, cz << 4));
                             buildings.addAll(footprint.buildingsAt(cx << 4, cz << 4));
@@ -213,6 +216,11 @@ public final class AbyssAuditCommand {
                     json.endObject();
                 }
                 json.endArray();
+                json.name("wall_ruins").beginArray();
+                for (WallRuinSummary ruin : wallRuins) {
+                    wallRuin(ruin, json);
+                }
+                json.endArray();
                 json.name("entrance_shapes").beginArray();
                 for (EntranceShapeSummary shape : entranceShapes) {
                     json.beginObject();
@@ -256,6 +264,27 @@ public final class AbyssAuditCommand {
         } catch (IOException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
+    }
+
+    private static void wallRuin(WallRuinSummary ruin, JsonWriter json) throws IOException {
+        json.beginObject();
+        json.name("hole").beginArray().value(ruin.holeX()).value(ruin.holeZ()).endArray();
+        json.name("alcove").value(ruin.alcove());
+        json.name("kind").value(ruin.kind());
+        json.name("pieces").beginArray();
+        for (RuinSite piece : ruin.pieces()) {
+            json.beginObject();
+            json.name("x").value(piece.x());
+            json.name("y").value(piece.y());
+            json.name("z").value(piece.z());
+            json.name("pool").value(piece.pool().location().toString());
+            json.name("rotation").value(piece.rotation().orElseThrow().name());
+            json.endObject();
+        }
+        json.endArray();
+        json.name("seen_from").value(ruin.seenFrom());
+        json.name("nearest_view").beginArray().value(ruin.viewX()).value(ruin.viewY()).value(ruin.viewZ()).endArray();
+        json.endObject();
     }
 
     // The last fall of a cascade has no "next".

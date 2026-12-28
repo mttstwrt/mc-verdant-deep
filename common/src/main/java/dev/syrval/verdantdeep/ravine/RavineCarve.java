@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.biome.Biome;
@@ -251,6 +252,16 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     public List<WallShapeSummary> wallShapesAt(int x, int z) {
         return settings.cone().flatMap(cone -> holeAt(x, z).map(hole ->
                 discsOf(hole).walls().summaries(settings, cone, hole.bounds(), hole.cell()))).orElse(List.of());
+    }
+
+    /** The ruins in the alcoves of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
+    public List<WallRuinSummary> wallRuinsAt(int x, int z) {
+        return holeAt(x, z).map(hole -> discsOf(hole).wallRuins().summaries(hole.cell())).orElse(List.of());
+    }
+
+    /** Whether the piece of a wall ruin placed from {@code corner} may have a block here (see {@link WallRuins#holds}). */
+    public boolean holdsWallRuinAt(BlockPos corner, int x, int y, int z) {
+        return holeAt(x, z).map(hole -> discsOf(hole).wallRuins().holds(corner, x, y, z)).orElse(false);
     }
 
     /** The shapes in the slope of the entrance bowl of the hole whose cell holds {@code (x, z)}, or none outside a hole. */
@@ -617,8 +628,13 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
      * answered without building the hole's discs.
      */
     public List<RuinSite> sitesIn(DiscSites which, int minX, int minZ) {
-        if (which == DiscSites.SPIDER_NESTS ? sites.current().dressing().spiderNests() == 0
-                : sites.current().discThemes().stream().allMatch(theme -> which.of(theme).isEmpty())) {
+        RavineSettings current = sites.current();
+        boolean none = switch (which) {
+            case SPIDER_NESTS -> current.dressing().spiderNests() == 0;
+            case WALL_RUINS -> current.dressing().wallRuins().isEmpty();
+            case RUINS, TROVES, BEEHIVES -> current.discThemes().stream().allMatch(theme -> which.of(theme).isEmpty());
+        };
+        if (none) {
             return List.of();
         }
         return holeAt(minX, minZ)

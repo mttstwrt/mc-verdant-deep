@@ -1,0 +1,13 @@
+{
+  "placement": {
+    "type": "verdant_deep:disc_ruins",
+    "sites": "wall_ruins",
+    "salt": 1094861645
+  },
+  "structures": [
+    {
+      "structure": "verdant_deep:wall_ruins",
+      "weight": 1
+    }
+  ]
+}
