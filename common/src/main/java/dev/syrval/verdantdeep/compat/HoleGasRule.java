@@ -1,6 +1,7 @@
 package dev.syrval.verdantdeep.compat;
 
 import dev.syrval.verdantdeep.VerdantDeep;
+import dev.syrval.verdantdeep.ravine.DiscBank;
 import dev.syrval.verdantdeep.ravine.HoleGas;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.volumetrics.api.VolumetricsApi;
@@ -104,8 +105,14 @@ public final class HoleGasRule implements PlacementRule {
     }
 
     private static void log(RavineFootprint.HoleGasAt hole, HoleGasInputs made, long nanos) {
-        VerdantDeep.LOGGER.info("The hole at ({}, {}) places {} gas sources, {} pulls and {} disc banks in {} chunks (worked out in {} ms)",
-                (int) hole.x(), (int) hole.z(), made.sources, made.pulls, made.fogs, made.chunks(), nanos / 1_000_000);
+        VerdantDeep.LOGGER.info("The hole at ({}, {}) places {} gas sources, {} pulls and {} disc banks with {} spills in {} chunks (worked out in {} ms)",
+                (int) hole.x(), (int) hole.z(), made.sources, made.pulls, made.fogs, made.spills, made.chunks(), nanos / 1_000_000);
+        for (DiscBank bank : hole.gas().banks()) {
+            if (bank.dense()) {
+                VerdantDeep.LOGGER.debug("Dense bank of {} on the disc at ({}, {}, {}), radius {}: {} spills {}", bank.fog().medium(),
+                        bank.fog().x(), bank.fog().y() + 1, bank.fog().z(), bank.fog().bottomRadius(), bank.spills().size(), bank.spills());
+            }
+        }
         if (made.dropped > 0) {
             VerdantDeep.LOGGER.warn("That hole has {} more gas sources than the {} placed; its themes spread gas too thickly",
                     made.dropped, HoleGas.MAX_SOURCES);

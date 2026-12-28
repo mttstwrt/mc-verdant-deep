@@ -119,4 +119,16 @@ class HoleGasTest {
         assertTrue(gas.dropped() > 0, "nothing dropped");
     }
 
+    /** The owner's rule: every dense bank rolls over its disc's edge, and no other mist does. */
+    @Test
+    void everyDenseBankSpillsAndNoOther() throws Exception {
+        int spilling = 0;
+        for (int cellZ = 0; cellZ < 3; cellZ++) {
+            for (DiscBank bank : gasOf(DiscThemeTest.shipped(), DiscThemeTest.VANILLA, cellZ).banks()) {
+                assertEquals(!bank.fog().medium().equals(MIST), !bank.spills().isEmpty(), () -> "the bank " + bank);
+                spilling += bank.spills().isEmpty() ? 0 : 1;
+            }
+        }
+        assertTrue(spilling > 0, "no bank spills");
+    }
 }

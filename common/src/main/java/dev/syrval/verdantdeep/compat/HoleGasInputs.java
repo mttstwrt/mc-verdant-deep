@@ -1,9 +1,11 @@
 package dev.syrval.verdantdeep.compat;
 
+import dev.syrval.verdantdeep.ravine.DiscBank;
 import dev.syrval.verdantdeep.ravine.GasFlow;
 import dev.syrval.verdantdeep.ravine.GasFog;
 import dev.syrval.verdantdeep.ravine.GasShape;
 import dev.syrval.verdantdeep.ravine.GasSource;
+import dev.syrval.verdantdeep.ravine.GasSpill;
 import dev.syrval.verdantdeep.ravine.HoleGas;
 import dev.syrval.verdantdeep.ravine.RavineFootprint;
 import dev.syrval.volumetrics.api.VolumetricsRegistries;
@@ -36,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Chunk-scoped sources, pulls and disc banks, plus the survey plan for the independently updated chasm field. */
 final class HoleGasInputs {
-    static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, null);
+    static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, 0, null);
     private static final float PULL_REACH = 6F;
     private static final float PULL_TAPER = 4F;
 
@@ -46,15 +48,17 @@ final class HoleGasInputs {
     final int sources;
     final int pulls;
     final int fogs;
+    final int spills;
     final int dropped;
     final HazePlan haze;
 
-    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, int sources, int pulls, int fogs, int dropped, HazePlan haze) {
+    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, int sources, int pulls, int fogs, int spills, int dropped, HazePlan haze) {
         this.haze = haze;
         this.byChunk = byChunk;
         this.sources = sources;
         this.pulls = pulls;
         this.fogs = fogs;
+        this.spills = spills;
         this.dropped = dropped;
     }
 
@@ -75,16 +79,23 @@ final class HoleGasInputs {
             chunks.computeIfAbsent(chunkOf(flow.x(), flow.z()), key -> new Building()).add(pull, Attachment.at(new Vec3(hole.x(), flow.y(), hole.z())));
         }
         int fogs = 0;
-        for (GasFog fog : gas.fogs()) {
+        int spills = 0;
+        for (DiscBank bank : gas.banks()) {
+            GasFog fog = bank.fog();
             if (fog.bottomDensity() > 0 || fog.topDensity() > 0) {
-                // The field uses world coordinates; its lifetime belongs to its centre chunk.
-                chunks.computeIfAbsent(chunkOf(fog.x(), fog.z()), key -> new Building()).add(fieldOf(fog), Attachment.at(Vec3.ZERO));
+                // The field uses world coordinates; its lifetime belongs to its centre chunk, and its spills last as long as it does.
+                Building centre = chunks.computeIfAbsent(chunkOf(fog.x(), fog.z()), key -> new Building());
+                centre.add(fieldOf(fog), Attachment.at(Vec3.ZERO));
                 fogs++;
+                for (GasSpill spill : bank.spills()) {
+                    centre.add(sourceOf(spill), Attachment.at(new Vec3(spill.x(), spill.y(), spill.z())));
+                    spills++;
+                }
             }
         }
         Long2ObjectOpenHashMap<ChunkInputs> byChunk = new Long2ObjectOpenHashMap<>(chunks.size());
         chunks.forEach((key, building) -> byChunk.put((long) key, building.build()));
-        return new HoleGasInputs(byChunk, gas.sources().size(), gas.flows().size(), fogs, gas.dropped(),
+        return new HoleGasInputs(byChunk, gas.sources().size(), gas.flows().size(), fogs, spills, gas.dropped(),
                 gas.haze().map(HazePlan::new).orElse(null));
     }
 
@@ -120,6 +131,11 @@ final class HoleGasInputs {
         };
         Source made = Source.of(medium(source.medium()), shape, new Source.Rate(source.rate()));
         return source.rise() == 0 ? made : made.withVelocity(new Vec3(0, source.rise(), 0));
+    }
+
+    private static Source sourceOf(GasSpill spill) {
+        Field shape = new Cylinder(Vec3.ZERO, spill.height(), spill.radius());
+        return Source.of(medium(spill.medium()), shape, new Source.Rate(spill.rate())).withVelocity(new Vec3(spill.pushX(), 0, spill.pushZ()));
     }
 
     // inside(the round shape, thinning over its edge) times its profile up the height, which the library draws in one step: by

@@ -42,9 +42,9 @@ public record GasSettings(Optional<Fog> fog, Optional<Falls> falls, Optional<Sou
         cavern = List.copyOf(cavern);
     }
 
-    /** Random fog over underground discs; dense draws become more likely towards the hole's floor. */
+    /** Random fog over underground discs; dense draws become more likely towards the hole's floor and may spill over the disc edge. */
     public record DiscFog(ResourceLocation medium, ResourceLocation denseMedium, float minDensity, float maxDensity,
-                          float denseDensity, float shallowChance, float deepChance, float height, Optional<SharpFog> sharp) {
+                          float denseDensity, float shallowChance, float deepChance, float height, Optional<SharpFog> sharp, Optional<Spill> spill) {
         static final Codec<DiscFog> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("medium").forGetter(DiscFog::medium),
                 ResourceLocation.CODEC.fieldOf("dense_medium").forGetter(DiscFog::denseMedium),
@@ -54,7 +54,8 @@ public record GasSettings(Optional<Fog> fog, Optional<Falls> falls, Optional<Sou
                 Codec.floatRange(0, 1).fieldOf("shallow_chance").forGetter(DiscFog::shallowChance),
                 Codec.floatRange(0, 1).fieldOf("deep_chance").forGetter(DiscFog::deepChance),
                 Codec.floatRange(1, 32).fieldOf("height").forGetter(DiscFog::height),
-                SharpFog.CODEC.optionalFieldOf("sharp").forGetter(DiscFog::sharp)
+                SharpFog.CODEC.optionalFieldOf("sharp").forGetter(DiscFog::sharp),
+                Spill.CODEC.optionalFieldOf("spill").forGetter(DiscFog::spill)
         ).apply(i, DiscFog::new));
     }
 
@@ -64,6 +65,25 @@ public record GasSettings(Optional<Fog> fog, Optional<Falls> falls, Optional<Sou
                 ResourceLocation.CODEC.fieldOf("medium").forGetter(SharpFog::medium),
                 Codec.floatRange(0, 1).fieldOf("chance").forGetter(SharpFog::chance)
         ).apply(i, SharpFog::new));
+    }
+
+    /**
+     * How a dense bank rolls over its disc edge (see {@link DiscSpills}): in fingers about {@code spacing} blocks apart along the
+     * edge and no more than {@code most} of them. Each is fed by a cylinder of its own medium, {@code radius} wide and
+     * {@code height} tall give or take a third, that stands {@code inset} blocks inside the edge and is pushed out over it at
+     * {@code push} blocks per second. The medium decides how the mist falls and how soon it thins out.
+     */
+    public record Spill(ResourceLocation medium, float spacing, int most, float inset, float radius, float height, float rate, float push) {
+        static final Codec<Spill> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("medium").forGetter(Spill::medium),
+                Codec.floatRange(4, 64).fieldOf("spacing").forGetter(Spill::spacing),
+                Codec.intRange(1, 16).fieldOf("most").forGetter(Spill::most),
+                Codec.floatRange(0, 16).fieldOf("inset").forGetter(Spill::inset),
+                Codec.floatRange(0.5F, 8).fieldOf("radius").forGetter(Spill::radius),
+                Codec.floatRange(0.5F, 8).fieldOf("height").forGetter(Spill::height),
+                Codec.floatRange(0, MOST_RATE).fieldOf("rate").forGetter(Spill::rate),
+                Codec.floatRange(0, 8).fieldOf("push").forGetter(Spill::push)
+        ).apply(i, Spill::new));
     }
 
     /**
