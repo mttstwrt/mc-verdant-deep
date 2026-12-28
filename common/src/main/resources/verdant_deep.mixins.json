@@ -10,6 +10,7 @@
     "NoiseBasedChunkGeneratorMixin",
     "NoiseChunkMixin",
     "RandomStateMixin",
+    "ServerLevelMixin",
     "StructureCheckMixin"
   ],
   "injectors": {

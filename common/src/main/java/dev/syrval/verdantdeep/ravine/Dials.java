@@ -42,6 +42,7 @@ import net.minecraft.util.InclusiveRange;
  * @param nests       the same for the group {@code nest}; a kind in both is turned by both
  * @param roughGround how much of a disc's top its mounds and outcrops cover
  * @param haze        how thick the fog through a hole's air is, by its densities
+ * @param shelter     how much shelter each substantial column provides for the chasm haze
  * @param sun         how far out from under the hole's mouth the sun reaches the discs, by the margin and the fade
  * @param growth      how much grows of each group of features, by the group's name. A group is a tag of configured features
  *                    under {@code verdant_deep:dial/}, and a feature in two groups is turned by both
@@ -49,11 +50,11 @@ import net.minecraft.util.InclusiveRange;
  */
 public record Dials(
         float holes, float roots, float falls, float springs, float ruins, float troves, float beehives, float spiderNests, float hoards, float nests,
-        float roughGround, float haze, float sun, Map<String, Float> growth, Map<String, Float> themes) {
+        float roughGround, float haze, float shelter, float sun, Map<String, Float> growth, Map<String, Float> themes) {
 
     /** The most of anything a dial may ask for, in times what the settings have. */
     public static final float MOST = 10;
-    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), Map.of());
+    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), Map.of());
 
     public static final Codec<Dials> CODEC = RecordCodecBuilder.create(i -> i.group(
             dial("holes", 1).forGetter(Dials::holes),
@@ -68,6 +69,7 @@ public record Dials(
             dial("nests", MOST).forGetter(Dials::nests),
             dial("rough_ground", MOST).forGetter(Dials::roughGround),
             dial("haze", MOST).forGetter(Dials::haze),
+            dial("shelter", MOST).forGetter(Dials::shelter),
             dial("sun", MOST).forGetter(Dials::sun),
             named("growth").forGetter(Dials::growth),
             named("themes").forGetter(Dials::themes)
@@ -96,15 +98,18 @@ public record Dials(
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** Changes only the two dials that can be turned while a level runs. */
     public Dials withLive(float beehives, float spiderNests) {
-        return new Dials(holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, sun, growth, themes);
+        return withLive(beehives, spiderNests, shelter);
+    }
+
+    public Dials withLive(float beehives, float spiderNests, float shelter) {
+        return new Dials(holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, shelter, sun, growth, themes);
     }
 
     /** These dials with one at 1 for every name given that they lack, which is how the file is filled in. */
     public Dials withNames(Set<String> growthNames, Set<String> themeNames) {
         return new Dials(
-                holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, sun, filled(growth, growthNames), filled(themes, themeNames));
+                holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, shelter, sun, filled(growth, growthNames), filled(themes, themeNames));
     }
 
     private static Map<String, Float> filled(Map<String, Float> given, Set<String> names) {
@@ -128,6 +133,7 @@ public record Dials(
         all.put("nests", nests);
         all.put("rough_ground", roughGround);
         all.put("haze", haze);
+        all.put("shelter", shelter);
         all.put("sun", sun);
         growth.forEach((name, dial) -> all.put("growth." + name, dial));
         themes.forEach((name, dial) -> all.put("themes." + name, dial));
@@ -160,6 +166,7 @@ public record Dials(
         times(settings, "chance", holes, 0, 1);
         times(settings, "spider_nests", spiderNests, 0, 40);
         turnRoots(settings, growthGroups);
+        turnWallRuins(settings);
         at(settings, "falls").ifPresent(found -> count(found, falls, FallSettings.MOST));
         at(settings, "falls", "short_cascades").ifPresent(found -> count(found, falls, FallSettings.MOST));
         at(settings, "falls", "springs").ifPresent(found -> count(found, springs, FallSettings.MOST));
@@ -183,6 +190,14 @@ public record Dials(
             turnGround(theme);
             turnGrowth(theme, growthGroups);
         }
+    }
+
+    private void turnWallRuins(JsonObject settings) {
+        if (ruins == 0) {
+            settings.remove("wall_ruins");
+            return;
+        }
+        at(settings, "wall_ruins").ifPresent(found -> times(found, "share", ruins, 0, 1));
     }
 
     private void turnRoots(JsonObject settings, Map<String, Set<String>> growthGroups) {

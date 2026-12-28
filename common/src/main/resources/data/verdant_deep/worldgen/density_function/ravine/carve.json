@@ -3959,7 +3959,8 @@
       "shallow_chance": 0.08,
       "deep_chance": 0.45,
       "height": 9,
-      "sharp": { "medium": "verdant_deep:sharp_mist", "chance": 0.25 }
+      "sharp": { "medium": "verdant_deep:sharp_mist", "chance": 0.25 },
+      "spill": { "medium": "verdant_deep:spilling_mist", "spacing": 13, "most": 5, "inset": 1, "radius": 2.5, "height": 2, "rate": 0.9, "push": 1.5 }
     }
   },
   "sun": {
@@ -4005,6 +4006,10 @@
     }
   },
   "spider_nests": 2,
+  "wall_ruins": {
+    "share": 0.25,
+    "least": 2
+  },
   "rock_bands": [
     { "depth": 0.16, "half_height": 3, "stone": { "Name": "minecraft:calcite" } },
     { "depth": 0.50, "half_height": 3, "stone": { "Name": "minecraft:granite" } },

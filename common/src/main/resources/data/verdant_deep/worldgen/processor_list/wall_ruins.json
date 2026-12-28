@@ -1,0 +1,74 @@
+{
+  "processors": [
+    {
+      "processor_type": "verdant_deep:within_alcove"
+    },
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "input_predicate": {
+            "block": "minecraft:deepslate_bricks",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.3
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:cracked_deepslate_bricks"
+          }
+        },
+        {
+          "input_predicate": {
+            "block": "minecraft:deepslate_tiles",
+            "predicate_type": "minecraft:random_block_match",
+            "probability": 0.3
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:cracked_deepslate_tiles"
+          }
+        }
+      ]
+    },
+    {
+      "processor_type": "verdant_deep:processor_list",
+      "list": "verdant_deep:city/reskin"
+    },
+    {
+      "processor_type": "verdant_deep:swap_blocks",
+      "swaps": [
+        {
+          "from": "minecraft:blackstone",
+          "to": [
+            {
+              "block": "minecraft:deepslate",
+              "weight": 4
+            },
+            {
+              "block": "minecraft:cobbled_deepslate",
+              "weight": 4
+            },
+            {
+              "block": "minecraft:tuff",
+              "weight": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "processor_type": "minecraft:protected_blocks",
+      "value": "#verdant_deep:ruins_cannot_replace"
+    },
+    {
+      "processor_type": "verdant_deep:clear_above",
+      "blocks": "#verdant_deep:root_wood",
+      "height": 3,
+      "from": 0
+    }
+  ]
+}

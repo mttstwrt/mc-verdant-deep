@@ -12,13 +12,13 @@ import org.slf4j.Logger;
 
 /**
  * The discs of one cell, the theme of each, what stands on them (ruins, troves and beehives), the terraces some are stepped into, the roots that wind among them
- * and the large shapes in the wall round them.
+ * and the large shapes in the wall round them, with the ruins in its alcoves.
  * All depend only on the settings, the heights the cell's hole lies between, the cell, the ground over it and the pieces the level has for ruins, so they are
  * built once for a cell and then only read, which makes them safe to share between worker threads.
  */
 record CellDiscs(
         DiscLayout layout, List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, List<DiscGround> grounds, RootLayout roots,
-        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls, List<RuinSite> spiderNests) {
+        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls, WallRuins wallRuins, List<RuinSite> spiderNests) {
     private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
     private static final double FROM_A_TERRACE = 3;
@@ -26,7 +26,7 @@ record CellDiscs(
     /** Discs without terraces and with nothing standing on them, in a hole whose wall has no large shapes. */
     CellDiscs(
             DiscLayout layout, List<Optional<DiscTheme>> themes, List<DiscGround> grounds, RootLayout roots, DiscFalls falls) {
-        this(layout, themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, List.of());
+        this(layout, themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, WallRuins.NONE, List.of());
     }
 
     /** The discs of a hole whose ground is nowhere lower than its top, in a level that has no pieces for ruins. */
@@ -63,8 +63,9 @@ record CellDiscs(
             // themes is found again. A theme that needs a fall is never given that way, so this ends.
             Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
-                return withLastSites(settings, bounds, cell, traits, pieces, layout, themes, stood, roots, falls, terraces,
-                        WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground), ground);
+                WallShapes walls = WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground);
+                return withLastSites(settings, bounds, cell, traits, pieces, layout, themes, stood, roots, falls, terraces, walls,
+                        WallRuins.of(settings, bounds, cell, layout, roots, walls), ground);
             }
             List<Optional<DiscTheme>> wet = themes;
             themes = DiscThemes.reassign(settings, bounds, cell, traits, layout, biomes, themes, dry);
@@ -81,12 +82,12 @@ record CellDiscs(
     private static CellDiscs withLastSites(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, List<DiscTraits> traits, RuinPieces pieces, DiscLayout layout,
             List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, RootLayout roots, DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces,
-            WallShapes walls, SurfaceProbe ground) {
+            WallShapes walls, WallRuins wallRuins, SurfaceProbe ground) {
         DiscRuinSites.Stood all = stood.withBeehives(
                 DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, keptFor(terraces), stood, falls));
         List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), all.all());
-        List<RuinSite> nests = SpiderNests.plan(settings, bounds, cell, layout, roots, falls, walls, all, ground);
-        return new CellDiscs(layout, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, nests);
+        List<RuinSite> nests = SpiderNests.plan(settings, bounds, cell, layout, roots, falls, walls, wallRuins, all, ground);
+        return new CellDiscs(layout, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, wallRuins, nests);
     }
 
     /**
@@ -97,7 +98,7 @@ record CellDiscs(
         List<Optional<DiscTheme>> turned = themes.stream()
                 .map(theme -> theme.map(found -> now.discThemes().get(was.discThemes().indexOf(found)))).toList();
         return withLastSites(now, bounds, cell, DiscTraits.of(now, cell, layout.discs()), pieces, layout, turned,
-                stood.withBeehives(List.of()), roots, falls, terraces, walls, ground);
+                stood.withBeehives(List.of()), roots, falls, terraces, walls, wallRuins, ground);
     }
 
     /** The rounds of each disc's ground that its terraces stand on, with the margin that ruins and falls keep from them. */
@@ -124,7 +125,11 @@ record CellDiscs(
     }
 
     Stream<RuinSite> sitesOf(DiscSites which) {
-        return which == DiscSites.SPIDER_NESTS ? spiderNests.stream() : stood.of(which).stream().map(DiscRuinSites.Placed::site);
+        return switch (which) {
+            case SPIDER_NESTS -> spiderNests.stream();
+            case WALL_RUINS -> wallRuins.sites();
+            case RUINS, TROVES, BEEHIVES -> stood.of(which).stream().map(DiscRuinSites.Placed::site);
+        };
     }
 
     List<RuinSite> sites(DiscSites which) {

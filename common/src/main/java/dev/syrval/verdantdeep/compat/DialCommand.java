@@ -13,7 +13,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 
-/** Operator controls for the two live dials. Save, reload and reset apply to both together. */
+/** Operator controls for the live dials. Save, reload and reset apply to them together. */
 public final class DialCommand {
     private static final String FILE = "config/" + DialsFile.NAME;
 
@@ -27,6 +27,11 @@ public final class DialCommand {
                         .then(Commands.literal("save").executes(context -> save(context.getSource())))
                         .then(Commands.literal("reload").executes(context -> reload(context.getSource())))
                         .then(Commands.literal("reset").executes(context -> turn(context.getSource(), d -> Dials.NEUTRAL, "; the file is unchanged")))
+                        .then(Commands.literal("shelter")
+                                .executes(context -> show(context.getSource()))
+                                .then(Commands.argument("value", FloatArgumentType.floatArg(0, Dials.MOST))
+                                        .executes(context -> turn(context.getSource(),
+                                                d -> d.withLive(d.beehives(), d.spiderNests(), FloatArgumentType.getFloat(context, "value")), "; not saved yet"))))
                         .then(Commands.literal("beehives")
                                 .executes(context -> show(context.getSource()))
                                 .then(Commands.argument("value", FloatArgumentType.floatArg(0, Dials.MOST))
@@ -53,7 +58,7 @@ public final class DialCommand {
     }
 
     private static String describe(Dials dials) {
-        return "beehives = " + dials.beehives() + ", spider_nests = " + dials.spiderNests();
+        return "beehives = " + dials.beehives() + ", spider_nests = " + dials.spiderNests() + ", shelter = " + dials.shelter();
     }
 
     private static int show(CommandSourceStack source) {
@@ -70,7 +75,7 @@ public final class DialCommand {
         }
         Dials value = desired.get();
         for (LiveDials live : all(source)) {
-            var turned = live.turn(value.beehives(), value.spiderNests());
+            var turned = live.turn(value);
             if (turned.isError()) {
                 String why = turned.error().orElseThrow().message();
                 VerdantDeep.LOGGER.error("Invalid dials {}: {}", describe(value), why);
@@ -78,8 +83,14 @@ public final class DialCommand {
                 return 0;
             }
         }
+        for (var level : source.getServer().getAllLevels()) {
+            HazeSurvey survey = ((HazeSurvey.Holder) level).verdantDeep$survey();
+            if (survey != null) {
+                survey.retune();
+            }
+        }
         VerdantDeep.LOGGER.info("Live dials: {}", describe(value));
-        source.sendSuccess(() -> Component.literal(describe(value) + " for chunks made from now on" + note), true);
+        source.sendSuccess(() -> Component.literal(describe(value) + " (shelter changes now, nests and hives in new chunks)" + note), true);
         return 1;
     }
 

@@ -3,6 +3,7 @@ package dev.syrval.verdantdeep.ravine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.JsonOps;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +34,7 @@ class HoleGasTest {
         ConeDressing dressing = base.dressing();
         return new RavineSettings(base.salt(), base.cellSize(), 1F, base.sizeBias(), VerticalAnchor.absolute(-40), VerticalAnchor.absolute(80),
                 base.cavernRadius(), base.cavernHeight(), base.edgeFalloff(), base.discs(), List.of(theme), base.environment(), base.wallNoise(), base.ravine(),
-                base.cone(), new ConeDressing(dressing.roots(), dressing.falls(), dressing.curse(), Optional.empty(), dressing.sun(), dressing.wallBowls(), dressing.wallShapes(), dressing.rockBands(), dressing.spiderNests(), dressing.entranceShapes(), dressing.hangingPlants()));
+                base.cone(), new ConeDressing(dressing.roots(), dressing.falls(), dressing.curse(), Optional.empty(), dressing.sun(), dressing.wallBowls(), dressing.wallShapes(), dressing.rockBands(), dressing.spiderNests(), dressing.wallRuins(), dressing.entranceShapes(), dressing.hangingPlants()));
     }
 
     private static DiscTheme.Gas mist(DiscTheme.Surface on, int every, GasShape shape) {
@@ -119,4 +120,27 @@ class HoleGasTest {
         assertTrue(gas.dropped() > 0, "nothing dropped");
     }
 
+    /** The owner's rule: every dense bank rolls over its disc's edge, and no other mist does. */
+    @Test
+    void everyDenseBankSpillsAndNoOther() throws Exception {
+        int spilling = 0;
+        for (int cellZ = 0; cellZ < 3; cellZ++) {
+            for (DiscBank bank : gasOf(DiscThemeTest.shipped(), DiscThemeTest.VANILLA, cellZ).banks()) {
+                assertEquals(!bank.fog().medium().equals(MIST), !bank.spills().isEmpty(), () -> "the bank " + bank);
+                spilling += bank.spills().isEmpty() ? 0 : 1;
+            }
+        }
+        assertTrue(spilling > 0, "no bank spills");
+    }
+
+    // The fingers of a bank differ in rate, and the library refuses a source above its limit, which would cost the hole all its gas.
+    @Test
+    void aSpillAtTheHighestRateStaysWithinTheLibrarysLimit() throws Exception {
+        var json = RavineSettings.MAP_CODEC.codec().encodeStart(JsonOps.INSTANCE, DiscThemeTest.shipped()).getOrThrow().getAsJsonObject();
+        json.getAsJsonObject("gas").getAsJsonObject("disc_fog").getAsJsonObject("spill").addProperty("rate", GasSettings.MOST_RATE);
+        RavineSettings settings = RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+        List<GasSpill> spills = gasOf(settings, DiscThemeTest.VANILLA, 0).banks().stream().flatMap(bank -> bank.spills().stream()).toList();
+        assertTrue(spills.stream().anyMatch(spill -> spill.rate() == GasSettings.MOST_RATE), "no spill reaches the limit");
+        assertTrue(spills.stream().allMatch(spill -> spill.rate() <= GasSettings.MOST_RATE), () -> "over the limit: " + spills);
+    }
 }

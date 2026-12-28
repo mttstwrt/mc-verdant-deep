@@ -27,6 +27,7 @@ import dev.syrval.verdantdeep.compat.NestedProcessorListProcessor;
 import dev.syrval.verdantdeep.compat.RavineCentrePlacement;
 import dev.syrval.verdantdeep.compat.RavineCityStructure;
 import dev.syrval.verdantdeep.compat.SwapBlocksProcessor;
+import dev.syrval.verdantdeep.compat.WithinAlcoveProcessor;
 import dev.syrval.verdantdeep.ravine.RavineCarve;
 import dev.syrval.volumetrics.api.VolumetricsApi;
 import net.minecraft.core.registries.Registries;
@@ -69,6 +70,7 @@ public final class VerdantDeep {
         processorTypes.register("keep_stems", () -> KeepStemsProcessor.TYPE);
         processorTypes.register("footing", () -> FootingProcessor.TYPE);
         processorTypes.register("clear_above", () -> ClearAboveProcessor.TYPE);
+        processorTypes.register("within_alcove", () -> WithinAlcoveProcessor.TYPE);
         processorTypes.register();
 
         BasiliskEntities.register();
@@ -106,7 +108,7 @@ public final class VerdantDeep {
 
     // The holes' gas is placed by the server through the gas library, a required dependency, which sends it to the players
     // near it and draws it on their clients. The library calls the rule for each chunk of a server level that loads and owns
-    // what it adds, so no loader event and no lifecycle hook is needed here.
+    // local banks and sources. HazeSurvey owns the changing chasm field, and BankSpills the mist that spills from dense banks.
     private static void registerGas() {
         VolumetricsApi.owner(MOD_ID).registerPlacementRule(id("hole_gas"), new HoleGasRule());
     }

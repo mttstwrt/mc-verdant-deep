@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -66,10 +68,16 @@ class DiscThemeTest {
 
     /** The mod's own settings, with a hole in every cell so that tests can ask for any. */
     static RavineSettings shipped() throws Exception {
+        return shipped(json -> {});
+    }
+
+    /** The same with a change to its json. */
+    static RavineSettings shipped(Consumer<JsonObject> change) throws Exception {
         try (var in = DiscThemeTest.class.getResourceAsStream("/data/verdant_deep/worldgen/density_function/ravine/carve.json")) {
             var json = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
             json.remove("type");
             json.addProperty("chance", 1);
+            change.accept(json);
             return RavineSettings.MAP_CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
         }
     }
