@@ -34,7 +34,8 @@ All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs` and `
   loads again; the library owns those chunk placements.
 - `out.add(Source, Attachment.at(pos))` for each source: a medium, a shape relative to the anchor (`Cylinder` standing on
   it, `Sphere` centred on it), `Source.Rate`, and a `velocity` up for a `rise`. Equal sources are one instance, so a
-  payload writes each kind once.
+  payload writes each kind once. A dense disc bank's spills are such sources with a sideways `velocity`, which pushes
+  their gas over the disc edge. They are added for the bank's own chunk, so they end with the bank.
 - `out.add(Force, ...)` with a `Toward` kind for the pull over each disc: anchored on the hole's axis (the line it pulls
   to), its region a `Cylinder` moved out over the disc, `media` the disc's gases, added for the chunk of the disc's
   middle.
