@@ -2,7 +2,7 @@ package dev.syrval.verdantdeep.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.syrval.verdantdeep.compat.RavineCityStructure;
+import dev.syrval.verdantdeep.compat.CityStructure;
 import dev.syrval.verdantdeep.compat.RavineFootprintHolder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -35,7 +35,7 @@ abstract class StructureCheckMixin {
                     target = "Lnet/minecraft/world/level/levelgen/structure/StructureCheck;tryLoadFromStorage(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/Structure;ZJ)Lnet/minecraft/world/level/levelgen/structure/StructureCheckResult;"))
     private StructureCheckResult verdantDeep$noCityWhereNoHole(
             StructureCheck check, ChunkPos chunk, Structure structure, boolean skipKnown, long packedChunk, Operation<StructureCheckResult> original) {
-        if (structure instanceof RavineCityStructure
+        if (structure instanceof CityStructure
                 && !((RavineFootprintHolder) (Object) randomState).verdantDeep$footprint().contains(chunk.getMiddleBlockX(), chunk.getMiddleBlockZ())) {
             return StructureCheckResult.START_NOT_PRESENT;
         }

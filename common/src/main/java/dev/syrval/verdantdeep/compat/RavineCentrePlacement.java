@@ -57,7 +57,7 @@ public final class RavineCentrePlacement extends RandomSpreadStructurePlacement 
         ChunkPos centre = getPotentialStructureChunk(state.getLevelSeed(), x, z);
         int dx = Math.abs(x - centre.x);
         int dz = Math.abs(z - centre.z);
-        return dx == 0 && dz == 0 || (dx == 0 || dz == 0) && dx + dz == RavineCityStructure.ARM_CHUNKS;
+        return dx == 0 && dz == 0 || (dx == 0 || dz == 0) && dx + dz == CityStructure.ARM_CHUNKS;
     }
 
     @Override

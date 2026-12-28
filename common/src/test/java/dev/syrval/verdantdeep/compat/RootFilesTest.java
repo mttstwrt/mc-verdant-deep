@@ -26,7 +26,7 @@ class RootFilesTest {
     private static final String TAGS = "/data/verdant_deep/tags/block/";
     private static final String OWN_TAG = "#verdant_deep:";
     private static final String LISTS = "/data/verdant_deep/worldgen/processor_list/";
-    private static final List<String> EVERY_LIST = List.of("city/generic", "city/ice_box", "city/start", "city/walls", "disc_ruins/outpost", "disc_ruins/overgrown");
+    private static final List<String> EVERY_LIST = List.of("city/generic", "city/ice_box", "city/walls", "disc_ruins/outpost", "disc_ruins/overgrown");
 
     private static JsonObject json(String resource) throws IOException {
         try (var in = RootFilesTest.class.getResourceAsStream(resource)) {

@@ -1,0 +1,13 @@
+{
+  "placement": {
+    "type": "verdant_deep:ravine_centre",
+    "salt": 1094861646,
+    "ravine": "verdant_deep:ravine/carve"
+  },
+  "structures": [
+    {
+      "structure": "verdant_deep:city_streets",
+      "weight": 1
+    }
+  ]
+}

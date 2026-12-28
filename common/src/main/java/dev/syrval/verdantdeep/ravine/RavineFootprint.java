@@ -264,6 +264,11 @@ public interface RavineFootprint {
         return false;
     }
 
+    /** What the city of the hole whose cell holds {@code (x, z)} is laid out by, or empty where the cell has no hole with a cone. */
+    default Optional<CityGround> cityGroundAt(int x, int z) {
+        return Optional.empty();
+    }
+
     /** Whether a block lies in the carved volume itself; see {@link #isOpen(DensityFunction.FunctionContext)}. */
     default boolean isOpen(int x, int y, int z) {
         return isOpen(new DensityFunction.SinglePointContext(x, y, z));
@@ -678,6 +683,17 @@ public interface RavineFootprint {
                     }
                 }
                 return false;
+            }
+
+            @Override
+            public Optional<CityGround> cityGroundAt(int x, int z) {
+                for (Region region : copy) {
+                    Optional<CityGround> ground = region.carve().cityGroundAt(x, z);
+                    if (ground.isPresent()) {
+                        return ground;
+                    }
+                }
+                return Optional.empty();
             }
 
             @Override

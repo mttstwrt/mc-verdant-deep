@@ -472,6 +472,22 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                 sites.layoutOf(hole.cell(), hole.bounds()), x, y, z)).isPresent();
     }
 
+    /** See {@link RavineFootprint#cityGroundAt}. It must not ask for the hole's discs, whose falls wait for the city. */
+    Optional<CityGround> cityGroundAt(int x, int z) {
+        return settings.cone().flatMap(cone -> holeAt(x, z).map(hole -> new CityGround() {
+            @Override
+            public boolean isOpen(int x, int y, int z) {
+                return y >= hole.bounds().floorY() && hole.cell().distanceToCentre(x, z)
+                        < ConeShape.wallRadiusAt(settings, cone, hole.bounds(), hole.cell(), x, z, y);
+            }
+
+            @Override
+            public boolean isStem(int x, int y, int z) {
+                return standingStemAt(x, y, z);
+            }
+        }));
+    }
+
     /** See {@link RavineFootprint#forEachDiscBlockToMend} and {@link DiscBlocks#forEachToMend}. */
     public void forEachDiscBlockToMend(int minX, int minZ, int minY, int maxY, DiscBlockTest loose, DiscBlockSink sink) {
         if (settings.discThemes().isEmpty()) {

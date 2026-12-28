@@ -5,6 +5,8 @@
   "start_pool": "verdant_deep:city/city_center",
   "step": "underground_decoration",
   "terrain_adaptation": "none",
+  "masonry_processors": "verdant_deep:city/ruins",
+  "channel_processors": "verdant_deep:city/waterworks",
   "spawn_overrides": {
     "ambient": {
       "bounding_box": "full",
@@ -38,6 +40,5 @@
       "bounding_box": "full",
       "spawns": []
     }
-  },
-  "aqueduct_processors": "verdant_deep:city/waterworks"
+  }
 }
