@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
@@ -325,8 +326,8 @@ public interface RavineFootprint {
         return List.of();
     }
 
-    /** Whether a wall ruin's template may put its block here (see {@link RavineCarve#holdsWallRuinAt}). */
-    default boolean holdsWallRuinAt(int x, int y, int z) {
+    /** Whether the piece of a wall ruin placed from {@code corner} may have a block here (see {@link RavineCarve#holdsWallRuinAt}). */
+    default boolean holdsWallRuinAt(BlockPos corner, int x, int y, int z) {
         return false;
     }
 
@@ -413,9 +414,9 @@ public interface RavineFootprint {
             }
 
             @Override
-            public boolean holdsWallRuinAt(int x, int y, int z) {
+            public boolean holdsWallRuinAt(BlockPos corner, int x, int y, int z) {
                 for (Region region : copy) {
-                    if (region.carve().holdsWallRuinAt(x, y, z)) {
+                    if (region.carve().holdsWallRuinAt(corner, x, y, z)) {
                         return true;
                     }
                 }

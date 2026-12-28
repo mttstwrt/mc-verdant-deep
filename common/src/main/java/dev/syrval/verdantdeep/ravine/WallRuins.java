@@ -3,11 +3,14 @@ package dev.syrval.verdantdeep.ravine;
 import dev.syrval.verdantdeep.VerdantDeep;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -19,7 +22,7 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
  * face the hole on one line: a <i>front</i> of arches and columns that closes the alcove off a few blocks behind its mouth, and
  * a <i>back</i> set against the rock at its end.
  *
- * <p>The front's template is wider and taller than any alcove, and {@link #holds} tells which of its blocks lie in the alcove.
+ * <p>The front's template is wider and taller than any alcove, and {@link #holds} tells which of its blocks lie in its alcove.
  * So its masonry always ends against the rock, however the wall wavers there, and nothing of a ruin comes out past the wall's
  * face. An alcove already keeps its distance from the discs, roots, falls, buildings and the clear air round the axis (see
  * {@link WallShapeSettings#clearance}), and with that so does everything in it: a player walking on a root or along a wall
@@ -30,8 +33,11 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 final class WallRuins {
     static final WallRuins NONE = new WallRuins(List.of(), null);
 
-    // Of the front's template, in blocks to either side of its middle and from its columns towards the hole.
-    private static final int HALF_WIDTH = 20;
+    /** The size of the templates, which {@link #holds} knows a piece's own alcove by: both this wide, with a middle block. */
+    static final int WIDTH = 41;
+    static final int FRONT_DEPTH = 17;
+    static final int BACK_DEPTH = 21;
+    private static final int HALF_WIDTH = WIDTH / 2;
     // The columns either side of the middle arch, feet and all.
     private static final int MIDDLE_BAY = 5;
     // The next columns out, feet and all, without which a row of arches is only one arch.
@@ -89,10 +95,24 @@ final class WallRuins {
 
     private final List<WallRuin> ruins;
     private final Space space;
+    // The alcove of each piece, by the corner its template is placed from.
+    private final Map<BlockPos, WallShape> alcoves;
 
     private WallRuins(List<WallRuin> ruins, Space space) {
         this.ruins = List.copyOf(ruins);
         this.space = space;
+        this.alcoves = new HashMap<>();
+        for (WallRuin ruin : ruins) {
+            alcoves.put(cornerOf(ruin.front(), FRONT_DEPTH), ruin.alcove());
+            alcoves.put(cornerOf(ruin.back(), BACK_DEPTH), ruin.alcove());
+        }
+    }
+
+    /** Where the template's first block lies once it is turned with its middle on the site. */
+    static BlockPos cornerOf(RuinSite site, int depth) {
+        Rotation turn = site.rotation().orElseThrow();
+        return new BlockPos(site.x(), site.y(), site.z())
+                .relative(turn.rotate(Direction.EAST), -HALF_WIDTH).relative(turn.rotate(Direction.SOUTH), -(depth / 2));
     }
 
     static WallRuins of(RavineSettings settings, RavineBounds bounds, RavineCell cell, DiscLayout layout, RootLayout roots, WallShapes walls) {
@@ -123,15 +143,15 @@ final class WallRuins {
         return false;
     }
 
-    /** Whether a ruin's block may stand here: in the open part of an alcove that holds one, or in the floor under it. */
-    boolean holds(int x, int y, int z) {
-        for (WallRuin ruin : ruins) {
-            int floor = ruin.alcove().level() - 1;
-            if (y >= floor && y <= ruin.alcove().highest() && space.isIn(ruin.alcove(), x, Math.max(y, floor + 1), z)) {
-                return true;
-            }
-        }
-        return false;
+    /**
+     * Whether a piece's block may stand here: in the open part of its own alcove, or in the floor under it. Its template may
+     * reach into the alcoves over it and beside it, which can hold ruins too.
+     *
+     * @param corner where the piece's template was placed from
+     */
+    boolean holds(BlockPos corner, int x, int y, int z) {
+        WallShape alcove = alcoves.get(corner);
+        return alcove != null && y >= alcove.level() - 1 && y <= alcove.highest() && space.isIn(alcove, x, Math.max(y, alcove.level()), z);
     }
 
     List<WallRuinSummary> summaries(RavineCell cell) {

@@ -37,7 +37,7 @@ public final class WithinAlcoveProcessor extends StructureProcessor {
         }
         var random = worldgen.getLevel().getChunkSource().randomState();
         var footprint = ((RavineFootprintHolder) (Object) random).verdantDeep$footprint();
-        return footprint.holdsWallRuinAt(target.getX(), target.getY(), target.getZ()) ? current : null;
+        return footprint.holdsWallRuinAt(offset, target.getX(), target.getY(), target.getZ()) ? current : null;
     }
 
     @Override

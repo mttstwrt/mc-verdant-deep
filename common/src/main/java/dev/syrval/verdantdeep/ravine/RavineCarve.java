@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.biome.Biome;
@@ -258,9 +259,9 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         return holeAt(x, z).map(hole -> discsOf(hole).wallRuins().summaries(hole.cell())).orElse(List.of());
     }
 
-    /** Whether a wall ruin's template may put its block here (see {@link WallRuins#holds}). */
-    public boolean holdsWallRuinAt(int x, int y, int z) {
-        return holeAt(x, z).map(hole -> discsOf(hole).wallRuins().holds(x, y, z)).orElse(false);
+    /** Whether the piece of a wall ruin placed from {@code corner} may have a block here (see {@link WallRuins#holds}). */
+    public boolean holdsWallRuinAt(BlockPos corner, int x, int y, int z) {
+        return holeAt(x, z).map(hole -> discsOf(hole).wallRuins().holds(corner, x, y, z)).orElse(false);
     }
 
     /** The shapes in the slope of the entrance bowl of the hole whose cell holds {@code (x, z)}, or none outside a hole. */

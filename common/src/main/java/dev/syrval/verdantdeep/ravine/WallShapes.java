@@ -55,7 +55,7 @@ final class WallShapes {
     // The shapes in each square of the wall, or null where there is none, which is most of them.
     private final WallShape[][] squares;
 
-    private WallShapes(List<WallShape> shapes, double reach, EntranceShapes entrance) {
+    WallShapes(List<WallShape> shapes, double reach, EntranceShapes entrance) {
         this.shapes = List.copyOf(shapes);
         this.reach = reach;
         this.entrance = entrance;

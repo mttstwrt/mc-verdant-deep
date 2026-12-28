@@ -11,6 +11,7 @@ import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -138,24 +139,29 @@ public final class DiscRuinsStructure extends Structure {
             }
         }
         if (!here.isEmpty()) {
-            // An alcove keeps clear of all the water a hole lays.
-            LongSet held = sites == DiscSites.WALL_RUINS ? LongSets.EMPTY_SET : heldWater(footprint, box);
-            for (PoolElementStructurePiece ruin : here) {
-                drain(level, ruin.getBoundingBox(), box, held);
-                if (sites == DiscSites.WALL_RUINS) {
-                    clearDripstone(level, ruin.getBoundingBox(), box, footprint);
+            if (sites == DiscSites.WALL_RUINS) {
+                for (PoolElementStructurePiece ruin : here) {
+                    // The box takes in much more than the piece built. An alcove keeps clear of all the water a hole lays.
+                    Predicate<BlockPos> built = pos -> footprint.holdsWallRuinAt(ruin.getPosition(), pos.getX(), pos.getY(), pos.getZ());
+                    drain(level, ruin.getBoundingBox(), box, built, LongSets.EMPTY_SET);
+                    clearDripstone(level, ruin.getBoundingBox(), box, built);
                 }
+                return;
+            }
+            LongSet held = heldWater(footprint, box);
+            for (PoolElementStructurePiece ruin : here) {
+                drain(level, ruin.getBoundingBox(), box, pos -> true, held);
             }
         }
     }
 
     // Dripstone grows across alcoves, and would bar the way between the two pieces of a wall ruin.
-    private static void clearDripstone(WorldGenLevel level, BoundingBox piece, BoundingBox box, RavineFootprint footprint) {
+    private static void clearDripstone(WorldGenLevel level, BoundingBox piece, BoundingBox box, Predicate<BlockPos> built) {
         for (BlockPos pos : BlockPos.betweenClosed(
                 Math.max(piece.minX(), box.minX()), piece.minY() + 1, Math.max(piece.minZ(), box.minZ()),
                 Math.min(piece.maxX(), box.maxX()), piece.maxY(), Math.min(piece.maxZ(), box.maxZ()))) {
             BlockState state = level.getBlockState(pos);
-            if ((state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK)) && footprint.holdsWallRuinAt(pos.getX(), pos.getY(), pos.getZ())) {
+            if ((state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK)) && built.test(pos)) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
@@ -189,8 +195,10 @@ public final class DiscRuinsStructure extends Structure {
      * open side and no open space under it: a ruin still stands in its pond. What lies round the piece depends on which chunks
      * have grown first, so the water's place is taken from the plan rather than from the blocks. The chunk's edges are looked
      * at one block into its neighbours, since the part of the piece there may have been set down before or after this one.
+     *
+     * @param built whether a block of the piece's box may be one of the piece's own
      */
-    private static void drain(WorldGenLevel level, BoundingBox piece, BoundingBox box, LongSet held) {
+    private static void drain(WorldGenLevel level, BoundingBox piece, BoundingBox box, Predicate<BlockPos> built, LongSet held) {
         int minX = Math.max(piece.minX(), box.minX() - 1);
         int maxX = Math.min(piece.maxX(), box.maxX() + 1);
         int minZ = Math.max(piece.minZ(), box.minZ() - 1);
@@ -202,7 +210,7 @@ public final class DiscRuinsStructure extends Structure {
                 for (int z = minZ; z <= maxZ; z++) {
                     BlockState state = level.getBlockState(pos.set(x, y, z));
                     if (state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED)
-                            && (!held.contains(pos.asLong()) || letsWaterOut(level, pos, next))) {
+                            && (!held.contains(pos.asLong()) || letsWaterOut(level, pos, next)) && built.test(pos)) {
                         level.setBlock(pos, state.setValue(BlockStateProperties.WATERLOGGED, false), Block.UPDATE_CLIENTS);
                     }
                 }
