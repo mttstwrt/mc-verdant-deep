@@ -52,8 +52,15 @@ final class HazePlan {
             outerSquared[i] = outer * outer;
             reach = Math.max(reach, outer);
         }
-        for (int x = (int) Math.floor(fog.x() - reach) >> 4; x <= (int) Math.floor(fog.x() + reach) >> 4; x++) {
-            for (int z = (int) Math.floor(fog.z() - reach) >> 4; z <= (int) Math.floor(fog.z() + reach) >> 4; z++) {
+        // Cells span whole chunks. HoleGasRule brings a hole only those of its own cell, so rock expected in another
+        // cell would never be read and would shelter the hole for good.
+        int cellChunks = haze.cellSize() >> 4;
+        int cellX = Math.floorDiv((int) Math.floor(fog.x()) >> 4, cellChunks) * cellChunks;
+        int cellZ = Math.floorDiv((int) Math.floor(fog.z()) >> 4, cellChunks) * cellChunks;
+        int lastX = Math.min(cellX + cellChunks - 1, (int) Math.floor(fog.x() + reach) >> 4);
+        int lastZ = Math.min(cellZ + cellChunks - 1, (int) Math.floor(fog.z() + reach) >> 4);
+        for (int x = Math.max(cellX, (int) Math.floor(fog.x() - reach) >> 4); x <= lastX; x++) {
+            for (int z = Math.max(cellZ, (int) Math.floor(fog.z() - reach) >> 4); z <= lastZ; z++) {
                 int[] wall = new int[REGIONS];
                 if (sample(new ChunkPos(x, z), null, wall) > 0) {
                     expected.put(ChunkPos.asLong(x, z), wall);

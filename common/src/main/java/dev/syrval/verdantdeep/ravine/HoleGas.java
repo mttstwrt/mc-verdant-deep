@@ -212,8 +212,11 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<GasFog>
         return discs.layout().isSurface(discs.layout().discs().get(disc)) ? surfaceRate : 1;
     }
 
-    /** Sample below the open bowl and above the city floor. The drawn cone extends past both. */
-    public record Haze(GasFog fog, int floor, int ceiling, List<Double> wallRadii) {
+    /**
+     * Sample below the open bowl and above the city floor. The drawn cone extends past both. The hole answers only for the
+     * chunks of its own cell, {@code cellSize} blocks wide, so rock beyond it is left out.
+     */
+    public record Haze(GasFog fog, int floor, int ceiling, List<Double> wallRadii, int cellSize) {
         public static final int COLUMN_HEIGHT = 12;
         public static final int STRIDE = 4;
     }
@@ -224,10 +227,13 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<GasFog>
                 .orElse((double) bounds.floorY() + settings.cavernHeight());
         int ceiling = (int) Math.min(roof, shape.y() + shape.height());
         List<Double> walls = new ArrayList<>();
-        for (int y = bounds.floorY() + 1; y + Haze.COLUMN_HEIGHT < ceiling; y += Haze.STRIDE) {
+        int y = bounds.floorY() + 1;
+        // A cavern lower than a column still has rock round it: the first columns then stand through its roof.
+        do {
             walls.add(settings.cone().isPresent() ? wallAt(settings, settings.cone().get(), bounds, y) : (double) settings.cavernRadius());
-        }
-        return new Haze(shape, bounds.floorY(), ceiling, List.copyOf(walls));
+            y += Haze.STRIDE;
+        } while (y + Haze.COLUMN_HEIGHT < ceiling);
+        return new Haze(shape, bounds.floorY(), ceiling, List.copyOf(walls), settings.cellSize());
     }
 
     // Of a cone, from round its base and the cavern at the floor to round its mouth at the top, or to its above_entrance over
