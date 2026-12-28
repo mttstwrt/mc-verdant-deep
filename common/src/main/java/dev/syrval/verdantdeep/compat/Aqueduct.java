@@ -16,11 +16,11 @@ import net.minecraft.core.Direction;
 
 /**
  * One of the city's four main lines, from the pool to the cavern's wall. {@code origin} is where its middle would cross the
- * middle of the pool. A line that carries water has a {@code fall}.
+ * middle of the pool. A line that carries water has a {@code waterfall}.
  *
  * <p>Distances run outwards from the origin, and heights are over the paving.
  */
-record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
+record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
     static final int HALF_WIDTH = 4;
     /** Where the accepted channel ends. The bed drops a block every {@link #RUN} blocks from here to the pool. */
     static final int HEAD = 115;
@@ -33,7 +33,7 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
     /** The least and greatest drop otherwise. */
     static final int LEAST_DROP = 10;
     static final int GREATEST_DROP = 15;
-    /** The falls land where the bed steps down, so the runs below them stay whole. */
+    /** The waterfalls land where the bed steps down, so the runs below them stay whole. */
     static final int[] LANDINGS = {94, 101, 108, 115, 122};
 
     private static final int LEAST_WET = 2;
@@ -46,7 +46,7 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
     private static final int DISC_MARGIN = 1;
 
     /** Water that leaves the wall {@code drop} blocks over the channel and lands in it {@code landing} blocks from the pool's middle. */
-    record Fall(int landing, int drop) {}
+    record Waterfall(int landing, int drop) {}
 
     static int bed(int distance) {
         return 26 - Math.floorDiv(HEAD - distance, RUN);
@@ -67,11 +67,11 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
         }
     }
 
-    /** The trough and its water, a layer of its own because no root may interrupt it. The last length ends under the fall. */
+    /** The trough and its water, a layer of its own because no root may interrupt it. The last length ends under the waterfall. */
     enum Channel {
         SPOUT(LIP), INNER(35), CROSSING(67);
 
-        /** The first course of the length that ends under the fall. */
+        /** The first course of the length that ends under the waterfall. */
         static final int LAST = LANDINGS[0] - RUN + 1;
 
         final int start;
@@ -89,8 +89,8 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
         }
     }
 
-    static String fallTemplate(int drop) {
-        return "aqueduct/fall_" + drop;
+    static String waterfallTemplate(int drop) {
+        return "aqueduct/waterfall_" + drop;
     }
 
     /** A city's four lines, by the side of the pool each is on. Two or three of them carry water. */
@@ -101,7 +101,7 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
                 .map(side -> Direction.from2DDataValue(side + Direction.EAST.get2DDataValue() + (int) (hash & 3))).toList();
         var lines = new EnumMap<Direction, Aqueduct>(Direction.class);
         for (Direction out : order) {
-            // A side with no room for a fall is broken, and the next one in the order takes its place.
+            // A side with no room for a waterfall is broken, and the next one in the order takes its place.
             Optional<Aqueduct> wet = wetLines(lines) < wanted ? wet(site, out, LEAST_DROP) : Optional.empty();
             lines.put(out, wet.orElseGet(() -> dry(site, out)));
         }
@@ -119,8 +119,8 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
     }
 
     private static Optional<Aqueduct> wet(Site site, Direction out, int leastDrop) {
-        return positions(site, out).flatMap(origin -> bestFall(site.ground(), origin, out, leastDrop).stream()
-                .map(fall -> new Aqueduct(origin, out, Optional.of(fall)))).filter(line -> line.isClear(site.ground())).findFirst();
+        return positions(site, out).flatMap(origin -> bestWaterfall(site.ground(), origin, out, leastDrop).stream()
+                .map(waterfall -> new Aqueduct(origin, out, Optional.of(waterfall)))).filter(line -> line.isClear(site.ground())).findFirst();
     }
 
     private static Aqueduct dry(Site site, Direction out) {
@@ -136,7 +136,7 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
     }
 
     boolean isWet() {
-        return fall.isPresent();
+        return waterfall.isPresent();
     }
 
     BlockPos at(int distance, int height, int aside) {
@@ -148,10 +148,10 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
     }
 
     private boolean isClear(CityGround ground) {
-        int end = fall.map(Fall::landing).orElse(HEAD) + 1;
+        int end = waterfall.map(Waterfall::landing).orElse(HEAD) + 1;
         for (int distance = LIP; distance <= end; distance++) {
             int bottom = bed(distance);
-            int top = distance >= end - 2 ? bottom + 1 + fall.map(Fall::drop).orElse(LEAST_DROP / 2) : bottom + 2;
+            int top = distance >= end - 2 ? bottom + 1 + waterfall.map(Waterfall::drop).orElse(LEAST_DROP / 2) : bottom + 2;
             for (int aside = -SPOUT_HALF_WIDTH; aside <= SPOUT_HALF_WIDTH; aside++) {
                 for (int height = bottom; height <= top; height++) {
                     BlockPos pos = at(distance, height, aside);
@@ -164,9 +164,9 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
         return true;
     }
 
-    /** The tallest fall whose spout stays near the wall. The wall leans in, so a higher spout lands nearer the pool. */
-    private static Optional<Fall> bestFall(CityGround ground, BlockPos origin, Direction out, int leastDrop) {
-        Fall best = null;
+    /** The tallest waterfall whose spout stays near the wall. The wall leans in, so a higher spout lands nearer the pool. */
+    private static Optional<Waterfall> bestWaterfall(CityGround ground, BlockPos origin, Direction out, int leastDrop) {
+        Waterfall best = null;
         double most = Double.NEGATIVE_INFINITY;
         for (int landing : LANDINGS) {
             for (int drop = leastDrop; drop <= GREATEST_DROP; drop++) {
@@ -175,7 +175,7 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
                 double worth = drop - 2.5 * Math.abs(gap - BEST_GAP);
                 if (gap <= WORST_GAP && worth > most && dropIsOpen(ground, origin, out, landing, bed(landing) + 3, spout + 1)) {
                     most = worth;
-                    best = new Fall(landing, drop);
+                    best = new Waterfall(landing, drop);
                 }
             }
         }
@@ -211,18 +211,18 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Fall> fall) {
     /** A template of this line: the distance of its first course, and the height of its lowest layer over the paving. */
     record Part(String template, int start, int height, boolean masonry) {}
 
-    /** The line's templates in the order they are built. The channel cuts through the masonry's roots and the fall into the channel. */
+    /** The line's templates in the order they are built. The channel cuts through the masonry's roots and the waterfall into the channel. */
     List<Part> parts() {
         var parts = new ArrayList<Part>();
         for (Section section : Section.values()) {
             parts.add(new Part(section.template(isWet()), section.start, 0, true));
         }
-        fall.ifPresent(found -> {
+        waterfall.ifPresent(found -> {
             for (Channel channel : Channel.values()) {
                 parts.add(new Part(channel.template(), channel.start, 0, false));
             }
             parts.add(new Part(Channel.last(found.landing()), Channel.LAST, 0, false));
-            parts.add(new Part(fallTemplate(found.drop()), found.landing() - 1, bed(found.landing()) + 1, false));
+            parts.add(new Part(waterfallTemplate(found.drop()), found.landing() - 1, bed(found.landing()) + 1, false));
         });
         return parts;
     }

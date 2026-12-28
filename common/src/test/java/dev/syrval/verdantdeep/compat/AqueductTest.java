@@ -39,10 +39,10 @@ class AqueductTest {
         return Aqueduct.of(new CityStructure.Site(hole, PAVING, cavern)).values();
     }
 
-    private static boolean fallMeetsDisc(Aqueduct line, Cavern cavern) {
-        Aqueduct.Fall fall = line.fall().orElseThrow();
-        for (int height = 2; height <= fall.drop(); height++) {
-            BlockPos water = line.at(fall.landing(), Aqueduct.bed(fall.landing()) + 1 + height, 0);
+    private static boolean waterfallMeetsDisc(Aqueduct line, Cavern cavern) {
+        Aqueduct.Waterfall waterfall = line.waterfall().orElseThrow();
+        for (int height = 2; height <= waterfall.drop(); height++) {
+            BlockPos water = line.at(waterfall.landing(), Aqueduct.bed(waterfall.landing()) + 1 + height, 0);
             if (cavern.isDisc(water.getX(), water.getY(), water.getZ(), 0)) {
                 return true;
             }
@@ -66,7 +66,7 @@ class AqueductTest {
             var cavern = new Cavern(Direction.Plane.HORIZONTAL.stream().toList(), -4);
             var wet = lines(hash, cavern).stream().filter(Aqueduct::isWet).toList();
             assertEquals(2, wet.size());
-            assertTrue(wet.stream().noneMatch(line -> fallMeetsDisc(line, cavern)));
+            assertTrue(wet.stream().noneMatch(line -> waterfallMeetsDisc(line, cavern)));
         }
     }
 }

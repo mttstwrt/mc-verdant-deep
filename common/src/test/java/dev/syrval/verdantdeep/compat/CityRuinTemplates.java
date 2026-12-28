@@ -83,14 +83,14 @@ class CityRuinTemplates {
             var line = new CityRuinTemplates();
             line.channelUnder(landing);
             check(Channel.last(landing), line.length(Channel.LAST, LENGTH));
-            // Below the last length the channel is the same wherever the fall lands.
+            // Below the last length the channel is the same wherever the waterfall lands.
             Channel[] lengths = Channel.values();
             for (int i = 0; i < lengths.length; i++) {
                 check(lengths[i].template(), line.length(lengths[i].start, i + 1 < lengths.length ? lengths[i + 1].start : Channel.LAST));
             }
         }
         for (int drop = Aqueduct.LOW_DROP; drop <= Aqueduct.GREATEST_DROP; drop++) {
-            check(Aqueduct.fallTemplate(drop), new CityRuinTemplates().fall(drop));
+            check(Aqueduct.waterfallTemplate(drop), new CityRuinTemplates().waterfall(drop));
         }
     }
 
@@ -172,7 +172,7 @@ class CityRuinTemplates {
             rubble(BREACH + 5, 0, 1.8, 1);
             rubble(BREACH - 3, 1, 1.6, 1);
         }
-        // Rock in front of a fall would hide it.
+        // Rock in front of a waterfall would hide it.
         abutment(wet ? Aqueduct.LANDINGS[Aqueduct.LANDINGS.length - 1] + 3 : HEAD + 4);
         if (!wet) {
             dryIntake();
@@ -301,7 +301,7 @@ class CityRuinTemplates {
      * the water it lands in. The spout grows out of the cavern's wall on a shoulder of rock, which reaches back as far as the
      * wall may recede there.
      */
-    private CompoundTag fall(int drop) {
+    private CompoundTag waterfall(int drop) {
         size = new BlockPos(SPOUT_LENGTH, drop + 5, 2 * MIDDLE + 1);
         // Roots and leaves would hide the water.
         fill(0, 3, MIDDLE - 2, 2, drop + 1, MIDDLE + 2, AIR);
