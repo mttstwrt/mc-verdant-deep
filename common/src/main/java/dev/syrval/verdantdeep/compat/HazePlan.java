@@ -22,7 +22,8 @@ final class HazePlan {
     private static final double FULL_COVER = 0.60;
     // Below this share of the planned wall a quarter is naturally open, and too few columns to judge alone.
     private static final double OPEN = 0.05;
-    private static final double MAX_SHIFT = 0.55;
+    // How much of the cone's reach towards a quarter goes with all its rock.
+    private static final double RETREAT = 0.78;
     private static final int INTACT = 0x01010101 * STEPS;
     private final GasFog fog;
     private final PlacedField intact;
@@ -126,12 +127,13 @@ final class HazePlan {
     }
 
     // The pinned renderer crashes on general field programs. Use its fused fog path throughout.
-    // Equal bands share one field. Otherwise overlap by one edge, so the two smooth fades sum to one.
+    // Even, equal bands share one field. Otherwise overlap by one edge, so the two smooth fades sum to one.
     @Nullable PlacedField field(long densities, boolean upper) {
         int low = (int) densities;
         int high = (int) (densities >>> 32);
-        boolean single = low == high;
         int band = upper ? high : low;
+        // Uneven bands cannot share: one tall field could only move by its narrow top's radius.
+        boolean single = low == high && band == (band & 255) * 0x01010101;
         if (band == 0 || (single && upper)) {
             return null;
         }
@@ -144,28 +146,27 @@ final class HazePlan {
             end = Math.min(end, middle + fog.edge() / 2);
         }
 
-        // Shift toward the surviving wall. Narrow both ends enough to stay inside the original
-        // cone even at its narrowest. Opposing openings cancel the shift but still reduce density.
-        int nw = band & 255;
-        int ne = (band >>> 8) & 255;
-        int sw = (band >>> 16) & 255;
-        int se = band >>> 24;
-        // Once less than half remains, losing more of the same wall must not move haze back
-        // into the breach. Normalise the direction by the remaining support as it fades.
-        int total = nw + ne + sw + se;
-        int east = ne + se - nw - sw;
-        int south = sw + se - nw - ne;
-        double imbalance = Math.hypot(east, south);
-        double scale = Math.max(imbalance, Math.min(total, 2 * STEPS));
-        double bias = imbalance / scale;
-        double width = 1 - MAX_SHIFT * bias;
+        // Each quarter limits how far the haze reaches towards it by its own rock alone, so digging
+        // elsewhere never brings haze back to an open side. Fit a circle to the four limits and the cone.
+        double nw = reach(band);
+        double ne = reach(band >>> 8);
+        double sw = reach(band >>> 16);
+        double se = reach(band >>> 24);
+        double southEast = (se - nw) * 0.5;
+        double southWest = (sw - ne) * 0.5;
+        double width = Math.min(Math.min(nw + se, ne + sw) * 0.5, 1 - Math.hypot(southEast, southWest));
         double bottom = radiusAt(start);
         double top = radiusAt(end);
-        double shift = MAX_SHIFT * Math.min(bottom, top) / scale;
-        double weight = Math.min(1, (total + imbalance) / (4.0 * STEPS));
-        return HoleGasInputs.fieldOf(new GasFog(fog.medium(), fog.x() + east * shift, start, fog.z() + south * shift,
+        double shift = Math.min(bottom, top) * Math.sqrt(0.5);
+        double weight = Math.max(Math.max(band & 255, band >>> 8 & 255), Math.max(band >>> 16 & 255, band >>> 24)) / (double) STEPS;
+        return HoleGasInputs.fieldOf(new GasFog(fog.medium(), fog.x() + (southEast - southWest) * shift, start, fog.z() + (southEast + southWest) * shift,
                 (float) (bottom * width), (float) (top * width), (float) (end - start),
                 (float) (densityAt(start) * weight), (float) (densityAt(end) * weight), fog.edge(), false));
+    }
+
+    // Of the cone's radius, along the diagonal through the quarter in the low byte.
+    private static double reach(int quarter) {
+        return 1 - RETREAT * (1 - (quarter & 255) / (double) STEPS);
     }
 
     private double radiusAt(double y) {
