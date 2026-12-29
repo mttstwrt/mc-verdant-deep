@@ -15,6 +15,8 @@ import dev.syrval.volumetrics.api.medium.Variant;
 import dev.syrval.volumetrics.api.placement.Attachment;
 import dev.syrval.volumetrics.api.server.ServerInputs;
 import dev.syrval.volumetrics.api.source.Source;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -51,6 +53,26 @@ class MistFieldsTest {
     // As the library rounds a channel.
     private static int step(int channel) {
         return Math.round((channel & 0xFF) * 31 / 255F);
+    }
+
+    /** A bank whose kind finds no place in the library has no mist near a player, and it does not fall back to a drawn one. */
+    @Test
+    void everyBankAndEveryShippedGasFitInTheLibrary() throws Exception {
+        try (var media = Files.list(Path.of(HoleGasInputs.class.getResource("/data/verdant_deep/volumetrics/medium").toURI()))) {
+            long shipped = media.filter(file -> file.toString().endsWith(".json")).count();
+            assertTrue(shipped > 0);
+            assertTrue(HoleGasInputs.VARIANTS + shipped <= HoleGasInputs.LIBRARY_KINDS, shipped + " media leave too few kinds for the banks");
+        }
+    }
+
+    @Test
+    void banksOfDifferentMediaShareOneLimit() {
+        List<MistFields.BankField> all = new ArrayList<>();
+        for (int i = 0; i < MANY; i++) {
+            all.add(load(fog(i % 2 == 0 ? "sharp_mist" : "dense_mist", i)));
+        }
+        tick(1);
+        assertEquals(HoleGasInputs.VARIANTS, all.stream().filter(this::isSimulated).count());
     }
 
     @Test
@@ -125,7 +147,11 @@ class MistFieldsTest {
     }
 
     private static GasFog fog(int index) {
-        return new GasFog(ResourceLocation.parse("verdant_deep:sharp_mist"), 100 * index, 20, 0, 40, 40, 6, 0.5F, 0, 0.75F, true);
+        return fog("sharp_mist", index);
+    }
+
+    private static GasFog fog(String medium, int index) {
+        return new GasFog(ResourceLocation.fromNamespaceAndPath("verdant_deep", medium), 100 * index, 20, 0, 40, 40, 6, 0.5F, 0, 0.75F, true);
     }
 
     private MistFields.BankField load(GasFog fog) {

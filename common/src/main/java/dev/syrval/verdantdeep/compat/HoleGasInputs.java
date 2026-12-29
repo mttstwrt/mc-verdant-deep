@@ -42,8 +42,14 @@ import net.minecraft.world.phys.Vec3;
 final class HoleGasInputs {
     static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, 0, null);
     private static final float PULL_REACH = 6F;
-    /** How many looks {@link #variantOf} tells apart. */
-    static final int VARIANTS = 27;
+    /** The most kinds of gas the library simulates for one player. A further kind has no gas until one of them is gone. */
+    static final int LIBRARY_KINDS = 32;
+    /**
+     * How many simulated banks a level has at once, of whatever medium, each a kind of its own to every player there. The other
+     * kinds stay free for the 11 media in {@code data/verdant_deep/volumetrics/medium}, with 5 to spare for other mods and
+     * datapacks. {@link #variantOf} has no more than 27 looks.
+     */
+    static final int VARIANTS = 16;
     private static final int COLOUR_STEPS = 31;
     private static final float PULL_TAPER = 4F;
 
@@ -125,8 +131,8 @@ final class HoleGasInputs {
                 gas.haze().map(HazePlan::new).orElse(null));
     }
 
-    /** How many chunks hold some of it. */
-    int chunks() {
+    /** How many chunks hold sources and pulls that are independent of the disc banks. */
+    int independentChunks() {
         return byChunk.size();
     }
 
@@ -191,8 +197,7 @@ final class HoleGasInputs {
     /**
      * A look for one of several simulated banks. The library simulates the first field of each kind of gas and no other, and a
      * variant is a kind of its own that forces and queries still count as its medium. Shifts of one or two of the 32 steps a
-     * channel is rounded to are too small to see. Index 0 is the medium itself. The library holds 32 kinds near the camera, the
-     * other gases included, so there is little to gain from more than these.
+     * channel is rounded to are too small to see. Index 0 is the medium itself.
      */
     static Variant variantOf(RegistryAccess registries, ResourceLocation medium, int index) {
         Medium found = registries.registryOrThrow(VolumetricsRegistries.MEDIUM).get(medium);

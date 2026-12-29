@@ -53,10 +53,12 @@ All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `com
   replenishing immediately. Their field stays at a trace density for a minute, because its dissipation is what clears the
   existing gas. The library simulates only the first field of each kind of gas, so each open simulated bank takes its own
   `Variant` tint, too close to its medium's colour to see (`compat/MistFields`). A field goes to everyone in the
-  level, so the banks of every loaded hole count. There are 27 tints, and a bank that finds none free is drawn until it
-  next closes. Do not merge the banks into one field instead: the pinned jar crashes when it draws a composite one.
+  level, so the banks of every loaded hole count. The library simulates 32 kinds for a player, every gas included. So at
+  most 16 banks are simulated at once, and a bank that finds no place is drawn until it next closes. Do not merge the
+  banks into one field instead: the pinned jar crashes when it draws a composite one.
 - The library skips a loaded chunk for good if it is not full on the tick its rule runs, as beside a player who teleports.
-  `DiscMist` looks for such chunks once a second. Other gases and the haze do not recover until the chunk loads again.
+  `DiscMist` looks for such chunks once a second in each hole where at least one disc chunk did register. Other gases and
+  the haze do not recover until the chunk loads again.
 - `out.later(hole, then)` for a chunk whose hole is still being worked out off the server thread: the library calls
   `then` on the server thread once it is done, if the chunk is still loaded.
 - Media are this mod's data, `data/verdant_deep/volumetrics/medium/*.json`, in the v2 format (`motion`, `optics`,

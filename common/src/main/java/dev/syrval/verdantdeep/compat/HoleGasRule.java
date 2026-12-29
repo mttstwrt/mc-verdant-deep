@@ -110,8 +110,8 @@ public final class HoleGasRule implements PlacementRule {
     }
 
     private static void log(RavineFootprint.HoleGasAt hole, HoleGasInputs made, long nanos) {
-        VerdantDeep.LOGGER.info("The hole at ({}, {}) plans {} gas sources, {} pulls and {} possible disc banks with {} spills in {} chunks (worked out in {} ms)",
-                (int) hole.x(), (int) hole.z(), made.sources, made.pulls, made.fogs, made.spills, made.chunks(), nanos / 1_000_000);
+        VerdantDeep.LOGGER.info("The hole at ({}, {}) plans {} gas sources, {} pulls and {} possible disc banks with {} spills; {} chunks hold gas that no bank controls (worked out in {} ms)",
+                (int) hole.x(), (int) hole.z(), made.sources, made.pulls, made.fogs, made.spills, made.independentChunks(), nanos / 1_000_000);
         for (DiscBank bank : hole.gas().banks()) {
             if (bank.dense()) {
                 VerdantDeep.LOGGER.debug("Dense bank of {} on the disc at ({}, {}, {}), radius {}: {} spills {}", bank.fog().medium(),
