@@ -17,7 +17,7 @@ import org.slf4j.Logger;
  * built once for a cell and then only read, which makes them safe to share between worker threads.
  */
 record CellDiscs(
-        DiscLayout layout, List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, List<DiscGround> grounds, RootLayout roots,
+        DiscLayout layout, List<DiscTraits> traits, List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, List<DiscGround> grounds, RootLayout roots,
         DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls, WallRuins wallRuins, List<RuinSite> spiderNests) {
     private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
@@ -26,7 +26,7 @@ record CellDiscs(
     /** Discs without terraces and with nothing standing on them, in a hole whose wall has no large shapes. */
     CellDiscs(
             DiscLayout layout, List<Optional<DiscTheme>> themes, List<DiscGround> grounds, RootLayout roots, DiscFalls falls) {
-        this(layout, themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, WallRuins.NONE, List.of());
+        this(layout, List.of(), themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, WallRuins.NONE, List.of());
     }
 
     /** The discs of a hole whose ground is nowhere lower than its top, in a level that has no pieces for ruins. */
@@ -87,7 +87,7 @@ record CellDiscs(
                 DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, keptFor(terraces), stood, falls));
         List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), all.all());
         List<RuinSite> nests = SpiderNests.plan(settings, bounds, cell, layout, roots, falls, walls, wallRuins, all, ground);
-        return new CellDiscs(layout, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, wallRuins, nests);
+        return new CellDiscs(layout, traits, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, wallRuins, nests);
     }
 
     /**
@@ -97,7 +97,7 @@ record CellDiscs(
     CellDiscs withLiveDials(RavineSettings was, RavineSettings now, RavineBounds bounds, RavineCell cell, RuinPieces pieces, SurfaceProbe ground) {
         List<Optional<DiscTheme>> turned = themes.stream()
                 .map(theme -> theme.map(found -> now.discThemes().get(was.discThemes().indexOf(found)))).toList();
-        return withLastSites(now, bounds, cell, DiscTraits.of(now, cell, layout.discs()), pieces, layout, turned,
+        return withLastSites(now, bounds, cell, traits, pieces, layout, turned,
                 stood.withBeehives(List.of()), roots, falls, terraces, walls, wallRuins, ground);
     }
 

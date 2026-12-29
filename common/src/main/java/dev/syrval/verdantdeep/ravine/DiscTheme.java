@@ -22,6 +22,7 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
  * depends on where the disc is and how large, so that some themes gather near the middle and others are rare finds on the
  * small, low, outlying discs.
  *
+ * @param family     related themes sharing a regional preference. Without one all ungrouped themes draw together
  * @param biome      the biome stamped over the disc's dome and platform. It sets the colour of grass, leaves and water there
  *                   and what spawns, and it keeps the surrounding biome's features off the disc. Without one the disc keeps
  *                   the biome it lies in
@@ -46,7 +47,7 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 public record DiscTheme(
         Optional<ResourceKey<Biome>> biome, Optional<Inherits> inherits, float weight, Ramp byHeight, Ramp byDistance, Ramp bySize,
         Limits only, DiscPalette palette, Optional<DiscWater> water, List<Growth> growth, Wildness wildness,
-        DiscRelief ground, Sites sites, Optional<RootWood> rootWood, List<Gas> gas) {
+        DiscRelief ground, Sites sites, Optional<RootWood> rootWood, List<Gas> gas, String family) {
     static final float MOST_WEIGHT = 1000;
 
     /**
@@ -416,7 +417,8 @@ public record DiscTheme(
             DiscRelief.CODEC.optionalFieldOf("ground", DiscRelief.FLAT).forGetter(DiscTheme::ground),
             Sites.MAP_CODEC.forGetter(DiscTheme::sites),
             RootWood.CODEC.optionalFieldOf("root_wood").forGetter(DiscTheme::rootWood),
-            Gas.CODEC.listOf().optionalFieldOf("gas", List.of()).forGetter(DiscTheme::gas)
+            Gas.CODEC.listOf().optionalFieldOf("gas", List.of()).forGetter(DiscTheme::gas),
+            Codec.STRING.optionalFieldOf("family", "").forGetter(DiscTheme::family)
     ).apply(i, DiscTheme::new)).validate(DiscTheme::validate);
 
     // What is inherited is given to the theme's own biome, and grown where that biome is stamped.
@@ -459,7 +461,7 @@ public record DiscTheme(
             Optional<ResourceKey<Biome>> biome, Optional<Inherits> inherits, float weight, Ramp byHeight, Ramp byDistance, Ramp bySize,
             Limits only, DiscPalette palette, Optional<DiscWater> water, List<Growth> growth, Wildness wildness,
             DiscRelief ground, Optional<DiscRuins> ruins, Optional<DiscRuins> troves, Optional<RootWood> rootWood) {
-        this(biome, inherits, weight, byHeight, byDistance, bySize, only, palette, water, growth, wildness, ground, new Sites(ruins, troves, Optional.empty()), rootWood, List.of());
+        this(biome, inherits, weight, byHeight, byDistance, bySize, only, palette, water, growth, wildness, ground, new Sites(ruins, troves, Optional.empty()), rootWood, List.of(), "");
     }
 
     public Optional<DiscRuins> ruins() {

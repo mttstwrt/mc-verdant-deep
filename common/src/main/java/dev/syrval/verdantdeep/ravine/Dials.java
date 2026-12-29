@@ -46,15 +46,15 @@ import net.minecraft.util.InclusiveRange;
  * @param sun         how far out from under the hole's mouth the sun reaches the discs, by the margin and the fade
  * @param growth      how much grows of each group of features, by the group's name. A group is a tag of configured features
  *                    under {@code verdant_deep:dial/}, and a feature in two groups is turned by both
- * @param themes      how often a disc gets each theme, by the id of the theme's biome
+ * @param themeDials  the weights of individual themes and how they gather in regions
  */
 public record Dials(
         float holes, float roots, float falls, float springs, float ruins, float troves, float beehives, float spiderNests, float hoards, float nests,
-        float roughGround, float haze, float shelter, float sun, Map<String, Float> growth, Map<String, Float> themes) {
+        float roughGround, float haze, float shelter, float sun, Map<String, Float> growth, ThemeDials themeDials) {
 
     /** The most of anything a dial may ask for, in times what the settings have. */
     public static final float MOST = 10;
-    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), Map.of());
+    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), new ThemeDials(Map.of(), 1, 1, 1, 1));
 
     public static final Codec<Dials> CODEC = RecordCodecBuilder.create(i -> i.group(
             dial("holes", 1).forGetter(Dials::holes),
@@ -72,13 +72,34 @@ public record Dials(
             dial("shelter", MOST).forGetter(Dials::shelter),
             dial("sun", MOST).forGetter(Dials::sun),
             named("growth").forGetter(Dials::growth),
-            named("themes").forGetter(Dials::themes)
+            ThemeDials.MAP_CODEC.forGetter(Dials::themeDials)
     ).apply(i, Dials::new));
 
     // In name order, so that the file comes out the same each time it is written.
     public Dials {
         growth = Collections.unmodifiableMap(new TreeMap<>(growth));
-        themes = Collections.unmodifiableMap(new TreeMap<>(themes));
+    }
+
+    public record ThemeDials(Map<String, Float> weights, float size, float reach, float strength, float contrast) {
+        static final MapCodec<ThemeDials> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+                named("themes").forGetter(ThemeDials::weights),
+                dial("region_size", MOST).forGetter(ThemeDials::size),
+                dial("region_reach", MOST).forGetter(ThemeDials::reach),
+                dial("region_strength", MOST).forGetter(ThemeDials::strength),
+                dial("region_contrast", MOST).forGetter(ThemeDials::contrast)
+        ).apply(i, ThemeDials::new));
+
+        public ThemeDials {
+            weights = Collections.unmodifiableMap(new TreeMap<>(weights));
+        }
+
+        ThemeDials withNames(Set<String> names) {
+            return new ThemeDials(filled(weights, names), size, reach, strength, contrast);
+        }
+    }
+
+    public Map<String, Float> themes() {
+        return themeDials.weights();
     }
 
     // A dial left out is at 1, and one at 1 is still written: the file is where the owner finds which dials there are.
@@ -103,13 +124,13 @@ public record Dials(
     }
 
     public Dials withLive(float beehives, float spiderNests, float shelter) {
-        return new Dials(holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, shelter, sun, growth, themes);
+        return new Dials(holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, shelter, sun, growth, themeDials);
     }
 
     /** These dials with one at 1 for every name given that they lack, which is how the file is filled in. */
     public Dials withNames(Set<String> growthNames, Set<String> themeNames) {
         return new Dials(
-                holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, shelter, sun, filled(growth, growthNames), filled(themes, themeNames));
+                holes, roots, falls, springs, ruins, troves, beehives, spiderNests, hoards, nests, roughGround, haze, shelter, sun, filled(growth, growthNames), themeDials.withNames(themeNames));
     }
 
     private static Map<String, Float> filled(Map<String, Float> given, Set<String> names) {
@@ -136,7 +157,11 @@ public record Dials(
         all.put("shelter", shelter);
         all.put("sun", sun);
         growth.forEach((name, dial) -> all.put("growth." + name, dial));
-        themes.forEach((name, dial) -> all.put("themes." + name, dial));
+        all.put("region_size", themeDials.size());
+        all.put("region_reach", themeDials.reach());
+        all.put("region_strength", themeDials.strength());
+        all.put("region_contrast", themeDials.contrast());
+        themes().forEach((name, dial) -> all.put("themes." + name, dial));
         all.values().removeIf(dial -> dial == 1);
         return all;
     }
@@ -175,13 +200,19 @@ public record Dials(
             times(found, "margin", sun, 0, SunSettings.MOST);
             times(found, "fade", sun, 0, SunSettings.MOST);
         });
+        at(settings, "regions").ifPresent(found -> {
+            times(found, "size", themeDials.size(), 1, 512);
+            times(found, "reach", themeDials.reach(), 0.01F, 10);
+            times(found, "strength", themeDials.strength(), 0, 1);
+            times(found, "contrast", themeDials.contrast(), 0, 1);
+        });
         if (!settings.has("disc_themes")) {
             return;
         }
         for (JsonElement element : settings.getAsJsonArray("disc_themes")) {
             JsonObject theme = element.getAsJsonObject();
             if (theme.has("biome")) {
-                times(theme, "weight", themes.getOrDefault(theme.get("biome").getAsString(), 1F), 0, DiscTheme.MOST_WEIGHT);
+                times(theme, "weight", themes().getOrDefault(theme.get("biome").getAsString(), 1F), 0, DiscTheme.MOST_WEIGHT);
             }
             turnSites(theme, "ruins", ruins);
             turnSites(theme, "troves", troves);

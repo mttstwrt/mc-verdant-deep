@@ -215,7 +215,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
                                 standing.bottom() <= hole.bounds().floorY(), disc.bowl(), shape.floorThickness()))
                         : Optional.empty();
                 summaries.add(new DiscSummary(hole.cell().centreX(), hole.cell().centreZ(), i, disc.x(), disc.z(), disc.floor(),
-                        disc.radius(), ChasmStats.labelOf(sites.current(), cellDiscs.themes().get(i)), support, stem));
+                        disc.radius(), cellDiscs.traits().get(i).region().id(), ChasmStats.labelOf(sites.current(), cellDiscs.themes().get(i)), support, stem));
             }
             return List.copyOf(summaries);
         }).orElse(List.of());

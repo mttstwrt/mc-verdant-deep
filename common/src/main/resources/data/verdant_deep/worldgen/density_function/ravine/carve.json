@@ -29,9 +29,16 @@
     "max_bowl_depth": 4,
     "bowl_variation": 0.75
   },
+  "regions": {
+    "size": 15,
+    "reach": 0.55,
+    "strength": 0.96,
+    "contrast": 0.125
+  },
   "disc_themes": [
     {
       "biome": "verdant_deep:disc_lush",
+      "family": "garden",
       "inherits": {
         "biome": "minecraft:lush_caves",
         "without_features": [
@@ -350,6 +357,7 @@
     },
     {
       "biome": "verdant_deep:disc_jungle",
+      "family": "forest",
       "inherits": {
         "biome": "minecraft:jungle",
         "without_features": [
@@ -1084,6 +1092,7 @@
     },
     {
       "biome": "verdant_deep:disc_mangrove",
+      "family": "water",
       "inherits": {
         "biome": "minecraft:mangrove_swamp",
         "without_features": [
@@ -1591,6 +1600,7 @@
     },
     {
       "biome": "verdant_deep:disc_crystal",
+      "family": "crystal",
       "weight": 2,
       "by_height": {
         "bottom": 2,
@@ -1788,6 +1798,7 @@
     },
     {
       "biome": "verdant_deep:disc_lava",
+      "family": "lava",
       "weight": 2,
       "only": {
         "where": "underground",
@@ -2089,6 +2100,7 @@
     },
     {
       "biome": "verdant_deep:disc_birch",
+      "family": "forest",
       "inherits": {
         "biome": "minecraft:birch_forest",
         "without_features": [
@@ -2412,6 +2424,7 @@
     },
     {
       "biome": "verdant_deep:disc_spruce",
+      "family": "forest",
       "inherits": {
         "biome": "minecraft:old_growth_spruce_taiga",
         "without_features": [
@@ -2777,6 +2790,7 @@
     },
     {
       "biome": "verdant_deep:disc_badlands",
+      "family": "badlands",
       "inherits": {
         "biome": "minecraft:badlands"
       },
@@ -3068,6 +3082,7 @@
     },
     {
       "biome": "verdant_deep:disc_cherry",
+      "family": "water",
       "inherits": {
         "biome": "minecraft:cherry_grove",
         "without_features": [
@@ -3430,6 +3445,7 @@
     },
     {
       "biome": "verdant_deep:disc_lake",
+      "family": "water",
       "inherits": {
         "biome": "minecraft:river",
         "without_features": [
