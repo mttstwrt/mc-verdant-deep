@@ -2,12 +2,6 @@
   "elements": [
     {
       "element": {
-        "element_type": "minecraft:empty_pool_element"
-      },
-      "weight": 7
-    },
-    {
-      "element": {
         "element_type": "minecraft:single_pool_element",
         "location": "minecraft:ancient_city/structures/barracks",
         "processors": "verdant_deep:city/generic",
@@ -49,7 +43,7 @@
         "processors": "verdant_deep:city/generic",
         "projection": "rigid"
       },
-      "weight": 4
+      "weight": 1
     },
     {
       "element": {
@@ -200,15 +194,6 @@
         "projection": "rigid"
       },
       "weight": 1
-    },
-    {
-      "element": {
-        "element_type": "minecraft:single_pool_element",
-        "location": "verdant_deep:city/aqueduct",
-        "processors": "verdant_deep:city/ruins",
-        "projection": "rigid"
-      },
-      "weight": 2
     },
     {
       "element": {

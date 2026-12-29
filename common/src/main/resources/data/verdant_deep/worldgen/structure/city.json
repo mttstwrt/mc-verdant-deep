@@ -3,12 +3,10 @@
   "biomes": "#minecraft:is_overworld",
   "ravine": "verdant_deep:ravine/carve",
   "start_pool": "verdant_deep:city/city_center",
-  "start_jigsaw_name": "minecraft:city_anchor",
-  "size": 7,
-  "max_distance_from_center": 116,
-  "start_height_above_floor": 23,
   "step": "underground_decoration",
-  "terrain_adaptation": "beard_box",
+  "terrain_adaptation": "none",
+  "masonry_processors": "verdant_deep:city/ruins",
+  "channel_processors": "verdant_deep:city/waterworks",
   "spawn_overrides": {
     "ambient": {
       "bounding_box": "full",
@@ -42,37 +40,5 @@
       "bounding_box": "full",
       "spawns": []
     }
-  },
-  "pool_aliases": [
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:ancient_city/city_center/walls",
-      "target": "verdant_deep:city/city_center/walls"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:ancient_city/city/entrance",
-      "target": "verdant_deep:city/city/entrance"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:ancient_city/walls",
-      "target": "verdant_deep:city/walls"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:ancient_city/walls/no_corners",
-      "target": "verdant_deep:city/walls/no_corners"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:ancient_city/structures",
-      "target": "verdant_deep:city/structures"
-    },
-    {
-      "type": "minecraft:direct",
-      "alias": "minecraft:ancient_city/sculk",
-      "target": "verdant_deep:city/sculk"
-    }
-  ]
+  }
 }

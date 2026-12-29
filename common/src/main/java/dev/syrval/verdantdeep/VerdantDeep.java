@@ -15,6 +15,7 @@ import dev.syrval.verdantdeep.basilisk.BasiliskTuningCommand;
 import dev.syrval.verdantdeep.basilisk.client.BasiliskClient;
 import dev.syrval.verdantdeep.compat.AbyssAuditCommand;
 import dev.syrval.verdantdeep.compat.AbyssStatsCommand;
+import dev.syrval.verdantdeep.compat.CityStreetsStructure;
 import dev.syrval.verdantdeep.compat.ClearAboveProcessor;
 import dev.syrval.verdantdeep.compat.CurseTicker;
 import dev.syrval.verdantdeep.compat.DialCommand;
@@ -57,6 +58,7 @@ public final class VerdantDeep {
 
         DeferredRegister<StructureType<?>> structureTypes = DeferredRegister.create(MOD_ID, Registries.STRUCTURE_TYPE);
         structureTypes.register("city", () -> RavineCityStructure.TYPE);
+        structureTypes.register("city_streets", () -> CityStreetsStructure.TYPE);
         structureTypes.register("disc_ruins", () -> DiscRuinsStructure.TYPE);
         structureTypes.register();
 
