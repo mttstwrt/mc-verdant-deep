@@ -25,7 +25,7 @@ disagree, the sources jar wins. The library's spec is the kit's `plan/research/v
 
 ## What this mod uses
 
-All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `compat/BankSpills` and `compat/HazeSurvey`:
+All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `compat/DiscMist` and `compat/HazeSurvey`:
 
 - `VolumetricsApi.owner("verdant_deep").registerPlacementRule(id, new HoleGasRule())` (`@Experimental`): a server rule.
   The library calls its placer (`start(level)`, null for a level with no ravine carve) for each chunk of a server level
@@ -37,8 +37,10 @@ All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `com
   payload writes each kind once.
 - A dense disc bank's spills are sources with a sideways `velocity`, which pushes their gas over the disc edge. The library
   sends a source scoped to a chunk to that chunk's players only, and a disc edge can be four chunks from the bank's own
-  chunk. So `compat/BankSpills` adds them with `owner.server(level).add` for the level, which sends each to the players
-  tracking the chunk it stands in, and closes their handles when the bank's chunk unloads.
+  chunk. So `compat/DiscMist` adds them with `owner.server(level).add` for the level, which sends each to the players
+  tracking the chunk it stands in, and closes their handles when the last loaded pool closes or unloads.
+  The same lifetime covers theme mist, jungle steam and spring mist. Pulls for those gases are scoped to the centre
+  chunk because their anchor is on the hole axis. Other gases keep their existing chunk placements.
 - `out.add(Force, ...)` with a `Toward` kind for the pull over each disc: anchored on the hole's axis (the line it pulls
   to), its region a `Cylinder` moved out over the disc, `media` the disc's gases, added for the chunk of the disc's
   middle.
@@ -47,7 +49,16 @@ All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `com
   Exponential over Altitude)` (or `Linear`, or `Constant`), the form the library draws in one step. A breach shifts and narrows the shape
   towards surviving shelter. When the two height bands differ, each has a tapered shape with overlapping fades.
   Stay on this path with the pinned jar. Its general field renderer dereferences a null look in `ProgramRows.add`.
-  Disc banks keep their chunk scope.
+  Each active disc has one level field. Drawn banks update the same handle during a fade. Simulated banks stop
+  replenishing immediately. Their field stays at a trace density for a minute, because its dissipation is what clears the
+  existing gas. The library simulates only the first field of each kind of gas, so each open simulated bank takes its own
+  `Variant` tint, too close to its medium's colour to see (`compat/MistFields`). A field goes to everyone in the
+  level, so the banks of every loaded hole count. The library simulates 32 kinds for a player, every gas included. So at
+  most 16 banks are simulated at once, and a bank that finds no place is drawn until it next closes. Do not merge the
+  banks into one field instead: the pinned jar crashes when it draws a composite one.
+- The library skips a loaded chunk for good if it is not full on the tick its rule runs, as beside a player who teleports.
+  `DiscMist` looks for such chunks once a second in each hole where at least one disc chunk did register. Other gases and
+  the haze do not recover until the chunk loads again.
 - `out.later(hole, then)` for a chunk whose hole is still being worked out off the server thread: the library calls
   `then` on the server thread once it is done, if the chunk is still loaded.
 - Media are this mod's data, `data/verdant_deep/volumetrics/medium/*.json`, in the v2 format (`motion`, `optics`,

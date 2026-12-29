@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.JsonOps;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
 import org.junit.jupiter.api.Test;
@@ -118,6 +120,29 @@ class HoleGasTest {
         HoleGas gas = gasOf(gassing(mist(DiscTheme.Surface.TOP, 1, new GasShape.Cylinder(1, 1))), DiscThemeTest.VANILLA, 0);
         assertEquals(HoleGas.MAX_SOURCES, gas.sources().size());
         assertTrue(gas.dropped() > 0, "nothing dropped");
+    }
+
+    @Test
+    void evenDiscsBeyondTheNaturalBankLimitHavePlayerSites() throws Exception {
+        RavineSettings settings = DiscThemeTest.shipped();
+        RavineCell cell = RavineCells.at(11L, settings, 0, 0).orElseThrow();
+        List<Disc> all = IntStream.range(0, HoleGas.MAX_FOGS)
+                .mapToObj(i -> new Disc((i % 17) * 24, (i / 17) * 24, 30, 8, 8)).toList();
+        List<DiscGround> ground = IntStream.range(0, all.size())
+                .mapToObj(i -> new DiscGround(all.get(i), cell.hash(), i, DiscRelief.FLAT, Optional.empty(), List.of())).toList();
+        CellDiscs discs = new CellDiscs(() -> all, Collections.nCopies(all.size(), Optional.empty()), ground, RootLayout.NONE, DiscFalls.NONE);
+        HoleGas gas = HoleGas.of(settings, DiscThemeTest.VANILLA, cell, discs);
+        assertEquals(all.size(), gas.banks().size());
+        assertEquals(HoleGas.MAX_FOGS - 1, gas.banks().stream().filter(DiscBank::natural).count());
+        var hole = new RavineFootprint.HoleGasAt(cell.centreX(), cell.centreZ(), gas, discs);
+        DiscBank last = gas.banks().getLast();
+        int x = (int) all.getLast().x();
+        int z = (int) all.getLast().z();
+        assertEquals(0, hole.outletDistance(last, x, 29, z));
+        assertEquals(2, hole.outletDistance(last, x + 7, 31, z));
+        assertEquals(Integer.MAX_VALUE, hole.outletDistance(last, x + 8, 29, z));
+        assertEquals(Integer.MAX_VALUE, hole.outletDistance(last, x, 50, z));
+        assertEquals(Integer.MAX_VALUE, hole.outletDistance(last, x, 23, z));
     }
 
     /** The owner's rule: every dense bank rolls over its disc's edge, and no other mist does. */

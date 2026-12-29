@@ -1,6 +1,6 @@
 package dev.syrval.verdantdeep.mixin;
 
-import dev.syrval.verdantdeep.compat.BankSpills;
+import dev.syrval.verdantdeep.compat.DiscMist;
 import dev.syrval.verdantdeep.compat.HazeSurvey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -14,11 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** The placement rule sees loads only. Observe committed edits (including /fill) and flush before the last chunk read. */
 @Mixin(ServerLevel.class)
-abstract class ServerLevelMixin implements HazeSurvey.Holder, BankSpills.Holder {
+abstract class ServerLevelMixin implements HazeSurvey.Holder, DiscMist.Holder {
     @Unique
     private HazeSurvey verdantDeep$survey;
     @Unique
-    private BankSpills verdantDeep$spills;
+    private DiscMist verdantDeep$mist;
 
     public HazeSurvey verdantDeep$survey() {
         return verdantDeep$survey;
@@ -28,16 +28,19 @@ abstract class ServerLevelMixin implements HazeSurvey.Holder, BankSpills.Holder 
         verdantDeep$survey = survey;
     }
 
-    public BankSpills verdantDeep$spills() {
-        return verdantDeep$spills;
+    public DiscMist verdantDeep$mist() {
+        return verdantDeep$mist;
     }
 
-    public void verdantDeep$startSpills(BankSpills spills) {
-        verdantDeep$spills = spills;
+    public void verdantDeep$startMist(DiscMist mist) {
+        verdantDeep$mist = mist;
     }
 
     @Inject(method = "onBlockStateChange", at = @At("HEAD"))
     private void verdantDeep$edit(BlockPos pos, BlockState before, BlockState after, CallbackInfo ci) {
+        if (verdantDeep$mist != null) {
+            verdantDeep$mist.edit(pos, before, after);
+        }
         if (verdantDeep$survey != null && before.canOcclude() != after.canOcclude()) {
             verdantDeep$survey.edit(pos);
         }
@@ -48,13 +51,16 @@ abstract class ServerLevelMixin implements HazeSurvey.Holder, BankSpills.Holder 
         if (verdantDeep$survey != null) {
             verdantDeep$survey.unload(chunk);
         }
-        if (verdantDeep$spills != null) {
-            verdantDeep$spills.unload(chunk.getPos());
+        if (verdantDeep$mist != null) {
+            verdantDeep$mist.unload(chunk.getPos());
         }
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void verdantDeep$update(CallbackInfo ci) {
+        if (verdantDeep$mist != null) {
+            verdantDeep$mist.tick();
+        }
         if (verdantDeep$survey != null) {
             verdantDeep$survey.tick(32);
         }

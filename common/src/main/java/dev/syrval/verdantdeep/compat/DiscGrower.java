@@ -97,6 +97,7 @@ public final class DiscGrower {
         StemFill.inLevel(footprint, level, chunkPos, draws);
         // Last, so that they are kept clear of whatever else stands on or below the wall.
         HangingPlantGrower.grow(level, footprint, chunkPos, draws);
+        MistPools.place(level, footprint, chunkPos);
     }
 
     /** Whether nothing but leaves stands over a block: the open sky, which is the sun on a surface shelf. */
