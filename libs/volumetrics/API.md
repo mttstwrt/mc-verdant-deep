@@ -50,7 +50,12 @@ All of it from the server, in `compat/HoleGasRule`, `compat/HoleGasInputs`, `com
   towards surviving shelter. When the two height bands differ, each has a tapered shape with overlapping fades.
   Stay on this path with the pinned jar. Its general field renderer dereferences a null look in `ProgramRows.add`.
   Each active disc has one level field. Drawn banks update the same handle during a fade. Simulated banks stop
-  replenishing immediately and let the existing gas dissipate.
+  replenishing immediately. Their field stays at a trace density for a minute, because its dissipation is what clears the
+  existing gas. The library simulates only the first field of each kind of gas, so each open simulated bank takes its own
+  `Variant` tint, too close to its medium's colour to see. Do not merge them into one field instead: the pinned jar crashes
+  when it draws a composite one.
+- The library skips a loaded chunk for good if it is not full on the tick its rule runs, as beside a player who teleports.
+  `DiscMist` looks for such chunks once a second. Other gases and the haze do not recover until the chunk loads again.
 - `out.later(hole, then)` for a chunk whose hole is still being worked out off the server thread: the library calls
   `then` on the server thread once it is done, if the chunk is still loaded.
 - Media are this mod's data, `data/verdant_deep/volumetrics/medium/*.json`, in the v2 format (`motion`, `optics`,

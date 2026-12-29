@@ -23,6 +23,7 @@ import dev.syrval.volumetrics.api.field.Sphere;
 import dev.syrval.volumetrics.api.force.Force;
 import dev.syrval.volumetrics.api.force.Toward;
 import dev.syrval.volumetrics.api.medium.Medium;
+import dev.syrval.volumetrics.api.medium.Variant;
 import dev.syrval.volumetrics.api.placement.Attachment;
 import dev.syrval.volumetrics.api.source.Source;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -31,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
@@ -40,6 +42,9 @@ import net.minecraft.world.phys.Vec3;
 final class HoleGasInputs {
     static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, 0, null);
     private static final float PULL_REACH = 6F;
+    /** How many looks {@link #variantOf} tells apart. */
+    static final int VARIANTS = 27;
+    private static final int COLOUR_STEPS = 31;
     private static final float PULL_TAPER = 4F;
 
     // By ChunkPos.asLong. A hash map: a hole's inputs touch a few hundred of the thousands of chunks round it, and each chunk
@@ -181,6 +186,25 @@ final class HoleGasInputs {
         // Match the ground fog lineup sample's refill and dissipation rates.
         return fog.simulated() ? PlacedField.simulated(medium(fog.medium()), density, 1F, 0.5F)
                 : PlacedField.drawn(medium(fog.medium()), density);
+    }
+
+    /**
+     * A look for one of several simulated banks. The library simulates the first field of each kind of gas and no other, and a
+     * variant is a kind of its own that forces and queries still count as its medium. Shifts of one or two of the 32 steps a
+     * channel is rounded to are too small to see. Index 0 is the medium itself.
+     */
+    static Variant variantOf(RegistryAccess registries, ResourceLocation medium, int index) {
+        Medium found = registries.registryOrThrow(VolumetricsRegistries.MEDIUM).get(medium);
+        if (index == 0 || found == null) {
+            return Variant.NONE;
+        }
+        int albedo = found.optics().albedo();
+        return Variant.tint(darker(albedo >> 16, index / 9 % 3) << 16 | darker(albedo >> 8, index / 3 % 3) << 8 | darker(albedo, index % 3));
+    }
+
+    private static int darker(int channel, int steps) {
+        int step = Math.max(0, Math.round((channel & 0xFF) * COLOUR_STEPS / 255F) - steps);
+        return Math.round(step * 255F / COLOUR_STEPS);
     }
 
     private static ResourceKey<Medium> medium(ResourceLocation id) {

@@ -9,13 +9,17 @@ import dev.syrval.volumetrics.api.force.Force;
 import dev.syrval.volumetrics.api.placement.Attachment;
 import dev.syrval.volumetrics.api.server.ServerInputs;
 import dev.syrval.volumetrics.api.source.Source;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -33,10 +37,16 @@ public final class DiscMist {
     }
 
     private static final int STEPS = 10;
+    // Without its field a simulated bank's gas settles, and thickens on the ground for over half a minute. The library thins
+    // every cell of a medium toward the field, so a trace of it clears the gas first. The library takes 0 as no field.
+    private static final float DRAIN_SCALE = 0.002F;
+    private static final int DRAIN_STEPS = 600; // a minute, since a slow client simulates several times slower than real time
+    private static final int RECOVER_TICKS = 20;
     private final ServerLevel level;
     private final ServerInputs inputs;
     private final Map<MistPlan, Bank> active = new IdentityHashMap<>();
     private final Long2ObjectOpenHashMap<List<Part>> loaded = new Long2ObjectOpenHashMap<>();
+    private final BitSet variants = new BitSet();
     private final LongLinkedOpenHashSet dirty = new LongLinkedOpenHashSet();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
@@ -51,6 +61,9 @@ public final class DiscMist {
         }
         List<Part> here = loaded.computeIfAbsent(chunk.toLong(), ignored -> new ArrayList<>());
         for (MistPlan plan : plans) {
+            if (here.stream().anyMatch(part -> part.bank.plan == plan)) {
+                continue;
+            }
             Bank bank = active.computeIfAbsent(plan, Bank::new);
             Part part = new Part(chunk, bank, new LongArrayList(0));
             here.add(part);
@@ -104,7 +117,27 @@ public final class DiscMist {
         }
     }
 
+    // The library runs a chunk's rule on the tick after its load event, and skips the chunk for good if it is not full at
+    // that moment. That happens beside a player who teleports: the teleport's ticket can run out before the player's own.
+    private void recoverMissed() {
+        Set<Long2ObjectMap<List<MistPlan>>> holes = Collections.newSetFromMap(new IdentityHashMap<>());
+        active.keySet().forEach(plan -> holes.add(plan.holeChunks()));
+        for (Long2ObjectMap<List<MistPlan>> hole : holes) {
+            for (Long2ObjectMap.Entry<List<MistPlan>> entry : hole.long2ObjectEntrySet()) {
+                long key = entry.getLongKey();
+                if (!loaded.containsKey(key) && level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null) {
+                    ChunkPos chunk = new ChunkPos(key);
+                    VerdantDeep.LOGGER.debug("Disc mist recovered chunk {}", chunk);
+                    load(chunk, entry.getValue());
+                }
+            }
+        }
+    }
+
     public void tick() {
+        if (!active.isEmpty() && level.getGameTime() % RECOVER_TICKS == 0) {
+            recoverMissed();
+        }
         // Bound /fill work. Check each affected chunk once, after all neighbour updates.
         int budget = Math.min(8, dirty.size());
         while (budget-- > 0) {
@@ -165,6 +198,8 @@ public final class DiscMist {
         Handle<Force> pull;
         Handle<PlacedField> field;
         int strength;
+        int drain;
+        int variant;
 
         Bank(MistPlan plan) {
             this.plan = plan;
@@ -224,6 +259,12 @@ public final class DiscMist {
         }
 
         void fade() {
+            if (drain > 0 && !open) {
+                if (--drain == 0) {
+                    closeField();
+                }
+                return;
+            }
             int target = open ? STEPS : 0;
             if (strength == target) {
                 return;
@@ -232,17 +273,21 @@ public final class DiscMist {
             if (fog.bottomDensity() == 0 && fog.topDensity() == 0) {
                 return;
             }
-            // Simulated mist dissipates on the client once its replenishment stops.
             strength = fog.simulated() || field == null ? target : strength + Integer.compare(target, strength);
-            if (strength == 0) {
-                field.close();
-                field = null;
+            drain = fog.simulated() && !open ? DRAIN_STEPS : 0;
+            if (strength == 0 && drain == 0) {
+                closeField();
                 return;
             }
-            float scale = (float) strength / STEPS;
+            float scale = drain > 0 ? DRAIN_SCALE : (float) strength / STEPS;
             PlacedField next = HoleGasInputs.fieldOf(new GasFog(fog.medium(), fog.x(), fog.y(), fog.z(),
                     fog.bottomRadius(), fog.topRadius(), fog.height(), fog.bottomDensity() * scale,
                     fog.topDensity() * scale, fog.edge(), fog.simulated()));
+            if (field == null && fog.simulated()) {
+                variant = variants.nextClearBit(0);
+                variants.set(variant);
+            }
+            next = next.withVariant(HoleGasInputs.variantOf(level.registryAccess(), fog.medium(), variant % HoleGasInputs.VARIANTS));
             if (field == null) {
                 field = inputs.add(next, Attachment.at(Vec3.ZERO));
             } else {
@@ -265,11 +310,19 @@ public final class DiscMist {
 
         void close() {
             stopSupply();
+            closeField();
+            strength = 0;
+            drain = 0;
+        }
+
+        void closeField() {
             if (field != null) {
                 field.close();
                 field = null;
+                if (plan.bank.fog().simulated()) {
+                    variants.clear(variant);
+                }
             }
-            strength = 0;
         }
     }
 }

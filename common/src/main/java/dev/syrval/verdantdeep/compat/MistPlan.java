@@ -21,6 +21,8 @@ final class MistPlan {
     final ChunkPos centre;
     final List<Supply> supplies = new ArrayList<>();
     Pull pull;
+    /** The plans of every disc of this one's hole, by the chunks they cross. */
+    private Long2ObjectMap<List<MistPlan>> holeChunks;
 
     MistPlan(RavineFootprint.HoleGasAt hole, DiscBank bank) {
         this.hole = hole;
@@ -41,7 +43,12 @@ final class MistPlan {
         return hole.outletDistance(bank, x, y, z);
     }
 
+    Long2ObjectMap<List<MistPlan>> holeChunks() {
+        return holeChunks;
+    }
+
     void index(Long2ObjectMap<List<MistPlan>> chunks) {
+        holeChunks = chunks;
         GasFog fog = bank.fog();
         double radius = fog.bottomRadius();
         int lastX = (int) Math.floor(fog.x() + radius) >> 4;

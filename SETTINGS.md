@@ -57,11 +57,11 @@ For a taller column of steam, try `/volumetrics tune medium verdant_deep:steam c
 
 ## Mist sources
 
-Look for splashes over a shallow pool near the middle of a disc. Cover the water, drain it or replace the moss block underneath. When the last open pool on the disc closes, its bank fades and the edge stops spilling. Steam and mist already in the air take longer to drift away. Uncover the water or put the pool back to restore the bank.
+Look for splashes over a shallow pool, usually near the middle of a disc. Cover the water, drain it or replace the moss block underneath. When the last open pool on the disc closes, its bank fades and the edge stops spilling. Steam and mist already in the air take longer to drift away. Uncover the water or put the pool back to restore the bank.
 
 A water block over a moss block with air immediately above works on any disc, including a surface shelf or lava disc. Water can be one block below the original top block, level with it or up to two blocks higher. Flowing water counts. Waterlogged blocks do not. Several pools on the same disc share a bank. Only loaded pools feed it. A pool in the shaft or outside the disc has no effect.
 
-New underground discs that previously had a bank try to generate a pool in their centre chunk, clear of ruins and falls. Some have no suitable spot. Existing chunks get no new blocks. You can make a pool there yourself.
+New underground discs that previously had a bank try to generate a pool near their middle, clear of ruins and falls. Some have no suitable spot. Existing chunks get no new blocks. You can make a pool there yourself.
 
 ## Mist over the disc edge
 
