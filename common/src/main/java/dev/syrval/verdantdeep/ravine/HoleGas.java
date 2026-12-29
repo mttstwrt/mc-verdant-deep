@@ -98,7 +98,7 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
                 // Every dense bank spills, so a disc closed in by the wall all round has ordinary mist.
                 boolean dense = drawnDense && (spills.isEmpty() || !spill.isEmpty());
                 GasFog bank = discFog(fog.get(), cell, disc, i, dense);
-                banks.add(new DiscBank(i, bank, natural, dense, spill));
+                banks.add(new DiscBank(i, bank, natural ? Optional.of(PoolSites.chunkOf(discs, i, bank)) : Optional.empty(), dense, spill));
                 if (bank.simulated()) {
                     media.add(bank.medium());
                 }

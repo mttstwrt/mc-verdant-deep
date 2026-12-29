@@ -191,20 +191,25 @@ final class HoleGasInputs {
     /**
      * A look for one of several simulated banks. The library simulates the first field of each kind of gas and no other, and a
      * variant is a kind of its own that forces and queries still count as its medium. Shifts of one or two of the 32 steps a
-     * channel is rounded to are too small to see. Index 0 is the medium itself.
+     * channel is rounded to are too small to see. Index 0 is the medium itself. The library holds 32 kinds near the camera, the
+     * other gases included, so there is little to gain from more than these.
      */
     static Variant variantOf(RegistryAccess registries, ResourceLocation medium, int index) {
         Medium found = registries.registryOrThrow(VolumetricsRegistries.MEDIUM).get(medium);
         if (index == 0 || found == null) {
             return Variant.NONE;
         }
-        int albedo = found.optics().albedo();
-        return Variant.tint(darker(albedo >> 16, index / 9 % 3) << 16 | darker(albedo >> 8, index / 3 % 3) << 8 | darker(albedo, index % 3));
+        return variantOf(found.optics().albedo(), index);
     }
 
-    private static int darker(int channel, int steps) {
-        int step = Math.max(0, Math.round((channel & 0xFF) * COLOUR_STEPS / 255F) - steps);
-        return Math.round(step * 255F / COLOUR_STEPS);
+    static Variant variantOf(int albedo, int index) {
+        return Variant.tint(shifted(albedo >> 16, index / 9 % 3) << 16 | shifted(albedo >> 8, index / 3 % 3) << 8 | shifted(albedo, index % 3));
+    }
+
+    // Darker, or lighter where there is no room to be darker.
+    private static int shifted(int channel, int steps) {
+        int step = Math.round((channel & 0xFF) * COLOUR_STEPS / 255F);
+        return Math.round((step < 2 ? step + steps : step - steps) * 255F / COLOUR_STEPS);
     }
 
     private static ResourceKey<Medium> medium(ResourceLocation id) {

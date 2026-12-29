@@ -4,9 +4,7 @@ import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.ravine.GasFog;
 import dev.syrval.volumetrics.api.Handle;
 import dev.syrval.volumetrics.api.Scope;
-import dev.syrval.volumetrics.api.field.PlacedField;
 import dev.syrval.volumetrics.api.force.Force;
-import dev.syrval.volumetrics.api.placement.Attachment;
 import dev.syrval.volumetrics.api.server.ServerInputs;
 import dev.syrval.volumetrics.api.source.Source;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -14,7 +12,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -27,7 +24,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.phys.Vec3;
 
 /** One level, server thread only. All open pools on a disc feed the same bank, even across chunk boundaries. */
 public final class DiscMist {
@@ -36,23 +32,19 @@ public final class DiscMist {
         DiscMist verdantDeep$mist();
     }
 
-    private static final int STEPS = 10;
-    // Without its field a simulated bank's gas settles, and thickens on the ground for over half a minute. The library thins
-    // every cell of a medium toward the field, so a trace of it clears the gas first. The library takes 0 as no field.
-    private static final float DRAIN_SCALE = 0.002F;
-    private static final int DRAIN_STEPS = 600; // a minute, since a slow client simulates several times slower than real time
     private static final int RECOVER_TICKS = 20;
     private final ServerLevel level;
     private final ServerInputs inputs;
     private final Map<MistPlan, Bank> active = new IdentityHashMap<>();
     private final Long2ObjectOpenHashMap<List<Part>> loaded = new Long2ObjectOpenHashMap<>();
-    private final BitSet variants = new BitSet();
+    private final MistFields fields;
     private final LongLinkedOpenHashSet dirty = new LongLinkedOpenHashSet();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
     DiscMist(ServerLevel level, ServerInputs inputs) {
         this.level = level;
         this.inputs = inputs;
+        fields = new MistFields(inputs, (medium, index) -> HoleGasInputs.variantOf(level.registryAccess(), medium, index));
     }
 
     void load(ChunkPos chunk, List<MistPlan> plans) {
@@ -196,13 +188,11 @@ public final class DiscMist {
         boolean open;
         boolean invalid;
         Handle<Force> pull;
-        Handle<PlacedField> field;
-        int strength;
-        int drain;
-        int variant;
+        final MistFields.BankField field;
 
         Bank(MistPlan plan) {
             this.plan = plan;
+            field = fields.of(plan.bank.fog());
         }
 
         void tick() {
@@ -240,7 +230,7 @@ public final class DiscMist {
                     level.sendParticles(ParticleTypes.SPLASH, BlockPos.getX(pos) + 0.5, BlockPos.getY(pos) + 1.1,
                             BlockPos.getZ(pos) + 0.5, 3, 0.15, 0.05, 0.15, 0.1);
                 }
-                fade();
+                field.tick(open);
             } catch (IllegalArgumentException failure) {
                 invalid = true;
                 close();
@@ -258,43 +248,6 @@ public final class DiscMist {
             throw new IndexOutOfBoundsException(index);
         }
 
-        void fade() {
-            if (drain > 0 && !open) {
-                if (--drain == 0) {
-                    closeField();
-                }
-                return;
-            }
-            int target = open ? STEPS : 0;
-            if (strength == target) {
-                return;
-            }
-            GasFog fog = plan.bank.fog();
-            if (fog.bottomDensity() == 0 && fog.topDensity() == 0) {
-                return;
-            }
-            strength = fog.simulated() || field == null ? target : strength + Integer.compare(target, strength);
-            drain = fog.simulated() && !open ? DRAIN_STEPS : 0;
-            if (strength == 0 && drain == 0) {
-                closeField();
-                return;
-            }
-            float scale = drain > 0 ? DRAIN_SCALE : (float) strength / STEPS;
-            PlacedField next = HoleGasInputs.fieldOf(new GasFog(fog.medium(), fog.x(), fog.y(), fog.z(),
-                    fog.bottomRadius(), fog.topRadius(), fog.height(), fog.bottomDensity() * scale,
-                    fog.topDensity() * scale, fog.edge(), fog.simulated()));
-            if (field == null && fog.simulated()) {
-                variant = variants.nextClearBit(0);
-                variants.set(variant);
-            }
-            next = next.withVariant(HoleGasInputs.variantOf(level.registryAccess(), fog.medium(), variant % HoleGasInputs.VARIANTS));
-            if (field == null) {
-                field = inputs.add(next, Attachment.at(Vec3.ZERO));
-            } else {
-                field.update(next);
-            }
-        }
-
         void stopPull() {
             if (pull != null) {
                 pull.close();
@@ -310,19 +263,7 @@ public final class DiscMist {
 
         void close() {
             stopSupply();
-            closeField();
-            strength = 0;
-            drain = 0;
-        }
-
-        void closeField() {
-            if (field != null) {
-                field.close();
-                field = null;
-                if (plan.bank.fog().simulated()) {
-                    variants.clear(variant);
-                }
-            }
+            field.close();
         }
     }
 }

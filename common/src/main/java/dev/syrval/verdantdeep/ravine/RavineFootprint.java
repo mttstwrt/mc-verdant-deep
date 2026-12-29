@@ -348,9 +348,6 @@ public interface RavineFootprint {
 
     /** The gas of one hole, and the column of the hole's middle, which its pulls draw gas towards. */
     record HoleGasAt(double x, double z, HoleGas gas, CellDiscs discs) {
-        // A platform is 4 thick by default. One that rises further leaves at least a block of air over the disc under it.
-        private static final int COVER = 4;
-
         public int ground(int disc, int x, int z) {
             return discs.grounds().get(disc).topBlockAt(x, z);
         }
@@ -367,28 +364,9 @@ public interface RavineFootprint {
             return above >= -1 && above <= 2 ? Math.abs(above) : Integer.MAX_VALUE;
         }
 
-        /** Whether another disc's rock lies right on the disc's own there, which leaves a pool no open air. */
-        public boolean covered(int disc, int x, int z) {
-            Disc own = discs.layout().discs().get(disc);
-            int top = own.topBlockAt(Math.hypot(x - own.x(), z - own.z()));
-            for (Disc other : discs.layout().near(x, z)) {
-                double fromAxis = Math.hypot(x - other.x(), z - other.z());
-                int above = other.topBlockAt(fromAxis) - top;
-                if (fromAxis < other.radius() && above > 0 && above <= COVER) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /** Leave the ground reserved for ruins, troves and falling water alone. */
-        public boolean reserved(int disc, int x, int z) {
-            for (DiscGround.Flat flat : discs.grounds().get(disc).flats()) {
-                if (Math.hypot(x - flat.x(), z - flat.z()) <= flat.radius()) {
-                    return true;
-                }
-            }
-            return false;
+        /** Whether a natural pool may stand there, clear of what else the hole has planned (see {@link PoolSites#isFree}). */
+        public boolean freeForPool(int disc, int x, int z) {
+            return PoolSites.isFree(discs, disc, x, z);
         }
     }
 
