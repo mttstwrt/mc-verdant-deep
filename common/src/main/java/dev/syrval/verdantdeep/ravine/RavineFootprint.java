@@ -346,6 +346,16 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    /** Whether a box reaches into a hole's central shaft (see {@link RavineCarve#reachesShaft}). */
+    default boolean reachesShaft(BoundingBox box) {
+        return false;
+    }
+
+    /** Whether a box meets a piece of a hole's city (see {@link RavineCarve#reachesCity}). */
+    default boolean reachesCity(BoundingBox box) {
+        return false;
+    }
+
     /** The gas of one hole, and the column of the hole's middle, which its pulls draw gas towards. */
     record HoleGasAt(double x, double z, HoleGas gas, CellDiscs discs) {
         public int ground(int disc, int x, int z) {
@@ -480,6 +490,26 @@ public interface RavineFootprint {
                     }
                 }
                 return List.of();
+            }
+
+            @Override
+            public boolean reachesShaft(BoundingBox box) {
+                for (Region region : copy) {
+                    if (region.carve().reachesShaft(box)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public boolean reachesCity(BoundingBox box) {
+                for (Region region : copy) {
+                    if (region.carve().reachesCity(box)) {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             @Override

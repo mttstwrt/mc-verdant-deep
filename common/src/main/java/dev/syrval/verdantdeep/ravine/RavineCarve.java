@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.KeyDispatchDataCodec;
@@ -273,6 +275,35 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
     /** The boxes of the buildings the falls of the hole whose cell holds {@code (x, z)} keep out of, or none outside a hole. */
     public List<BoundingBox> buildingsAt(int x, int z) {
         return holeAt(x, z).map(hole -> sites.buildingsOf(hole.cell())).orElse(List.of());
+    }
+
+    /**
+     * Whether a box reaches into the central shaft of a hole: the clear air round its axis, from the hole's floor to the top of
+     * its entrance bowl. False for a hole without a cone, which has none.
+     */
+    public boolean reachesShaft(BoundingBox box) {
+        return settings.cone().isPresent() && holesUnder(box).anyMatch(hole -> ConeShape.reachesClearAir(settings.cone().get(), hole.bounds(), hole.cell(), box));
+    }
+
+    /** Whether a box meets a piece of the city of a hole. */
+    public boolean reachesCity(BoundingBox box) {
+        // Looking for the city plans a part of the hole, so it is not for the many structures nowhere near one.
+        return holesUnder(box).filter(hole -> distanceTo(hole.cell(), box) <= settings.maxReach())
+                .anyMatch(hole -> sites.buildingsOf(hole.cell()).stream().anyMatch(box::intersects));
+    }
+
+    // A box may lie across the border of two cells, or of four.
+    private Stream<Hole> holesUnder(BoundingBox box) {
+        return IntStream.of(box.minX(), box.maxX()).boxed()
+                .flatMap(x -> IntStream.of(box.minZ(), box.maxZ()).mapToObj(z -> holeAt(x, z)))
+                .flatMap(Optional::stream).distinct();
+    }
+
+    /** How far a box is from the axis of a cell's hole, or 0 if the axis runs through it. */
+    static double distanceTo(RavineCell cell, BoundingBox box) {
+        double dx = Math.max(0, Math.max(box.minX() - cell.centreX(), cell.centreX() - (box.maxX() + 1)));
+        double dz = Math.max(0, Math.max(box.minZ() - cell.centreZ(), cell.centreZ() - (box.maxZ() + 1)));
+        return Math.hypot(dx, dz);
     }
 
     private Optional<Hole> holeAt(int x, int z) {
