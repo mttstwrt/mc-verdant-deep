@@ -10,13 +10,12 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Where one hole gives off gas: from its discs, as each theme lists (see {@link DiscTheme.Gas}), at its falls and springs, and
- * over its cavern's floor, and the fog that fills its air (see {@link GasSettings}). It is worked out from the same hashes and
- * shapes as the rest of the hole, not from the world's blocks, so a source may stand where a player has since built; the gas
- * library only feeds the open cells it finds. The broad haze is a maximum, reduced by the server from live rock samples.
+ * over its cavern's floor, and the fog that fills its air (see {@link GasSettings}). These are potential inputs. The server checks the live outlets before
+ * placing a disc's mist. The broad haze is a maximum, reduced by the server from live rock samples.
  *
  * @param sources the hole's sources, at most {@link #MAX_SOURCES}
  * @param haze    the broad field and the wall it depends on
- * @param banks   the mist over each underground disc, with the spills of the dense ones
+ * @param banks   the potential mist over each disc, with the spills of the dense ones
  * @param flows   where the gas on the hole's discs drifts toward its axis, one per disc with theme gas or a simulated bank, at most
  *                {@link #MAX_FLOWS}
  * @param dropped how many more sources there were, left out so that what a hole places stays bounded
@@ -25,7 +24,7 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
     public static final HoleGas NONE = new HoleGas(List.of(), Optional.empty(), List.of(), List.of(), 0);
     /** The most sources one hole places. Its dense banks' spills come on top, {@link GasSettings.Spill#most()} at most for each. */
     public static final int MAX_SOURCES = 4096;
-    /** The most fogs one hole places. */
+    /** Limit on naturally generated banks plus the broad haze. Every disc can host player-built pools. */
     public static final int MAX_FOGS = 257;
     /** The most flow regions one hole places. */
     public static final int MAX_FLOWS = 256;
@@ -49,7 +48,7 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
         if (flows.size() > MAX_FLOWS) {
             throw new IllegalArgumentException("A hole has at most " + MAX_FLOWS + " flows, got " + flows.size());
         }
-        if (banks.size() + (haze.isPresent() ? 1 : 0) > MAX_FOGS) {
+        if (banks.stream().filter(DiscBank::natural).count() + (haze.isPresent() ? 1 : 0) > MAX_FOGS) {
             throw new IllegalArgumentException("A hole has at most " + MAX_FOGS + " fogs, got " + banks.size());
         }
     }
@@ -81,26 +80,31 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
             List<DiscBank> banks) {
         List<Disc> all = discs.layout().discs();
         List<GasFlow> flows = new ArrayList<>();
+        int naturalBanks = 0;
         Optional<DiscSpills> spills = fog.flatMap(GasSettings.DiscFog::spill).map(spill -> new DiscSpills(spill, settings, bounds, cell, discs));
         for (int i = 0; i < all.size(); i++) {
             Disc disc = all.get(i);
             Optional<DiscTheme> theme = discs.themes().get(i);
             var media = new LinkedHashSet<ResourceLocation>();
             theme.ifPresent(found -> found.gas().forEach(gas -> media.add(gas.medium())));
-            if (fog.isPresent() && banks.size() < MAX_FOGS - 1 && !discs.layout().isSurface(disc)
-                    && theme.filter(DiscTheme::holdsLava).isEmpty()) {
-                boolean drawnDense = isDense(fog.get(), bounds, cell, disc, i);
+            if (fog.isPresent()) {
+                boolean natural = naturalBanks < MAX_FOGS - 1 && !discs.layout().isSurface(disc)
+                        && theme.filter(DiscTheme::holdsLava).isEmpty();
+                if (natural) {
+                    naturalBanks++;
+                }
+                boolean drawnDense = natural && isDense(fog.get(), bounds, cell, disc, i);
                 List<GasSpill> spill = drawnDense && spills.isPresent() ? spills.get().of(i) : List.of();
                 // Every dense bank spills, so a disc closed in by the wall all round has ordinary mist.
                 boolean dense = drawnDense && (spills.isEmpty() || !spill.isEmpty());
                 GasFog bank = discFog(fog.get(), cell, disc, i, dense);
-                banks.add(new DiscBank(bank, dense, spill));
+                banks.add(new DiscBank(i, bank, natural, dense, spill));
                 if (bank.simulated()) {
                     media.add(bank.medium());
                 }
             }
             if (!media.isEmpty() && flows.size() < MAX_FLOWS) {
-                flows.add(new GasFlow(List.copyOf(media), disc.x(), disc.floor() - FLOW_BELOW, disc.z(), (float) disc.radius(),
+                flows.add(new GasFlow(i, List.copyOf(media), disc.x(), disc.floor() - FLOW_BELOW, disc.z(), (float) disc.radius(),
                         (float) (FLOW_BELOW + FLOW_ABOVE), speed));
             }
         }
@@ -183,7 +187,7 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
                         (x, z) -> each.weightAt(cell.hash(), index, disc, x, z), minX, minZ, (x, z, fromAxis) -> {
                             OptionalDouble y = anchorOf(each, theme.get(), disc, ground, shape, lava, cell.hash(), index, x, z, fromAxis);
                             if (y.isPresent()) {
-                                found.add(new GasSource(each.medium(), each.shape(), x + 0.5, y.getAsDouble(), z + 0.5, each.rate() * share, each.rise()));
+                                found.add(new GasSource(each.medium(), each.shape(), x + 0.5, y.getAsDouble(), z + 0.5, each.rate() * share, each.rise(), index));
                             }
                         });
             }
@@ -289,9 +293,9 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
             int landing = fall.level() - fall.drop();
             float share = rateOn(discs, fall.from(), surfaceRate);
             falls.spray().ifPresent(spray -> found.add(
-                    new GasSource(spray.medium(), spray.shape(), x, spray.shape().standingOn(landing), z, spray.rate() * share, spray.rise())));
+                    new GasSource(spray.medium(), spray.shape(), x, spray.shape().standingOn(landing), z, spray.rate() * share, spray.rise(), -1)));
             falls.curtain().ifPresent(curtain -> found.add(new GasSource(curtain.medium(), new GasShape.Cylinder(fall.width() / 2F + curtain.margin(), fall.drop()),
-                    x, landing, z, curtain.rate() * share, curtain.rise())));
+                    x, landing, z, curtain.rate() * share, curtain.rise(), -1)));
         }
     }
 
@@ -299,7 +303,7 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
     private static void fromSprings(GasSettings.Source springs, CellDiscs discs, float surfaceRate, List<GasSource> found) {
         for (DiscFalls.Spring spring : discs.falls().springs()) {
             found.add(new GasSource(springs.medium(), springs.shape(), spring.x() + 0.5, springs.shape().standingOn(spring.level() + 1), spring.z() + 0.5,
-                    springs.rate() * rateOn(discs, spring.disc(), surfaceRate), springs.rise()));
+                    springs.rate() * rateOn(discs, spring.disc(), surfaceRate), springs.rise(), spring.disc()));
         }
     }
 
@@ -317,7 +321,7 @@ public record HoleGas(List<GasSource> sources, Optional<Haze> haze, List<DiscBan
                 for (int z = fromZ; z <= toZ; z++) {
                     if (Math.hypot(x + 0.5 - cell.centreX(), z + 0.5 - cell.centreZ()) <= radius
                             && RavineCells.unitAt(cell.hash(), CAVERN_HASH_BASE + e, x, z) * spread.every() < 1) {
-                        found.add(new GasSource(spread.medium(), spread.shape(), x + 0.5, y, z + 0.5, spread.rate(), spread.rise()));
+                        found.add(new GasSource(spread.medium(), spread.shape(), x + 0.5, y, z + 0.5, spread.rate(), spread.rise(), -1));
                     }
                 }
             }

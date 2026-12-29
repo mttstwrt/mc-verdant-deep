@@ -163,7 +163,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
      */
     public Optional<RavineFootprint.HoleGasAt> gasOfCell(long cellKey) {
         return RavineCells.at(seed, settings, cellX(cellKey), cellZ(cellKey))
-                .flatMap(cell -> boundsOf(cell).map(own -> new RavineFootprint.HoleGasAt(cell.centreX(), cell.centreZ(), sites.gasOf(cell, own))));
+                .flatMap(cell -> boundsOf(cell).map(own -> new RavineFootprint.HoleGasAt(cell.centreX(), cell.centreZ(), sites.gasOf(cell, own), sites.discsOf(cell, own))));
     }
 
     // Cells are at least 64 blocks, so 24 bits each way hold every cell of a 30 million block world.

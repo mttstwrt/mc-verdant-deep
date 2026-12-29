@@ -347,7 +347,33 @@ public interface RavineFootprint {
     }
 
     /** The gas of one hole, and the column of the hole's middle, which its pulls draw gas towards. */
-    record HoleGasAt(double x, double z, HoleGas gas) {}
+    record HoleGasAt(double x, double z, HoleGas gas, CellDiscs discs) {
+        public int ground(int disc, int x, int z) {
+            return discs.grounds().get(disc).topBlockAt(x, z);
+        }
+
+        /** Water can sit in a pool cut into the ground or a raised pond with its moss on top. */
+        public int outletDistance(DiscBank bank, int x, int y, int z) {
+            GasFog fog = bank.fog();
+            double dx = x - fog.x();
+            double dz = z - fog.z();
+            if (dx * dx + dz * dz >= fog.bottomRadius() * fog.bottomRadius()) {
+                return Integer.MAX_VALUE;
+            }
+            int above = y - ground(bank.disc(), x, z);
+            return above >= -1 && above <= 2 ? Math.abs(above) : Integer.MAX_VALUE;
+        }
+
+        /** Leave the ground reserved for ruins, troves and falling water alone. */
+        public boolean reserved(int disc, int x, int z) {
+            for (DiscGround.Flat flat : discs.grounds().get(disc).flats()) {
+                if (Math.hypot(x - flat.x(), z - flat.z()) <= flat.radius()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     /** One bound carve, the biome (if any) resolved for its cavern, and the biomes of its disc themes that exist in the level. */
     record Region(RavineCarve carve, Optional<Holder<Biome>> cavernBiome, Map<ResourceKey<Biome>, Holder<Biome>> discBiomes) {

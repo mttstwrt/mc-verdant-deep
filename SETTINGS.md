@@ -55,6 +55,14 @@ The ground and water of jungle discs, which only grow inside the hole, give off 
 
 For a taller column of steam, try `/volumetrics tune medium verdant_deep:steam converts.0.rate 1.2`. At 0.55 steam never fully turned into mist. Use `/volumetrics tune medium verdant_deep:steam save` to keep the change or `/volumetrics tune medium verdant_deep:steam reset` to restore the defaults.
 
+## Mist sources
+
+Look for splashes over a shallow pool near the middle of a disc. Cover the water, drain it or replace the moss block underneath. When the last open pool on the disc closes, its bank fades and the edge stops spilling. Steam and mist already in the air take longer to drift away. Uncover the water or put the pool back to restore the bank.
+
+A water block over a moss block with air immediately above works on any disc, including a surface shelf or lava disc. Water can be one block below the original top block, level with it or up to two blocks higher. Flowing water counts. Waterlogged blocks do not. Several pools on the same disc share a bank. Only loaded pools feed it. A pool in the shaft or outside the disc has no effect.
+
+New underground discs that previously had a bank try to generate a pool in their centre chunk, clear of ruins and falls. Some have no suitable spot. Existing chunks get no new blocks. You can make a pool there yourself.
+
 ## Mist over the disc edge
 
 A disc whose mist was drawn dense also spills it over its disc edge, in up to `most` fingers about `spacing` blocks apart. The first stand on the side that faces the middle of the hole. These and the size of each finger are in `gas.disc_fog.spill` of `carve.json`. Without that block the mist stays on the disc. A finger needs open air below the edge. Roots and leaves can hold one back, so a disc with fewer than three clear places also uses its next best ones. A disc closed in by the wall on every side has nowhere to spill and gets ordinary mist instead of dense mist.

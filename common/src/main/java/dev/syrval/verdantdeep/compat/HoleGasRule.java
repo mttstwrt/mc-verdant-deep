@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  * loads, the library asks for the inputs of the hole whose cell holds it that belong to that chunk (see
  * {@link HoleGasInputs}), adds them scoped to the chunk, sends them to the players who track it, ends them when it unloads
  * and asks again when it loads again. The chasm field instead lasts while any part is loaded and changes with its shelter,
- * and the spills of dense banks last as long as their bank ({@link BankSpills}).
+ * and disc banks and their supplies depend on open pools ({@link DiscMist}).
  *
  * <p>A hole's gas is worked out the first time a chunk of its cell loads, off the server thread, since that can mean building
  * its discs and reading terrain (about 170 ms for a large hole). Its chunks that load meanwhile hand the library that work
@@ -35,7 +35,7 @@ public final class HoleGasRule implements PlacementRule {
     /** What a chunk that waited for its hole does once the hole is worked out. */
     private static void placeReady(HoleGasInputs inputs, ChunkView chunk, ChunkPlacements out) {
         inputs.placeIn(out, chunk.pos());
-        ((BankSpills.Holder) chunk.level()).verdantDeep$spills().load(chunk.pos(), inputs.spillsOf(chunk.pos()));
+        ((DiscMist.Holder) chunk.level()).verdantDeep$mist().load(chunk.pos(), inputs.banksIn(chunk.pos()));
         if (inputs.haze != null) {
             ((HazeSurvey.Holder) chunk.level()).verdantDeep$survey().load(inputs.haze, chunk);
         }
@@ -58,7 +58,7 @@ public final class HoleGasRule implements PlacementRule {
         }
         ServerInputs inputs = VolumetricsApi.owner(VerdantDeep.MOD_ID).server(server);
         ((HazeSurvey.Holder) server).verdantDeep$startSurvey(new HazeSurvey(server, inputs));
-        ((BankSpills.Holder) server).verdantDeep$startSpills(new BankSpills(inputs));
+        ((DiscMist.Holder) server).verdantDeep$startMist(new DiscMist(server, inputs));
         return new LevelHoles(footprint);
     }
 
@@ -110,7 +110,7 @@ public final class HoleGasRule implements PlacementRule {
     }
 
     private static void log(RavineFootprint.HoleGasAt hole, HoleGasInputs made, long nanos) {
-        VerdantDeep.LOGGER.info("The hole at ({}, {}) places {} gas sources, {} pulls and {} disc banks with {} spills in {} chunks (worked out in {} ms)",
+        VerdantDeep.LOGGER.info("The hole at ({}, {}) plans {} gas sources, {} pulls and {} possible disc banks with {} spills in {} chunks (worked out in {} ms)",
                 (int) hole.x(), (int) hole.z(), made.sources, made.pulls, made.fogs, made.spills, made.chunks(), nanos / 1_000_000);
         for (DiscBank bank : hole.gas().banks()) {
             if (bank.dense()) {

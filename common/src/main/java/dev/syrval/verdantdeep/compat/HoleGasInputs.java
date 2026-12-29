@@ -36,7 +36,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
-/** Chunk-scoped sources, pulls and disc banks, plus the survey plan for the independently updated chasm field. */
+/** Independent chunk placements, disc mist plans, plus the survey plan for the independently updated chasm field. */
 final class HoleGasInputs {
     static final HoleGasInputs NONE = new HoleGasInputs(new Long2ObjectOpenHashMap<>(), new Long2ObjectOpenHashMap<>(), 0, 0, 0, 0, 0, null);
     private static final float PULL_REACH = 6F;
@@ -45,8 +45,8 @@ final class HoleGasInputs {
     // By ChunkPos.asLong. A hash map: a hole's inputs touch a few hundred of the thousands of chunks round it, and each chunk
     // that loads asks once.
     private final Long2ObjectMap<ChunkInputs> byChunk;
-    // By the chunk of the bank they spill from.
-    private final Long2ObjectMap<List<BankSpills.Placed>> spillsByBankChunk;
+    // Every chunk crossed by the disc, including ones with no gas inputs of their own.
+    private final Long2ObjectMap<List<MistPlan>> banks;
     final int sources;
     final int pulls;
     final int fogs;
@@ -54,11 +54,11 @@ final class HoleGasInputs {
     final int dropped;
     final HazePlan haze;
 
-    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, Long2ObjectMap<List<BankSpills.Placed>> spillsByBankChunk,
+    private HoleGasInputs(Long2ObjectMap<ChunkInputs> byChunk, Long2ObjectMap<List<MistPlan>> banks,
                           int sources, int pulls, int fogs, int spills, int dropped, HazePlan haze) {
         this.haze = haze;
         this.byChunk = byChunk;
-        this.spillsByBankChunk = spillsByBankChunk;
+        this.banks = banks;
         this.sources = sources;
         this.pulls = pulls;
         this.fogs = fogs;
@@ -71,37 +71,52 @@ final class HoleGasInputs {
         HoleGas gas = hole.gas();
         Map<Long, Building> chunks = new HashMap<>();
         Map<Source, Source> shared = new HashMap<>();
+        Long2ObjectOpenHashMap<List<MistPlan>> banks = new Long2ObjectOpenHashMap<>();
+        Map<Integer, MistPlan> plans = new HashMap<>();
+        int spills = 0;
+        for (DiscBank bank : gas.banks()) {
+            MistPlan plan = new MistPlan(hole, bank);
+            plans.put(bank.disc(), plan);
+            plan.index(banks);
+            if (bank.fog().bottomDensity() == 0 && bank.fog().topDensity() == 0) {
+                continue;
+            }
+            for (GasSpill spill : bank.spills()) {
+                plan.supplies.add(new MistPlan.Supply(sourceOf(spill), Attachment.at(new Vec3(spill.x(), spill.y(), spill.z()))));
+                spills++;
+            }
+        }
         for (GasSource each : gas.sources()) {
             Source source = shared.computeIfAbsent(sourceOf(each), made -> made);
-            chunks.computeIfAbsent(chunkOf(each.x(), each.z()), key -> new Building()).add(source, Attachment.at(new Vec3(each.x(), each.y(), each.z())));
+            Attachment at = Attachment.at(new Vec3(each.x(), each.y(), each.z()));
+            MistPlan plan = plans.get(each.disc());
+            if (plan != null && plan.feeds(each.medium())) {
+                plan.supplies.add(new MistPlan.Supply(source, at));
+            } else {
+                chunks.computeIfAbsent(chunkOf(each.x(), each.z()), key -> new Building()).add(source, at);
+            }
         }
         for (GasFlow flow : gas.flows()) {
-            // Measured from the anchor on the axis, at the height of the region's foot.
+            // The pull points at the hole axis but belongs to the disc. Split mixed themes by lifetime.
             Cylinder region = new Cylinder(new Vec3(flow.x() - hole.x(), 0, flow.z() - hole.z()), flow.height(), flow.radius());
-            List<ResourceKey<Medium>> media = flow.media().stream().map(HoleGasInputs::medium).toList();
-            Force pull = new Force(new Toward(flow.speed(), region, PULL_REACH, PULL_TAPER), media);
-            chunks.computeIfAbsent(chunkOf(flow.x(), flow.z()), key -> new Building()).add(pull, Attachment.at(new Vec3(hole.x(), flow.y(), hole.z())));
-        }
-        int fogs = 0;
-        int spills = 0;
-        Long2ObjectOpenHashMap<List<BankSpills.Placed>> spillsByBankChunk = new Long2ObjectOpenHashMap<>();
-        for (DiscBank bank : gas.banks()) {
-            GasFog fog = bank.fog();
-            if (fog.bottomDensity() > 0 || fog.topDensity() > 0) {
-                // The field uses world coordinates; its lifetime belongs to its centre chunk, and its spills last as long as it does.
-                long centre = chunkOf(fog.x(), fog.z());
-                chunks.computeIfAbsent(centre, key -> new Building()).add(fieldOf(fog), Attachment.at(Vec3.ZERO));
-                fogs++;
-                for (GasSpill spill : bank.spills()) {
-                    spillsByBankChunk.computeIfAbsent(centre, key -> new ArrayList<>())
-                            .add(new BankSpills.Placed(sourceOf(spill), Attachment.at(new Vec3(spill.x(), spill.y(), spill.z()))));
-                    spills++;
-                }
+            Toward toward = new Toward(flow.speed(), region, PULL_REACH, PULL_TAPER);
+            Attachment at = Attachment.at(new Vec3(hole.x(), flow.y(), hole.z()));
+            MistPlan plan = plans.get(flow.disc());
+            List<ResourceKey<Medium>> mist = new ArrayList<>();
+            List<ResourceKey<Medium>> other = new ArrayList<>();
+            for (ResourceLocation id : flow.media()) {
+                (plan != null && plan.feeds(id) ? mist : other).add(medium(id));
+            }
+            if (!mist.isEmpty()) {
+                plan.pull = new MistPlan.Pull(new Force(toward, mist), at);
+            }
+            if (!other.isEmpty()) {
+                chunks.computeIfAbsent(chunkOf(flow.x(), flow.z()), key -> new Building()).add(new Force(toward, other), at);
             }
         }
         Long2ObjectOpenHashMap<ChunkInputs> byChunk = new Long2ObjectOpenHashMap<>(chunks.size());
         chunks.forEach((key, building) -> byChunk.put((long) key, building.build()));
-        return new HoleGasInputs(byChunk, spillsByBankChunk, gas.sources().size(), gas.flows().size(), fogs, spills, gas.dropped(),
+        return new HoleGasInputs(byChunk, banks, gas.sources().size(), gas.flows().size(), plans.size(), spills, gas.dropped(),
                 gas.haze().map(HazePlan::new).orElse(null));
     }
 
@@ -124,15 +139,13 @@ final class HoleGasInputs {
             switch (here.definitions[i]) {
                 case Source source -> out.add(source, here.attachments[i]);
                 case Force force -> out.add(force, here.attachments[i]);
-                case PlacedField field -> out.add(field, here.attachments[i]);
                 default -> throw new IllegalStateException("Not an input: " + here.definitions[i]);
             }
         }
     }
 
-    /** The spills of the banks {@link #placeIn} adds for the chunk. */
-    List<BankSpills.Placed> spillsOf(ChunkPos bankChunk) {
-        return spillsByBankChunk.getOrDefault(bankChunk.toLong(), List.of());
+    List<MistPlan> banksIn(ChunkPos chunk) {
+        return banks.getOrDefault(chunk.toLong(), List.of());
     }
 
     private static Source sourceOf(GasSource source) {
