@@ -1,6 +1,7 @@
 package dev.syrval.verdantdeep.ravine;
 
 import java.util.OptionalDouble;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * Signed distance, in blocks, from a point to the open volume of a cone-shaped hole (see {@link ConeSettings}): negative
@@ -248,6 +249,14 @@ final class ConeShape {
         }
         double t = Math.clamp((y - bounds.floorY()) / (double) (bounds.topY() - bounds.floorY()), 0, 1);
         return cone.clearRadius() + (cone.upper().get().clearRadius() - cone.clearRadius()) * t;
+    }
+
+    /** Whether a box holds any of the clear air round the axis between the floor and the top of the entrance bowl. */
+    static boolean reachesClearAir(ConeSettings cone, RavineBounds bounds, RavineCell cell, BoundingBox box) {
+        double top = bounds.highestEdge() + cone.rim().map(rim -> (double) rim.collar().height()).orElse(0.0);
+        // The clear air is widest at the top, so the box's own top is where it comes nearest.
+        return box.maxY() >= bounds.floorY() && box.minY() <= top
+                && RavineCarve.distanceTo(cell, box) < clearAt(cone, bounds, Math.min(box.maxY() + 1, top));
     }
 
     // The distance round the hole that the wall's unevenness counts its wavelengths along: where the cone is of middling width.

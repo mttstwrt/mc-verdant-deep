@@ -32,6 +32,8 @@ final class RavineSites {
     // The plants on each hole's wall, worked out once from the ground and biomes round its rim when its first chunk grows.
     private final ConcurrentHashMap<RavineCell, HangingPlants> hangingPlants = new ConcurrentHashMap<>();
     private volatile LandCheck land = LandCheck.EVERYWHERE;
+    // Laid out once for whatever asks first: the hole's falls, or a structure near it. Laying a city out asks for the layout alone.
+    private final ConcurrentHashMap<RavineCell, List<BoundingBox>> buildingBoxes = new ConcurrentHashMap<>();
     private volatile HoleBuildings buildings = HoleBuildings.NONE;
     private volatile Ground ground = new Ground(SurfaceProbe.SOLID, 0);
     private volatile NaturalBiomes biomes = NaturalBiomes.UNKNOWN;
@@ -102,6 +104,7 @@ final class RavineSites {
     private void forget() {
         bounds.clear();
         layouts.clear();
+        buildingBoxes.clear();
         planned = new Planned(planned.settings(), planned.pieces());
         gas.clear();
         hangingPlants.clear();
@@ -123,12 +126,12 @@ final class RavineSites {
     CellDiscs discsOf(RavineCell cell, RavineBounds bounds) {
         Planned current = planned;
         return current.discs().computeIfAbsent(
-                cell, c -> CellDiscs.of(current.settings(), bounds, c, ground.probe(), current.pieces(), biomes, buildings, layoutOf(c, bounds)));
+                cell, c -> CellDiscs.of(current.settings(), bounds, c, ground.probe(), current.pieces(), biomes, this::buildingsOf, layoutOf(c, bounds)));
     }
 
-    /** The boxes of the buildings that a cell's falls keep out of, worked out again each time. */
+    /** The boxes of the buildings that a cell's falls, and structures from outside the mod, keep out of. */
     List<BoundingBox> buildingsOf(RavineCell cell) {
-        return buildings.in(cell);
+        return buildingBoxes.computeIfAbsent(cell, buildings::in);
     }
 
     /** The gas of a cell's hole, which lies between {@code bounds} as {@link #boundsOf} gave for it. */
