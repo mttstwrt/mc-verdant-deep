@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -29,9 +30,12 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 public final class OutsideStructures {
     /** How far from its pieces a structure that adapts the terrain may change it (the game's {@code Beardifier}). */
     private static final int TERRAIN_REACH = 12;
-    /** How far a mineshaft corridor over open air looks for ground to stand on, and for a roof to hang from. */
-    private static final int LONGEST_POST = 20;
-    private static final int LONGEST_CHAIN = 50;
+    /**
+     * How far under and over the planks of a mineshaft corridor the game still finds ground to stand it on and a roof to hang it
+     * from. It looks at a block before it asks whether that was too far, so both are one more than the number in its code.
+     */
+    static final int FURTHEST_GROUND = 21;
+    static final int FURTHEST_ROOF = 51;
 
     private OutsideStructures() {}
 
@@ -45,7 +49,8 @@ public final class OutsideStructures {
             return start;
         }
         BoundingBox all = start.getBoundingBox();
-        BoundingBox furthest = new BoundingBox(all.minX(), all.minY() - LONGEST_POST, all.minZ(), all.maxX(), all.maxY() + LONGEST_CHAIN, all.maxZ());
+        // The planks lie one block under a corridor and the longest post ends one block over its ground, so it is this far down.
+        BoundingBox furthest = new BoundingBox(all.minX(), all.minY() - FURTHEST_GROUND, all.minZ(), all.maxX(), all.maxY() + FURTHEST_ROOF, all.maxZ());
         if (!footprint.reachesShaft(furthest) && !footprint.reachesCity(furthest)) {
             return start;
         }
@@ -84,20 +89,24 @@ public final class OutsideStructures {
         int alongZ = 2 - alongX;
         return Stream.of(corridor.minX() + alongX, corridor.maxX() - alongX)
                 .flatMap(x -> Stream.of(corridor.minZ() + alongZ, corridor.maxZ() - alongZ).map(z -> new BlockPos(x, corridor.minY() - 1, z)))
-                .flatMap(foot -> supportAt(foot, footprint).stream());
+                .flatMap(foot -> supportAt(foot, y -> footprint.isOpen(foot.getX(), y, foot.getZ())).stream());
     }
 
-    // The game looks down and up a block at a time and builds towards whichever it meets first, or nothing if it meets neither.
-    private static Optional<BoundingBox> supportAt(BlockPos foot, RavineFootprint footprint) {
-        if (!footprint.isOpen(foot.getX(), foot.getY(), foot.getZ())) {
+    /**
+     * The post or chain at a plank, with the plank, where {@code open} tells the open heights of its column. The game looks down
+     * and up a block at a time and builds towards whichever it meets first, or nothing if it meets neither.
+     */
+    static Optional<BoundingBox> supportAt(BlockPos plank, IntPredicate open) {
+        int y = plank.getY();
+        if (!open.test(y)) {
             return Optional.empty();
         }
-        for (int blocks = 1; blocks <= LONGEST_CHAIN; blocks++) {
-            if (blocks <= LONGEST_POST && !footprint.isOpen(foot.getX(), foot.getY() - blocks, foot.getZ())) {
-                return Optional.of(new BoundingBox(foot.getX(), foot.getY() - blocks + 1, foot.getZ(), foot.getX(), foot.getY(), foot.getZ()));
+        for (int blocks = 1; blocks <= FURTHEST_ROOF; blocks++) {
+            if (blocks <= FURTHEST_GROUND && !open.test(y - blocks)) {
+                return Optional.of(new BoundingBox(plank.getX(), y - blocks + 1, plank.getZ(), plank.getX(), y, plank.getZ()));
             }
-            if (!footprint.isOpen(foot.getX(), foot.getY() + blocks, foot.getZ())) {
-                return Optional.of(new BoundingBox(foot.getX(), foot.getY(), foot.getZ(), foot.getX(), foot.getY() + blocks - 1, foot.getZ()));
+            if (!open.test(y + blocks)) {
+                return Optional.of(new BoundingBox(plank.getX(), y, plank.getZ(), plank.getX(), y + blocks - 1, plank.getZ()));
             }
         }
         return Optional.empty();
