@@ -3,6 +3,7 @@ package dev.syrval.verdantdeep.compat;
 import dev.syrval.verdantdeep.compat.CityStructure.Site;
 import dev.syrval.verdantdeep.ravine.CityGround;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -35,18 +36,28 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
     static final int GREATEST_DROP = 15;
     /** The waterfalls land where the bed steps down, so the runs below them stay whole. */
     static final int[] LANDINGS = {94, 101, 108, 115, 122};
+    /** Where they land when a {@link #spurTemplate spur} carries the spout: one run nearer the pool as well, where discs hang less low. */
+    static final int[] SPUR_LANDINGS = {87, 94, 101, 108, 115, 122};
+    /** The length of a spout with the rock behind it, and of each spur. */
+    static final int SPOUT_LENGTH = 14;
 
     private static final int LEAST_WET = 2;
     // The rock closes round the spout this many blocks behind the water, at best and at worst.
     private static final int BEST_GAP = 2;
     private static final int WORST_GAP = 10;
+    // How far behind the water a spout's own rock reaches, and with two spurs.
+    private static final int SPOUT_REACH = SPOUT_LENGTH - 2;
+    private static final int WORST_SPUR_GAP = SPOUT_REACH + 2 * SPOUT_LENGTH;
     private static final int FURTHEST_ASIDE = 5;
     private static final int SPOUT_HALF_WIDTH = 2;
     // For what grows on a disc.
     private static final int DISC_MARGIN = 1;
 
-    /** Water that leaves the wall {@code drop} blocks over the channel and lands in it {@code landing} blocks from the pool's middle. */
-    record Waterfall(int landing, int drop) {}
+    /**
+     * Water that leaves the wall {@code drop} blocks over the channel and lands in it {@code landing} blocks from the pool's
+     * middle. Rock lies all round the spout {@code gap} blocks behind the water.
+     */
+    record Waterfall(int landing, int drop, int gap) {}
 
     static int bed(int distance) {
         return 26 - Math.floorDiv(HEAD - distance, RUN);
@@ -93,6 +104,11 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
         return "aqueduct/waterfall_" + drop;
     }
 
+    /** More of the rock behind the spout of a waterfall. */
+    static String spurTemplate(int drop) {
+        return "aqueduct/spur_" + drop;
+    }
+
     /** A city's four lines, by the side of the pool each is on. Two or three of them carry water. */
     static Map<Direction, Aqueduct> of(Site site) {
         long hash = site.hole().hash();
@@ -111,6 +127,14 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
                 wet(site, out, LOW_DROP).ifPresent(line -> lines.put(out, line));
             }
         }
+        while (wetLines(lines) < LEAST_WET) {
+            // Low discs can shut off the wall on three sides. Then a spur of rock carries the spout out from under them.
+            Optional<Aqueduct> spur = onSpur(site, order.stream().filter(out -> !lines.get(out).isWet()));
+            if (spur.isEmpty()) {
+                break;
+            }
+            lines.put(spur.get().out(), spur.get());
+        }
         return lines;
     }
 
@@ -121,6 +145,28 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
     private static Optional<Aqueduct> wet(Site site, Direction out, int leastDrop) {
         return positions(site, out).flatMap(origin -> bestWaterfall(site.ground(), origin, out, leastDrop).stream()
                 .map(waterfall -> new Aqueduct(origin, out, Optional.of(waterfall)))).filter(line -> line.isClear(site.ground())).findFirst();
+    }
+
+    /** The line on one of these sides whose spout stands out least from the wall. */
+    private static Optional<Aqueduct> onSpur(Site site, Stream<Direction> sides) {
+        CityGround ground = site.ground();
+        var lines = new ArrayList<Aqueduct>();
+        sides.forEach(out -> positions(site, out).forEach(origin -> {
+            for (int landing : SPUR_LANDINGS) {
+                for (int drop = LOW_DROP; drop <= GREATEST_DROP; drop++) {
+                    int spout = bed(landing) + 1 + drop;
+                    if (!dropIsOpen(ground, origin, out, landing, bed(landing) + 3, spout + 1)) {
+                        break;
+                    }
+                    int gap = gapBehind(ground, origin, out, landing, spout, WORST_SPUR_GAP);
+                    if (gap <= WORST_SPUR_GAP) {
+                        lines.add(new Aqueduct(origin, out, Optional.of(new Waterfall(landing, drop, gap))));
+                    }
+                }
+            }
+        }));
+        return lines.stream().sorted(Comparator.comparingInt(line -> line.waterfall().orElseThrow().gap()))
+                .filter(line -> line.isClear(ground)).findFirst();
     }
 
     private static Aqueduct dry(Site site, Direction out) {
@@ -171,11 +217,11 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
         for (int landing : LANDINGS) {
             for (int drop = leastDrop; drop <= GREATEST_DROP; drop++) {
                 int spout = bed(landing) + 1 + drop;
-                int gap = gapBehind(ground, origin, out, landing, spout);
+                int gap = gapBehind(ground, origin, out, landing, spout, WORST_GAP);
                 double worth = drop - 2.5 * Math.abs(gap - BEST_GAP);
                 if (gap <= WORST_GAP && worth > most && dropIsOpen(ground, origin, out, landing, bed(landing) + 3, spout + 1)) {
                     most = worth;
-                    best = new Waterfall(landing, drop);
+                    best = new Waterfall(landing, drop, gap);
                 }
             }
         }
@@ -183,11 +229,11 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
     }
 
     // Blocks from the falling water back to where rock lies all round the spout.
-    private static int gapBehind(CityGround ground, BlockPos origin, Direction out, int landing, int spout) {
-        return IntStream.rangeClosed(1, WORST_GAP)
+    private static int gapBehind(CityGround ground, BlockPos origin, Direction out, int landing, int spout, int worst) {
+        return IntStream.rangeClosed(1, worst)
                 .filter(gap -> isAll(origin, out, landing + gap, landing + gap, spout - 1, spout + 2,
                         pos -> !ground.isOpen(pos.getX(), pos.getY(), pos.getZ())))
-                .findFirst().orElse(WORST_GAP + 1);
+                .findFirst().orElse(worst + 1);
     }
 
     private static boolean dropIsOpen(CityGround ground, BlockPos origin, Direction out, int landing, int bottom, int top) {
@@ -214,6 +260,12 @@ record Aqueduct(BlockPos origin, Direction out, Optional<Waterfall> waterfall) {
     /** The line's templates in the order they are built. The channel cuts through the masonry's roots and the waterfall into the channel. */
     List<Part> parts() {
         var parts = new ArrayList<Part>();
+        waterfall.ifPresent(found -> {
+            // First, so that the masonry stands in the rock.
+            for (int reach = SPOUT_REACH; reach < found.gap(); reach += SPOUT_LENGTH) {
+                parts.add(new Part(spurTemplate(found.drop()), found.landing() + reach + 1, bed(found.landing()) + 1, false));
+            }
+        });
         for (Section section : Section.values()) {
             parts.add(new Part(section.template(isWet()), section.start, 0, true));
         }

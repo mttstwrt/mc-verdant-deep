@@ -69,4 +69,24 @@ class AqueductTest {
             assertTrue(wet.stream().noneMatch(line -> waterfallMeetsDisc(line, cavern)));
         }
     }
+
+    @Test
+    void aSpurCarriesTheSpoutOutWhereLowDiscsShutOffThreeSides() {
+        for (int hash = 0; hash < 16; hash++) {
+            for (Direction free : Direction.Plane.HORIZONTAL) {
+                // So low that nothing falls six blocks at any of the usual landings.
+                var cavern = new Cavern(Direction.Plane.HORIZONTAL.stream().filter(side -> side != free).toList(), -10);
+                var wet = lines(hash, cavern).stream().filter(Aqueduct::isWet).toList();
+                assertEquals(2, wet.size());
+                Aqueduct spur = wet.stream().filter(line -> line.out() != free).findFirst().orElseThrow();
+                Aqueduct.Waterfall waterfall = spur.waterfall().orElseThrow();
+                assertTrue(waterfall.drop() >= Aqueduct.LOW_DROP);
+                assertFalse(waterfallMeetsDisc(spur, cavern));
+                // Rock all the way from the wall to the water.
+                int rock = Aqueduct.SPOUT_LENGTH * (1 + (int) spur.parts().stream()
+                        .filter(part -> part.template().equals(Aqueduct.spurTemplate(waterfall.drop()))).count());
+                assertTrue(rock - 2 >= waterfall.gap() && waterfall.gap() > Aqueduct.SPOUT_LENGTH);
+            }
+        }
+    }
 }

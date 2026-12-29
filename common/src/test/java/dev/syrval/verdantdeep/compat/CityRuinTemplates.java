@@ -3,6 +3,7 @@ package dev.syrval.verdantdeep.compat;
 import static dev.syrval.verdantdeep.compat.Aqueduct.HEAD;
 import static dev.syrval.verdantdeep.compat.Aqueduct.LIP;
 import static dev.syrval.verdantdeep.compat.Aqueduct.RUN;
+import static dev.syrval.verdantdeep.compat.Aqueduct.SPOUT_LENGTH;
 import static dev.syrval.verdantdeep.compat.Aqueduct.bed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -79,10 +80,14 @@ class CityRuinTemplates {
                 check(sections[i].template(wet), line.length(sections[i].start, i + 1 < sections.length ? sections[i + 1].start : LENGTH));
             }
         }
-        for (int landing : Aqueduct.LANDINGS) {
+        for (int landing : Aqueduct.SPUR_LANDINGS) {
             var line = new CityRuinTemplates();
             line.channelUnder(landing);
             check(Channel.last(landing), line.length(Channel.LAST, LENGTH));
+            if (landing < Channel.LAST) {
+                // The waterfall itself lies on the end of the length before, and its template has the water there.
+                continue;
+            }
             // Below the last length the channel is the same wherever the waterfall lands.
             Channel[] lengths = Channel.values();
             for (int i = 0; i < lengths.length; i++) {
@@ -91,6 +96,7 @@ class CityRuinTemplates {
         }
         for (int drop = Aqueduct.LOW_DROP; drop <= Aqueduct.GREATEST_DROP; drop++) {
             check(Aqueduct.waterfallTemplate(drop), new CityRuinTemplates().waterfall(drop));
+            check(Aqueduct.spurTemplate(drop), new CityRuinTemplates().spur(drop));
         }
     }
 
@@ -293,7 +299,6 @@ class CityRuinTemplates {
         }
     }
 
-    private static final int SPOUT_LENGTH = 14;
     private static final int SPOUT_FACE = 3;
 
     /**
@@ -305,17 +310,7 @@ class CityRuinTemplates {
         size = new BlockPos(SPOUT_LENGTH, drop + 5, 2 * MIDDLE + 1);
         // Roots and leaves would hide the water.
         fill(0, 3, MIDDLE - 2, 2, drop + 1, MIDDLE + 2, AIR);
-        for (int x = SPOUT_FACE; x < SPOUT_LENGTH; x++) {
-            int half = Math.min(x, MIDDLE);
-            for (int z = MIDDLE - half; z <= MIDDLE + half; z++) {
-                int aside = Math.abs(z - MIDDLE);
-                double rough = noise(x, 13, z);
-                int bottom = drop - 1 - Math.min(x - SPOUT_FACE + 1, 7) + Math.max(0, aside - 1) + (int) (rough * 2);
-                int top = drop + 1 + Math.min(x - SPOUT_FACE, 3) - Math.max(0, aside - 2) + (int) (noise(x, 14, z) * 2);
-                // Nothing in layer 0, where the footings would carry it down to the ground.
-                fill(x, Math.max(bottom, 1), z, x, Math.min(top, size.getY() - 1), z, Blocks.DEEPSLATE.defaultBlockState());
-            }
-        }
+        shoulder(0, SPOUT_FACE, SPOUT_LENGTH, drop);
         fill(2, drop - 2, MIDDLE - 2, 4, drop + 1, MIDDLE + 2, BRICK);
         fill(2, drop - 2, MIDDLE - 2, 2, drop - 2, MIDDLE + 2, stair(Blocks.POLISHED_DEEPSLATE_STAIRS, Direction.EAST, Half.TOP));
         fill(2, drop - 1, MIDDLE - 1, 2, drop - 1, MIDDLE + 1, TRIM);
@@ -331,6 +326,27 @@ class CityRuinTemplates {
         fill(1, drop, MIDDLE - 1, 1, drop, MIDDLE + 1, flow(1));
         dressStairs();
         return layout().save(size);
+    }
+
+    private CompoundTag spur(int drop) {
+        size = new BlockPos(SPOUT_LENGTH, drop + 5, 2 * MIDDLE + 1);
+        shoulder(SPOUT_LENGTH, SPOUT_LENGTH, 2 * SPOUT_LENGTH, drop);
+        return layout().save(size);
+    }
+
+    // The rock behind a spout. Courses count from the one before the water, and the template starts at course {@code origin}.
+    private void shoulder(int origin, int from, int to, int drop) {
+        for (int x = from; x < to; x++) {
+            int half = Math.min(x, MIDDLE);
+            for (int z = MIDDLE - half; z <= MIDDLE + half; z++) {
+                int aside = Math.abs(z - MIDDLE);
+                double rough = noise(x, 13, z);
+                int bottom = drop - 1 - Math.min(x - SPOUT_FACE + 1, 7) + Math.max(0, aside - 1) + (int) (rough * 2);
+                int top = drop + 1 + Math.min(x - SPOUT_FACE, 3) - Math.max(0, aside - 2) + (int) (noise(x, 14, z) * 2);
+                // Nothing in layer 0, where the footings would carry it down to the ground.
+                fill(x - origin, Math.max(bottom, 1), z, x - origin, Math.min(top, size.getY() - 1), z, Blocks.DEEPSLATE.defaultBlockState());
+            }
+        }
     }
 
     private static BlockState flow(int level) {
