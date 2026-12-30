@@ -2,6 +2,7 @@ package dev.syrval.verdantdeep.ravine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * The roots of one hole (see {@link RootSettings}), and which of them come near each chunk. Like the hole's discs they
@@ -76,7 +77,7 @@ final class RootLayout {
     }
 
     /** Just the occupied chunks of one root, in a fixed order. */
-    void visit(java.util.function.BiConsumer<Integer, Integer> sink) {
+    void visit(BiConsumer<Integer, Integer> sink) {
         for (int i = 0; i < chunks.size(); i++) {
             if (!chunks.get(i).isEmpty()) {
                 sink.accept((firstX + i % across) * CHUNK_SIZE, (firstZ + i / across) * CHUNK_SIZE);

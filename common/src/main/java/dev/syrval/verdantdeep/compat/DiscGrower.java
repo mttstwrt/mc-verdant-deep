@@ -56,6 +56,7 @@ public final class DiscGrower {
     private static final int FEATURES_PER_PLOT = 10_000;
     // What growth may leave in a fall's water: leaves and plants take the place of water, and a branch can cross a drop.
     private static final TagKey<Block> KEPT_OUT_OF_FALLS = TagKey.create(Registries.BLOCK, VerdantDeep.id("kept_out_of_falls"));
+    private static final TagKey<Block> KEPT_OUT_OF_LINKS = TagKey.create(Registries.BLOCK, VerdantDeep.id("kept_out_of_links"));
     // What falls when the block under it goes: in a disc, a way out for its water.
     private static final TagKey<Block> KEPT_OUT_OF_DISCS = TagKey.create(Registries.BLOCK, VerdantDeep.id("kept_out_of_discs"));
     // Vanilla's last feature of every overworld biome: snow on the top layer where it is cold, and ice on the water.
@@ -109,7 +110,7 @@ public final class DiscGrower {
                     for (int i = 1; i <= headroom; i++) {
                         BlockPos p = floor.above(i);
                         BlockState state = level.getBlockState(p);
-                        if (!state.isAir() && !state.hasBlockEntity() && state.is(KEPT_OUT_OF_FALLS)) {
+                        if (!state.isAir() && !state.hasBlockEntity() && state.is(KEPT_OUT_OF_LINKS)) {
                             level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                         }
                     }

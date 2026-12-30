@@ -1,5 +1,7 @@
 package dev.syrval.verdantdeep.ravine;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,7 +21,7 @@ final class LinkPlanner {
     private final List<DiscRuinSites.Placed> sites;
     private final List<DiscLink> routes = new ArrayList<>();
     private final List<DiscLinks.Column> columns = new ArrayList<>();
-    private final Set<BlockPos> reserved = new HashSet<>();
+    private final LongSet reserved = new LongOpenHashSet();
 
     private LinkPlanner(RavineSettings settings, RavineBounds bounds, RavineCell cell, CellDiscs plan, List<BoundingBox> buildings) {
         this.settings = settings;
@@ -57,7 +59,7 @@ final class LinkPlanner {
                 }
             }
         });
-        return DiscLinks.of(routes, columns);
+        return DiscLinks.of(routes, columns, reserved);
     }
 
     private int region(int i) {
@@ -117,7 +119,7 @@ final class LinkPlanner {
         columns.addAll(strip);
         for (var column : strip) {
             for (int y = 1 - column.depth(); y <= DiscLinks.HEADROOM; y++) {
-                reserved.add(column.floor().above(y));
+                reserved.add(column.floor().above(y).asLong());
             }
         }
     }
@@ -157,7 +159,7 @@ final class LinkPlanner {
             }
         }
         for (int y = bottom; y <= top; y++) {
-            if (plan.falls().isNear(x, y, z) || reserved.contains(floor.atY(y))) {
+            if (plan.falls().isNear(x, y, z) || plan.falls().isSpringRock(x, y, z) || reserved.contains(BlockPos.asLong(x, y, z))) {
                 return false;
             }
         }
@@ -174,6 +176,12 @@ final class LinkPlanner {
                 continue;
             }
             DiscGround ground = plan.grounds().get(plan.layout().discs().indexOf(disc));
+            if (ground.terraces().isPresent()) {
+                var terrace = ground.terraces().get();
+                if (terrace.waterAt(x, z).isPresent() || terrace.isNear(x, floor.getY(), z)) {
+                    return false;
+                }
+            }
             if (ground.topBlockAt(x, z) > floor.getY() + 1 || ground.water().isPresent()
                     && ground.water().get().depthAt(disc, cell.hash(), ground.index(), x, z) > 0) {
                 return false;

@@ -9,9 +9,9 @@ import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvi
 
 /** Try chords between the rims. Oblique approaches give a climb room to rise, or skirt a root in the way. */
 final class RockPath {
-    private static final int SAMPLES = 20;
+    private static final int SAMPLES = 32;
     private static final int MAX_LENGTH = 62;
-    private static final int ATTEMPTS = 16;
+    private static final int ATTEMPTS = 64;
     private static final int WIDTH = 5;
 
     private RockPath() {}
@@ -84,8 +84,8 @@ final class RockPath {
         var points = new ArrayList<BlockPos>();
         for (int i = 0; i < SAMPLES; i++) {
             double angle = 2 * Math.PI * i / SAMPLES;
-            int x = (int) Math.round(disc.x() + (disc.radius() - 3) * Math.cos(angle));
-            int z = (int) Math.round(disc.z() + (disc.radius() - 3) * Math.sin(angle));
+            int x = (int) Math.round(disc.x() + (disc.radius() - 2) * Math.cos(angle));
+            int z = (int) Math.round(disc.z() + (disc.radius() - 2) * Math.sin(angle));
             points.add(new BlockPos(x, planner.plan().grounds().get(index).topBlockAt(x, z), z));
         }
         return points;
@@ -95,16 +95,22 @@ final class RockPath {
                                 Optional<BlockStateProvider> first, Optional<BlockStateProvider> last) {
         int open = 0;
         int wall = 0;
+        int run = 0;
+        // A ledge must sit on or against the shaped rock along the span, away from the two landings.
+        int sideX = (int) Math.round(2 * (span.b.getZ() - span.a.getZ()) / span.length);
+        int sideZ = (int) Math.round(2 * (span.a.getX() - span.b.getX()) / span.length);
         for (BlockPos p : route) {
             if (!clear(planner, p, 3) || planner.wall(p.above(2)) > 3) {
                 return false;
             }
-            if (outside(planner.disc(from), p) && outside(planner.disc(to), p)) {
+            if (overGap(planner, p)) {
                 open++;
-                if (planner.wall(p.below()) >= 0) {
-                    wall++;
+                if (planner.wall(p.offset(sideX, -1, sideZ)) >= 0 || planner.wall(p.offset(-sideX, -1, -sideZ)) >= 0) {
+                    wall = Math.max(wall, ++run);
+                    continue;
                 }
             }
+            run = 0;
         }
         if (open < 3) {
             return false;
@@ -141,8 +147,16 @@ final class RockPath {
         return true;
     }
 
-    private static boolean outside(Disc disc, BlockPos p) {
-        return Math.hypot(p.getX() - disc.x(), p.getZ() - disc.z()) >= disc.radius();
+    // A rider can be entirely above its host. Count open space under the span there, but never
+    // count repainting a strip along a continuous chain of overlapping platforms as a bridge.
+    private static boolean overGap(LinkPlanner planner, BlockPos p) {
+        for (Disc disc : planner.plan().layout().near(p.getX(), p.getZ())) {
+            double r = Math.hypot(p.getX() - disc.x(), p.getZ() - disc.z());
+            if (r < disc.radius() && Math.abs(disc.topBlockAt(r) - p.getY()) < 5) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean clear(LinkPlanner planner, BlockPos p, int depth) {

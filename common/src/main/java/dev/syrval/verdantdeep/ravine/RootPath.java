@@ -75,6 +75,11 @@ final class RootPath {
                 BlockPos p = top.relative(direction);
                 if (Math.hypot(p.getX() - disc.x(), p.getZ() - disc.z()) < disc.radius()) {
                     int y = planner.plan().grounds().get(index).topBlockAt(p.getX(), p.getZ());
+                    // A rounded crown can meet the vertical face just below the lip. Cut a single step
+                    // into the disc there, never into the wood. The next step leads back onto level ground.
+                    if (y == top.getY() + 2) {
+                        y--;
+                    }
                     if (Math.abs(y - top.getY()) <= 1 && !tops.contains(p.atY(y))) {
                         landing.add(p.atY(y));
                     }

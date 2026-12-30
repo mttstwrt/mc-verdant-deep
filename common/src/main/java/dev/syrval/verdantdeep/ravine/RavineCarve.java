@@ -791,7 +791,7 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         @Override
         public boolean owns(int x, int y, int z) {
             OptionalInt owner = cellDiscs.ownerAt(settings.discs(), x, y, z, DISC_BIOME_MARGIN);
-            return owner.isPresent() && owner.getAsInt() == index;
+            return owner.isPresent() && owner.getAsInt() == index && !cellDiscs.links().contains(x, y, z);
         }
     }
 
