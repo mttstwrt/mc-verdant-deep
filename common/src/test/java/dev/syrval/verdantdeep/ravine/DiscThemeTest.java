@@ -179,7 +179,9 @@ class DiscThemeTest {
                 assertTrue(discs.get(i).floor() <= discs.get(j).floor() || t.height() >= traits.get(j).height(), "a higher disc has no lower trait");
             }
         }
-        assertEquals(List.of(new DiscTraits(0, 0, 0)), DiscTraits.of(settings, cell, List.of(new Disc(cell.centreX(), cell.centreZ(), 5, 20, 14))), "one disc alone");
+        DiscTraits alone = DiscTraits.of(settings, cell, List.of(new Disc(cell.centreX(), cell.centreZ(), 5, 20, 14))).getFirst();
+        assertEquals(new DiscTraits(0, 0, 0, alone.region()), alone, "one disc alone");
+        assertEquals(1, alone.region().id());
     }
 
     @Test

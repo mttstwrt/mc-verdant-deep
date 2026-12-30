@@ -32,11 +32,11 @@ class HoleGasTest {
         RavineSettings base = DiscThemeTest.shipped();
         var theme = new DiscTheme(Optional.empty(), Optional.empty(), 1, DiscThemeTest.EVEN, DiscThemeTest.EVEN, DiscThemeTest.EVEN, DiscTheme.Limits.NONE,
                 DiscPalette.UNPAINTED, Optional.empty(), List.of(), DiscTheme.Wildness.EVEN, DiscRelief.FLAT,
-                new DiscTheme.Sites(Optional.empty(), Optional.empty(), Optional.empty()), Optional.empty(), List.of(gas));
+                new DiscTheme.Sites(Optional.empty(), Optional.empty(), Optional.empty()), Optional.empty(), List.of(gas), "");
         ConeDressing dressing = base.dressing();
         return new RavineSettings(base.salt(), base.cellSize(), 1F, base.sizeBias(), VerticalAnchor.absolute(-40), VerticalAnchor.absolute(80),
                 base.cavernRadius(), base.cavernHeight(), base.edgeFalloff(), base.discs(), List.of(theme), base.environment(), base.wallNoise(), base.ravine(),
-                base.cone(), new ConeDressing(dressing.roots(), dressing.falls(), dressing.curse(), Optional.empty(), dressing.sun(), dressing.wallBowls(), dressing.wallShapes(), dressing.rockBands(), dressing.spiderNests(), dressing.wallRuins(), dressing.entranceShapes(), dressing.hangingPlants()));
+                base.cone(), new ConeDressing(dressing.roots(), dressing.falls(), dressing.curse(), Optional.empty(), dressing.sun(), dressing.wallBowls(), dressing.wallShapes(), dressing.rockBands(), dressing.spiderNests(), dressing.wallRuins(), dressing.entranceShapes(), dressing.hangingPlants(), dressing.regions()));
     }
 
     private static DiscTheme.Gas mist(DiscTheme.Surface on, int every, GasShape shape) {

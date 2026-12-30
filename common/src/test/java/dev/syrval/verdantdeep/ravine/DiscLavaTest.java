@@ -94,8 +94,9 @@ class DiscLavaTest {
             }
         }
         assertTrue(lavaDiscs >= 6, lavaDiscs + " lava discs in six holes");
-        // The rule has to bite, since discs of one ring run into each other, and has to leave lava to look at.
-        assertTrue(written > 0.3 * ponds && written < 0.8 * ponds, written + " columns of lava of " + ponds + " of pond on " + lavaDiscs + " discs");
+        // The rule has to bite, since discs of one ring run into each other, and has to leave lava to look at. Lava discs
+        // gather in regions and need no gap between them, so most of a pond may stay.
+        assertTrue(written > 0.3 * ponds && written < 0.9 * ponds, written + " columns of lava of " + ponds + " of pond on " + lavaDiscs + " discs");
         assertTrue(trees > lavaDiscs, trees + " places for trees on " + lavaDiscs + " discs");
     }
 }

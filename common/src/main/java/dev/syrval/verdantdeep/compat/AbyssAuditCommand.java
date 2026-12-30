@@ -154,6 +154,7 @@ public final class AbyssAuditCommand {
                     json.name("z").value(disc.z());
                     json.name("floor").value(disc.floor());
                     json.name("radius").value(disc.radius());
+                    json.name("region").value(disc.region());
                     json.name("theme").value(disc.theme());
                     json.name("support").value(disc.support());
                     if (disc.stem().isPresent()) {

@@ -1,6 +1,8 @@
 package dev.syrval.verdantdeep.ravine;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -10,7 +12,8 @@ import net.minecraft.world.level.biome.Biome;
 
 /**
  * Which theme each disc of a cell has: a weighted draw from the cell's hash, with weights that follow the disc's traits, among
- * the themes that may be given where the disc lies.
+ * the themes that may be given where the disc lies. The discs of a region prefer the same theme families, so that related
+ * themes gather while every theme stays as likely over many holes as its weight makes it.
  */
 final class DiscThemes {
     private static final int THEME_HASH_BASE = 200_000;
@@ -56,13 +59,27 @@ final class DiscThemes {
         if (placed.stream().anyMatch(theme -> theme.only().near().isPresent())) {
             Optional<Holder<Biome>> around = aroundMouth(settings, bounds, cell, disc, biomes);
             List<DiscTheme> near = placed.stream().filter(theme -> theme.only().allowNear(around)).toList();
-            OptionalInt picked = pick(near, traits, unit);
+            Optional<DiscTheme> picked = pickInRegion(near, traits, cell.hash(), unit);
             if (picked.isPresent()) {
-                return Optional.of(near.get(picked.getAsInt()));
+                return picked;
             }
         }
-        OptionalInt picked = pick(placed, traits, unit);
-        return picked.isPresent() ? Optional.of(placed.get(picked.getAsInt())) : Optional.empty();
+        return pickInRegion(placed, traits, cell.hash(), unit);
+    }
+
+    /** One of the themes by weight, as {@link #pick} would, but from the family that comes up first in the disc's region. */
+    static Optional<DiscTheme> pickInRegion(List<DiscTheme> themes, DiscTraits traits, long hash, double unit) {
+        DiscRegion region = traits.region();
+        List<DiscTheme> among = themes;
+        if (region.preferred() > 0) {
+            var weights = new LinkedHashMap<String, Double>();
+            themes.forEach(theme -> weights.merge(theme.family(), (double) theme.weightFor(traits), Double::sum));
+            weights.values().removeIf(weight -> weight <= 0);
+            Optional<String> first = weights.keySet().stream().min(Comparator.comparingDouble(family -> region.arrival(hash, family) / weights.get(family)));
+            among = themes.stream().filter(theme -> first.filter(theme.family()::equals).isPresent()).toList();
+        }
+        OptionalInt picked = pick(among, traits, unit);
+        return picked.isPresent() ? Optional.of(among.get(picked.getAsInt())) : Optional.empty();
     }
 
     // The natural biome of the ground round the mouth, straight out from the hole's axis past the disc: on the ring where the

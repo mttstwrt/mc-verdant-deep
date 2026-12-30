@@ -33,7 +33,8 @@ final class DialsFile {
             + "Read when a world loads; terrain changes affect only new chunks. In a running world, /abyss dial turns beehives, spider_nests and shelter.";
     // The codec writes its fields in an order of its own. The file has the dials in the order they are described in.
     private static final List<String> ORDER = List.of(
-            "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "shelter", "sun", "growth", "themes");
+            "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "shelter", "sun",
+            "region_size", "region_reach", "region_strength", "region_contrast", "growth", "themes");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private DialsFile() {}

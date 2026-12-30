@@ -18,12 +18,12 @@ import java.util.Optional;
  *
  * In a file they are written beside a hole's other settings, as {@code roots}, {@code falls}, {@code curse}, {@code gas},
  * {@code sun}, {@code wall_bowls}, {@code wall_shapes}, {@code rock_bands}, {@code spider_nests}, {@code wall_ruins},
- * {@code entrance_shapes} and {@code hanging_plants}. The settings' codec takes at most sixteen fields, so this groups the optional parts together.
+ * {@code entrance_shapes}, {@code hanging_plants} and {@code regions}. The settings' codec takes at most sixteen fields, so this groups the optional parts together.
  */
 public record ConeDressing(
         Optional<RootSettings> roots, Optional<FallSettings> falls, Optional<CurseSettings> curse, Optional<GasSettings> gas, Optional<SunSettings> sun,
         Optional<WallBowlSettings> wallBowls, Optional<WallShapeSettings> wallShapes, List<RockBand> rockBands, float spiderNests, Optional<WallRuinSettings> wallRuins,
-        Optional<EntranceShapeSettings> entranceShapes, Optional<HangingPlantSettings> hangingPlants) {
+        Optional<EntranceShapeSettings> entranceShapes, Optional<HangingPlantSettings> hangingPlants, Optional<RegionSettings> regions) {
     public static final ConeDressing NONE = new ConeDressing(Optional.empty(), Optional.empty());
 
     static final MapCodec<ConeDressing> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -38,7 +38,8 @@ public record ConeDressing(
             Codec.floatRange(0, 40).optionalFieldOf("spider_nests", 0F).forGetter(ConeDressing::spiderNests),
             WallRuinSettings.CODEC.optionalFieldOf("wall_ruins").forGetter(ConeDressing::wallRuins),
             EntranceShapeSettings.CODEC.optionalFieldOf("entrance_shapes").forGetter(ConeDressing::entranceShapes),
-            HangingPlantSettings.CODEC.optionalFieldOf("hanging_plants").forGetter(ConeDressing::hangingPlants)
+            HangingPlantSettings.CODEC.optionalFieldOf("hanging_plants").forGetter(ConeDressing::hangingPlants),
+            RegionSettings.CODEC.optionalFieldOf("regions").forGetter(ConeDressing::regions)
     ).apply(i, ConeDressing::new));
 
     public ConeDressing {
@@ -46,6 +47,6 @@ public record ConeDressing(
     }
 
     public ConeDressing(Optional<RootSettings> roots, Optional<FallSettings> falls) {
-        this(roots, falls, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), 0, Optional.empty(), Optional.empty(), Optional.empty());
+        this(roots, falls, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 }

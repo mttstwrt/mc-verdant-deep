@@ -33,7 +33,7 @@ class DialsFileTest {
         assertTrue(read.isNeutral());
         assertEquals(
                 List.of("about", "holes", "roots", "falls", "springs", "ruins", "troves", "beehives", "spider_nests", "hoards", "nests", "rough_ground", "haze", "shelter", "sun",
-                        "growth", "themes"),
+                        "region_size", "region_reach", "region_strength", "region_contrast", "growth", "themes"),
                 List.copyOf(file.keySet()));
         assertEquals(GROWTH, file.getAsJsonObject("growth").keySet());
         assertEquals(THEMES, file.getAsJsonObject("themes").keySet());
