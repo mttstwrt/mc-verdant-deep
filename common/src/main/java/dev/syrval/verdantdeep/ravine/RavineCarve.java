@@ -221,6 +221,14 @@ public final class RavineCarve implements DensityFunction.SimpleFunction {
         }).orElse(List.of());
     }
 
+    public List<DiscLink> linksAt(int x, int z) {
+        return holeAt(x, z).map(hole -> discsOf(hole).links().routes()).orElse(List.of());
+    }
+
+    public void forEachLinkColumn(int minX, int minZ, RavineFootprint.LinkSink sink) {
+        holeAt(minX, minZ).ifPresent(hole -> discsOf(hole).links().visit(minX, minZ, sink));
+    }
+
     /** The falls of the hole whose cell holds {@code (x, z)}, each cascade's from its first down, or none outside a hole. */
     public List<FallSummary> fallsAt(int x, int z) {
         return holeAt(x, z).map(hole -> {

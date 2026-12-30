@@ -98,6 +98,24 @@ public final class DiscGrower {
         // Last, so that they are kept clear of whatever else stands on or below the wall.
         HangingPlantGrower.grow(level, footprint, chunkPos, draws);
         MistPools.place(level, footprint, chunkPos);
+        keepLinksOpen(level, footprint, chunkPos);
+    }
+
+    // Like falls, walks need clearing again whenever a neighbouring chunk grows a tree or a curtain across them.
+    private static void keepLinksOpen(WorldGenLevel level, RavineFootprint footprint, ChunkPos chunk) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                footprint.forEachLinkColumn(chunk.getMinBlockX() + dx * 16, chunk.getMinBlockZ() + dz * 16, (floor, depth, stone, headroom) -> {
+                    for (int i = 1; i <= headroom; i++) {
+                        BlockPos p = floor.above(i);
+                        BlockState state = level.getBlockState(p);
+                        if (!state.isAir() && !state.hasBlockEntity() && state.is(KEPT_OUT_OF_FALLS)) {
+                            level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
+                    }
+                });
+            }
+        }
     }
 
     /** Whether nothing but leaves stands over a block: the open sky, which is the sun on a surface shelf. */

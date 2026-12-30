@@ -7,7 +7,7 @@ import java.util.List;
  * apart, each with the root's radius there. The root is everything within that radius of the line from each knot to the
  * next.
  */
-record Root(Kind kind, List<Knot> knots) {
+record Root(Kind kind, List<Knot> knots, int from, int to) {
 
     /** What a root is for, which decides where it starts and what it makes for (see {@link RootRoutes}). */
     enum Kind {

@@ -113,5 +113,23 @@ public final class DiscPainter {
         footprint.forEachRootBlock(
                 chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), chunk.getMinBuildHeight(), chunk.getMaxBuildHeight(),
                 (x, y, z, block) -> chunk.setBlockState(pos.set(x, y, z), block.getState(draws, pos), false));
+        // Build on the finished rock before structures and decoration. The plan has checked this whole
+        // volume against falls, buildings, roots and the shaft. A root walk needs no new supporting blocks.
+        footprint.forEachLinkColumn(chunkPos.getMinBlockX(), chunkPos.getMinBlockZ(), (floor, depth, stone, headroom) -> {
+            if (stone.isPresent()) {
+                for (int i = 0; i < depth; i++) {
+                    BlockPos p = floor.below(i);
+                    if (!chunk.isOutsideBuildHeight(p.getY())) {
+                        chunk.setBlockState(p, stone.get().getState(draws, p), false);
+                    }
+                }
+            }
+            for (int i = 1; i <= headroom; i++) {
+                BlockPos p = floor.above(i);
+                if (!chunk.isOutsideBuildHeight(p.getY()) && !chunk.getBlockState(p).isAir()) {
+                    chunk.setBlockState(p, air, false);
+                }
+            }
+        });
     }
 }

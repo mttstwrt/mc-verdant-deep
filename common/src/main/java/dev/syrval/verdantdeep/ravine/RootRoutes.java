@@ -89,8 +89,12 @@ final class RootRoutes {
     }
 
     private void keep(RootWalk.Plan plan, RootWalk.Grown walked, int depth) {
+        keep(plan, walked, depth, -1, -1);
+    }
+
+    private void keep(RootWalk.Plan plan, RootWalk.Grown walked, int depth, int from, int to) {
         if (walked.knots().size() >= FEWEST_KNOTS) {
-            grown.add(new Root(plan.kind(), walked.knots()));
+            grown.add(new Root(plan.kind(), walked.knots(), from, to));
             depths.add(depth);
         }
     }
@@ -366,7 +370,7 @@ final class RootRoutes {
                         List.of(new RootWalk.Stop.Rim(to, radius)), hand, 0, true, OptionalDouble.of(roots.links().maxSlope()));
                 RootWalk.Grown walked = RootWalk.grow(space, roots, plan);
                 if (walked.arrived()) {
-                    keep(plan, walked, 0);
+                    keep(plan, walked, 0, discs.indexOf(from), upper);
                     break;
                 }
             }

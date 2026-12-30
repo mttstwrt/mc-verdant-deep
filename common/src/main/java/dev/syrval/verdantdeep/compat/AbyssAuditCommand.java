@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import dev.syrval.verdantdeep.VerdantDeep;
 import dev.syrval.verdantdeep.ravine.BeehiveSummary;
+import dev.syrval.verdantdeep.ravine.DiscLink;
 import dev.syrval.verdantdeep.ravine.DiscSites;
 import dev.syrval.verdantdeep.ravine.DiscBlockSink;
 import dev.syrval.verdantdeep.ravine.DiscFallSink;
@@ -113,6 +114,7 @@ public final class AbyssAuditCommand {
                 json.name("max_y").value(area.maxY());
                 Map<String, DiscSummary> discs = new LinkedHashMap<>();
                 Map<String, FallSummary> falls = new LinkedHashMap<>();
+                List<DiscLink> links = new ArrayList<>();
                 List<RuinSite> nests = new ArrayList<>();
                 List<BeehiveSummary> beehives = new ArrayList<>();
                 List<WallShapeSummary> wallShapes = new ArrayList<>();
@@ -130,6 +132,7 @@ public final class AbyssAuditCommand {
                         // Working out where a hole's city stands and measuring its wall take a while, so they are asked once for
                         // a hole.
                         if (met) {
+                            links.addAll(footprint.linksAt(cx << 4, cz << 4));
                             beehives.addAll(footprint.beehivesAt(cx << 4, cz << 4));
                             wallShapes.addAll(footprint.wallShapesAt(cx << 4, cz << 4));
                             wallRuins.addAll(footprint.wallRuinsAt(cx << 4, cz << 4));
@@ -168,6 +171,23 @@ public final class AbyssAuditCommand {
                         json.endObject();
                     }
                     json.endObject();
+                }
+                json.endArray();
+                json.name("links").beginArray();
+                for (DiscLink link : links) {
+                    json.beginObject();
+                    json.name("hole").beginArray().value(link.holeX()).value(link.holeZ()).endArray();
+                    json.name("kind").value(link.kind().name().toLowerCase(Locale.ROOT));
+                    json.name("from").value(link.from());
+                    json.name("to").value(link.to());
+                    json.name("length").value(link.route().size() - 1);
+                    json.name("footing").value(link.footing());
+                    json.name("headroom").value(link.headroom());
+                    json.name("route").beginArray();
+                    for (var p : link.route()) {
+                        json.beginArray().value(p.getX()).value(p.getY()).value(p.getZ()).endArray();
+                    }
+                    json.endArray().endObject();
                 }
                 json.endArray();
                 json.name("falls").beginArray();

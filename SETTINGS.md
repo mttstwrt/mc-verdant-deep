@@ -32,6 +32,7 @@ For more or less of a thing without editing `carve.json`. The file is `config/ve
 | `region_reach` | how far a region reaches up and down compared with sideways. At 0, even a small height difference counts heavily |
 | `region_strength` | how often a disc uses its region's preference, capped at 100%. At 0 the original independent draws return |
 | `region_contrast` | how often a disc that uses a region's preference turns it round, capped at 100% |
+| `region_links` | target share in the largest group of linked discs per region (half by default). 0 stops new rock links. Existing roots remain |
 
 A dial at 0 removes entries from a growth list, which moves the plants listed after them. Any other value moves nothing else. A dial value that breaks a rule is logged, and the world loads with every dial at 1. Not on a dial: the rim's height, layer spacing, the wall's unevenness and large shapes, root thickness and wide falls.
 

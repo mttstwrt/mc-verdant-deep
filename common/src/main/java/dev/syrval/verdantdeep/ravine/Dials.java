@@ -54,7 +54,7 @@ public record Dials(
 
     /** The most of anything a dial may ask for, in times what the settings have. */
     public static final float MOST = 10;
-    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), new ThemeDials(Map.of(), 1, 1, 1, 1));
+    public static final Dials NEUTRAL = new Dials(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, Map.of(), new ThemeDials(Map.of(), 1, 1, 1, 1, 1));
 
     public static final Codec<Dials> CODEC = RecordCodecBuilder.create(i -> i.group(
             dial("holes", 1).forGetter(Dials::holes),
@@ -80,13 +80,14 @@ public record Dials(
         growth = Collections.unmodifiableMap(new TreeMap<>(growth));
     }
 
-    public record ThemeDials(Map<String, Float> weights, float size, float reach, float strength, float contrast) {
+    public record ThemeDials(Map<String, Float> weights, float size, float reach, float strength, float contrast, float linkShare) {
         static final MapCodec<ThemeDials> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 named("themes").forGetter(ThemeDials::weights),
                 dial("region_size", MOST).forGetter(ThemeDials::size),
                 dial("region_reach", MOST).forGetter(ThemeDials::reach),
                 dial("region_strength", MOST).forGetter(ThemeDials::strength),
-                dial("region_contrast", MOST).forGetter(ThemeDials::contrast)
+                dial("region_contrast", MOST).forGetter(ThemeDials::contrast),
+                dial("region_links", MOST).forGetter(ThemeDials::linkShare)
         ).apply(i, ThemeDials::new));
 
         public ThemeDials {
@@ -94,7 +95,7 @@ public record Dials(
         }
 
         ThemeDials withNames(Set<String> names) {
-            return new ThemeDials(filled(weights, names), size, reach, strength, contrast);
+            return new ThemeDials(filled(weights, names), size, reach, strength, contrast, linkShare);
         }
     }
 
@@ -161,6 +162,7 @@ public record Dials(
         all.put("region_reach", themeDials.reach());
         all.put("region_strength", themeDials.strength());
         all.put("region_contrast", themeDials.contrast());
+        all.put("region_links", themeDials.linkShare());
         themes().forEach((name, dial) -> all.put("themes." + name, dial));
         all.values().removeIf(dial -> dial == 1);
         return all;
@@ -205,6 +207,7 @@ public record Dials(
             times(found, "reach", themeDials.reach(), 0.01F, 10);
             times(found, "strength", themeDials.strength(), 0, 1);
             times(found, "contrast", themeDials.contrast(), 0, 1);
+            times(found, "link_share", themeDials.linkShare(), 0, 1);
         });
         if (!settings.has("disc_themes")) {
             return;

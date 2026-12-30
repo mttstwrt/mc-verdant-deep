@@ -18,7 +18,7 @@ import org.slf4j.Logger;
  */
 record CellDiscs(
         DiscLayout layout, List<DiscTraits> traits, List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, List<DiscGround> grounds, RootLayout roots,
-        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls, WallRuins wallRuins, List<RuinSite> spiderNests) {
+        DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces, WallShapes walls, WallRuins wallRuins, List<RuinSite> spiderNests, DiscLinks links) {
     private static final Logger LOGGER = LogUtils.getLogger();
     // Ruins and falls keep this far from the edge of a terrace, so that the ground they level does not cut into it.
     private static final double FROM_A_TERRACE = 3;
@@ -26,7 +26,7 @@ record CellDiscs(
     /** Discs without terraces and with nothing standing on them, in a hole whose wall has no large shapes. */
     CellDiscs(
             DiscLayout layout, List<Optional<DiscTheme>> themes, List<DiscGround> grounds, RootLayout roots, DiscFalls falls) {
-        this(layout, List.of(), themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, WallRuins.NONE, List.of());
+        this(layout, List.of(), themes, DiscRuinSites.Stood.NOTHING, grounds, roots, falls, themes.stream().map(theme -> Optional.<DiscTerraces.Plan>empty()).toList(), WallShapes.NONE, WallRuins.NONE, List.of(), DiscLinks.NONE);
     }
 
     /** The discs of a hole whose ground is nowhere lower than its top, in a level that has no pieces for ruins. */
@@ -51,7 +51,9 @@ record CellDiscs(
         List<DiscTraits> traits = DiscTraits.of(settings, cell, layout.discs());
         List<Optional<DiscTheme>> themes = DiscThemes.assign(settings, bounds, cell, traits, layout, biomes);
         RootLayout roots = RootLayout.of(settings, bounds, cell, layout, ground);
-        List<BoundingBox> built = settings.falls().isEmpty() && settings.dressing().wallShapes().isEmpty() ? List.of() : buildings.in(cell);
+        boolean needsBuildings = settings.falls().isPresent() || settings.dressing().wallShapes().isPresent()
+                || settings.dressing().regions().isPresent() || !roots.roots().isEmpty();
+        List<BoundingBox> built = needsBuildings ? buildings.in(cell) : List.of();
         while (true) {
             List<Optional<DiscTerraces.Plan>> terraces = DiscTerraces.of(settings, bounds, cell, layout, themes);
             List<List<DiscGround.Flat>> kept = keptFor(terraces);
@@ -64,8 +66,13 @@ record CellDiscs(
             Set<Integer> dry = falls.dry();
             if (dry.isEmpty()) {
                 WallShapes walls = WallShapes.of(settings, bounds, cell, layout, roots, falls, built, ground);
+                WallRuins wallRuins = WallRuins.of(settings, bounds, cell, layout, roots, walls);
+                // Live changes to hives or nests must not move the other half of an already generated bridge.
+                var plan = new CellDiscs(layout, traits, themes, stood, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces),
+                        roots, falls, terraces, walls, wallRuins, List.of(), DiscLinks.NONE);
+                DiscLinks links = LinkPlanner.plan(settings, bounds, cell, plan, built);
                 return withLastSites(settings, bounds, cell, traits, pieces, layout, themes, stood, roots, falls, terraces, walls,
-                        WallRuins.of(settings, bounds, cell, layout, roots, walls), ground);
+                        wallRuins, ground, links);
             }
             List<Optional<DiscTheme>> wet = themes;
             themes = DiscThemes.reassign(settings, bounds, cell, traits, layout, biomes, themes, dry);
@@ -82,12 +89,14 @@ record CellDiscs(
     private static CellDiscs withLastSites(
             RavineSettings settings, RavineBounds bounds, RavineCell cell, List<DiscTraits> traits, RuinPieces pieces, DiscLayout layout,
             List<Optional<DiscTheme>> themes, DiscRuinSites.Stood stood, RootLayout roots, DiscFalls falls, List<Optional<DiscTerraces.Plan>> terraces,
-            WallShapes walls, WallRuins wallRuins, SurfaceProbe ground) {
+            WallShapes walls, WallRuins wallRuins, SurfaceProbe ground, DiscLinks links) {
         DiscRuinSites.Stood all = stood.withBeehives(
-                DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, keptFor(terraces), stood, falls));
+                DiscRuinSites.beehives(settings, bounds, cell, layout, themes, traits, pieces, roots, keptFor(terraces), stood, falls)
+                        .stream().filter(hive -> !links.meets(hive.site(), hive.radius() + 1, hive.top())).toList());
         List<List<DiscGround.Flat>> rounds = DiscGround.roundsOf(layout.discs().size(), all.all());
-        List<RuinSite> nests = SpiderNests.plan(settings, bounds, cell, layout, roots, falls, walls, wallRuins, all, ground);
-        return new CellDiscs(layout, traits, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, wallRuins, nests);
+        List<RuinSite> nests = SpiderNests.plan(settings, bounds, cell, layout, roots, falls, walls, wallRuins, all, ground)
+                .stream().filter(nest -> !links.meets(nest, 10, nest.y() + 10)).toList();
+        return new CellDiscs(layout, traits, themes, all, DiscGround.of(cell, layout.discs(), themes, rounds, falls, terraces), roots, falls, terraces, walls, wallRuins, nests, links);
     }
 
     /**
@@ -98,7 +107,7 @@ record CellDiscs(
         List<Optional<DiscTheme>> turned = themes.stream()
                 .map(theme -> theme.map(found -> now.discThemes().get(was.discThemes().indexOf(found)))).toList();
         return withLastSites(now, bounds, cell, traits, pieces, layout, turned,
-                stood.withBeehives(List.of()), roots, falls, terraces, walls, wallRuins, ground);
+                stood.withBeehives(List.of()), roots, falls, terraces, walls, wallRuins, ground, links);
     }
 
     /** The rounds of each disc's ground that its terraces stand on, with the margin that ruins and falls keep from them. */

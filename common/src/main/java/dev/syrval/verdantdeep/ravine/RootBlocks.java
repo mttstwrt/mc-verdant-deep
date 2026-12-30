@@ -3,6 +3,8 @@ package dev.syrval.verdantdeep.ravine;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
 
 /**
  * The blocks of one chunk that are root (see {@link RootSettings}), and the wood of each. A block is root if it is within
@@ -34,7 +36,7 @@ final class RootBlocks {
     static void forEach(RavineSettings settings, RavineCell cell, CellDiscs cellDiscs, int minX, int minZ, int minY, int maxY, DiscBlockSink sink) {
         RootLayout layout = cellDiscs.roots();
         List<RootLayout.Stretch> stretches = layout.near(minX, minZ);
-        Optional<Slab> slab = slabOf(settings, layout, stretches, minX, minZ, minY, maxY);
+        Optional<Slab> slab = slabOf(layout, stretches, minX, minZ, minY, maxY);
         if (slab.isEmpty()) {
             return;
         }
@@ -62,7 +64,7 @@ final class RootBlocks {
         }
         RootLayout layout = cellDiscs.roots();
         List<RootLayout.Stretch> stretches = layout.near(minX, minZ);
-        Optional<Slab> slab = slabOf(settings, layout, stretches, minX, minZ, minY, maxY);
+        Optional<Slab> slab = slabOf(layout, stretches, minX, minZ, minY, maxY);
         if (slab.isEmpty()) {
             return;
         }
@@ -86,10 +88,17 @@ final class RootBlocks {
         }
     }
 
+    /** Rasterize one link with the same inclusion test as the painter, before chunks exist. */
+    static void visit(Root root, Consumer<BlockPos> sink) {
+        RootLayout layout = new RootLayout(List.of(root));
+        layout.visit((x, z) -> slabOf(layout, layout.near(x, z), x, z, Integer.MIN_VALUE, Integer.MAX_VALUE)
+                .ifPresent(slab -> slab.forEach((px, y, pz, inside, stretch) -> sink.accept(new BlockPos(px, y, pz)))));
+    }
+
     // The part of the chunk its roots reach, with every block of them taken; empty where no root comes near.
     private static Optional<Slab> slabOf(
-            RavineSettings settings, RootLayout layout, List<RootLayout.Stretch> stretches, int minX, int minZ, int minY, int maxY) {
-        if (stretches.isEmpty() || settings.roots().isEmpty()) {
+            RootLayout layout, List<RootLayout.Stretch> stretches, int minX, int minZ, int minY, int maxY) {
+        if (stretches.isEmpty()) {
             return Optional.empty();
         }
         double lowest = Double.POSITIVE_INFINITY;

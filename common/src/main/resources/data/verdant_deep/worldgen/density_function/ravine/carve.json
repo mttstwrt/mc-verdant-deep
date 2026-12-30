@@ -33,7 +33,8 @@
     "size": 15,
     "reach": 0.55,
     "strength": 0.96,
-    "contrast": 0.125
+    "contrast": 0.125,
+    "link_share": 0.5
   },
   "disc_themes": [
     {

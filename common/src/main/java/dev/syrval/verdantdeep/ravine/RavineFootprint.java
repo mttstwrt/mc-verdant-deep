@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** What a level's ravines do to the world around them, as seen by noise fill, biome assignment, disc materials, roots, growth and structures. */
@@ -311,6 +312,17 @@ public interface RavineFootprint {
         return List.of();
     }
 
+    default List<DiscLink> linksAt(int x, int z) {
+        return List.of();
+    }
+
+    @FunctionalInterface
+    interface LinkSink {
+        void accept(BlockPos floor, int depth, Optional<BlockStateProvider> stone, int headroom);
+    }
+
+    default void forEachLinkColumn(int minX, int minZ, LinkSink sink) {}
+
     /** The falls of the hole whose cell holds {@code (x, z)}, for an audit (see {@link RavineCarve#fallsAt}). */
     default List<FallSummary> fallsAt(int x, int z) {
         return List.of();
@@ -414,6 +426,24 @@ public interface RavineFootprint {
                     }
                 }
                 return List.of();
+            }
+
+            @Override
+            public List<DiscLink> linksAt(int x, int z) {
+                for (Region region : copy) {
+                    List<DiscLink> links = region.carve().linksAt(x, z);
+                    if (!links.isEmpty()) {
+                        return links;
+                    }
+                }
+                return List.of();
+            }
+
+            @Override
+            public void forEachLinkColumn(int minX, int minZ, LinkSink sink) {
+                for (Region region : copy) {
+                    region.carve().forEachLinkColumn(minX, minZ, sink);
+                }
             }
 
             @Override

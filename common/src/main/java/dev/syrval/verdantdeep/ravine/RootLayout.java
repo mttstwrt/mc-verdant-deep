@@ -21,7 +21,7 @@ final class RootLayout {
     /** The part of a root from one knot to the next: {@code knot} is the first of the two. */
     record Stretch(int root, int knot) {}
 
-    private RootLayout(List<Root> roots) {
+    RootLayout(List<Root> roots) {
         this.roots = List.copyOf(roots);
         int minX = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;
@@ -75,12 +75,41 @@ final class RootLayout {
         return Math.floorDiv((int) Math.floor(coordinate), CHUNK_SIZE);
     }
 
+    /** Just the occupied chunks of one root, in a fixed order. */
+    void visit(java.util.function.BiConsumer<Integer, Integer> sink) {
+        for (int i = 0; i < chunks.size(); i++) {
+            if (!chunks.get(i).isEmpty()) {
+                sink.accept((firstX + i % across) * CHUNK_SIZE, (firstZ + i / across) * CHUNK_SIZE);
+            }
+        }
+    }
+
     /** Every root, in a fixed order. */
     List<Root> roots() {
         return roots;
     }
 
-    /** The stretches of root that come into the chunk whose lowest corner is {@code (minX, minZ)}, in the roots' order. */
+    /** Test a whole proposed column, rejecting distant stretches before doing any voxel tests. */
+    boolean intersects(int x, int z, int bottom, int top) {
+        for (Stretch stretch : near(x, z)) {
+            List<Root.Knot> knots = roots.get(stretch.root()).knots();
+            Root.Knot a = knots.get(stretch.knot());
+            Root.Knot b = knots.get(stretch.knot() + 1);
+            double r = Math.max(a.radius(), b.radius());
+            if (top < Math.min(a.y(), b.y()) - r || bottom > Math.max(a.y(), b.y()) + r
+                    || x < Math.min(a.x(), b.x()) - r || x > Math.max(a.x(), b.x()) + r
+                    || z < Math.min(a.z(), b.z()) - r || z > Math.max(a.z(), b.z()) + r) {
+                continue;
+            }
+            for (int y = bottom; y <= top; y++) {
+                if (distanceTo(a, b, x, y, z) <= 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * How far a point is from the wood of the nearest root, up to {@code cap}: 0 inside a root, {@code cap} where none is
      * nearer. Looks at the stretches indexed for the chunks the cap reaches into.
